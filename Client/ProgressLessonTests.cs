@@ -78,7 +78,9 @@ public sealed partial class MainWindow
             Capture("lesson-avatar");coachEscape!();Start();Verify(coach==null,"interrupt suppresses only visit");
             history.Select("preview");Start();
             for(int i=0;i<7;i++)Click(coach!,"next");
-            LayoutMerc();positionCoach!();Capture("lesson-action");Click(coach!,"options");
+            LayoutMerc();positionCoach!();
+            foreach(var portrait in TutorialParts(coach).OfType<AnimatedAvatar>())await portrait.PrimeAsync();
+            Capture("lesson-action");Click(coach!,"options");
             history=new LessonHistory(dir.FullName);history.Select("other");Verify(history.Eligible("onboarding_first_login"),"per adventurer");
             history.Select("preview");Verify(!history.Eligible("onboarding_first_login"),"skip persisted");
             OpenPanel("Settings");Capture("lesson-settings");Click(panelHosts["Settings"],"tutorialReset");
@@ -88,6 +90,7 @@ public sealed partial class MainWindow
             var journal=panelHosts["Quests"];
             OfferLesson("quest_log",["first_journal"],journal,()=>true);
             Verify(LiveBounds(LessonTarget(journal,"quest_active"))!=null,"journal tab");
+            LayoutMerc();foreach(var portrait in TutorialParts(coach).OfType<AnimatedAvatar>())await portrait.PrimeAsync();
             Capture("lesson-journal");
             for(int i=0;i<4;i++)Click(coach!,"next");
             Verify(coach==null&&!history.Eligible("onboarding_first_journal"),"finish");

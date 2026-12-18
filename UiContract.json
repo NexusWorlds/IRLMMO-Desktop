@@ -8864,7 +8864,12 @@
       "Progress.editor.json/ui73Body shared",
       "Progress.editor.json/ui76 shared",
       "Progress.editor.json/ui74Body shared",
-      "Progress.editor.json/ui75Body shared"
+      "Progress.editor.json/ui75Body shared",
+      "Progress.editor.json/ui64Body shared",
+      "Progress.editor.json/ui65Body shared",
+      "Progress.editor.json/ui67 shared",
+      "Progress.editor.json/ui66 shared",
+      "Progress.editor.json/ui68Body shared"
     ],
     "progress-empty": [
       "Progress.editor.json/ui101 shared",
@@ -11814,6 +11819,11 @@
     "AdventurePrompts.editor.json/resetAdventure_ui1297Body": "resetAdventure_ui1299 Text ui.negative",
     "AdventurePrompts.editor.json/resetAdventure_ui1298Body": "resetAdventure_ui1299 Text ui.positive",
     "Windows.editor.json/general_tutorialTitle": "ui310 Text ui.tutorialTitle",
-    "Windows.editor.json/general_tutorialReset": "ui310 Text ui.tutorialReset"
+    "Windows.editor.json/general_tutorialReset": "ui310 Text ui.tutorialReset",
+    "Progress.editor.json/ui64Body": "ui80 Text ui.achievement",
+    "Progress.editor.json/ui65Body": "ui80 Text ui.description",
+    "Progress.editor.json/ui67": "ui80 Panel ui.progress",
+    "Progress.editor.json/ui66": "ui80 Panel ui.progressFill",
+    "Progress.editor.json/ui68Body": "ui80 Text ui.caption"
   }
 }
