@@ -13,7 +13,7 @@ public sealed partial class MainWindow
     bool lessonUnavailable;
     void BeginLessons(){
         EndLesson();
-        if(preview||layoutPreferences==null)return;
+        if(preview||layoutPreferences==null){history=null;return;}
         history??=new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"IRLMMO.Desktop","Tutorials"));
         history.Select(MyCharacterId);
         nextLesson=Environment.TickCount64+1200;
@@ -32,7 +32,7 @@ public sealed partial class MainWindow
     }
     bool LessonsBlocked=>map==null||map.Spectral||worldLifetime==null||changingRoom||changingFloor||sessionOverlay!=null||
         CombatOwnsInput||tradePrompt!=null||lanternDialog!=null||heroFlow!=null||socialPopup!=null||recovery.Notice!=null||
-        levelUp?.Pending==true||hudMenu!=null||gameplayBusy;
+        levelUp?.Pending==true||hudMenu!=null||gameplayBusy||npcBusy;
     void LessonTick(){
         if(lessonValid!=null){
             if(LessonsBlocked||!lessonValid())EndLesson();

@@ -20,6 +20,7 @@ internal sealed class VillageOverlay
     public GeoPoint Origin {get;}
     public string Id {get;}
     public long Version {get;private init;}
+    internal GeoPoint? Dummy {get;private init;}
     public string HomeId {get;private init;}="";
     internal Vector LocalDelta(double east,double north){
         double t=heading*Math.PI/180,n=t+(left?-1:1)*Math.PI/2;
@@ -62,7 +63,7 @@ internal sealed class VillageOverlay
             var center=At(x,y);var xc=At(x+w,y);var yc=At(x,y+h);if(!center.Valid||!xc.Valid||!yc.Valid)continue;
             plots.Add(new(kind,key,role,center,xc,yc,ArtKey(kind,role,key),Label(kind,role,key)));
         }
-        return new(village.Str("villageId"),origin,heading,left,Polygon("roadCorridorJson"),Polygon("movementPolygonJson"),plots.ToArray()){Version=village.Long("stateVersion",0),HomeId=village.Str("homeId")};
+        return new(village.Str("villageId"),origin,heading,left,Polygon("roadCorridorJson"),Polygon("movementPolygonJson"),plots.ToArray()){Dummy=TrainingDummy.Anchor(village,At),Version=village.Long("stateVersion",0),HomeId=village.Str("homeId")};
     }
     static string? ArtKey(string kind,string role,string key)
     {

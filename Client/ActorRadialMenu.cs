@@ -133,6 +133,7 @@ internal sealed class ActorRadialMenu(UiCatalog catalog)
     }
     internal static IReadOnlyList<MapAction> Actions(WorldActor actor,GeoPoint local)=>actor.Kind switch
     {
+        "training"=>[new("engage","Engage",actor.DummyRadius>0&&local.Distance(actor.Point)<=actor.DummyRadius),new("close","Close",true)],
         "veilkeeper" when actor.Keeper is {} keeper=>keeper.Actions(actor,local),
         "npc" when actor.Npc is {} n=>new MapAction[]{new("talk",!n.CanTalk?"Unavailable":!n.InReach(actor,local)?"Move Closer":"Talk",n.CanTalk&&n.InReach(actor,local)),new("inspect","Inspect",n.CanInspect&&n.InReach(actor,local)),new("close","Close",true)},
         "player"=>new MapAction[]{new("inspect","Inspect",actor.AppearanceVersion.Length>0&&actor.EquipmentVersion.Length>0),new("social","Social",actor.AppearanceVersion.Length>0&&actor.EquipmentVersion.Length>0),new("close","Close",true)},

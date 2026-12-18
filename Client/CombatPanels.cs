@@ -18,7 +18,7 @@ public sealed partial class MainWindow
     private DateTime nextCombatPoll,nextCombatConnect,nextCombatRecovery;private string combatEnemy="",combatAlly="",combatMessage="";
     private CombatProgress combatProgress=new();
     private readonly CombatClock combatClock=new();private DateTime combatMessageUntil;
-    private bool CombatOwnsInput=>combatStarting||combatOverlay!=null;
+    private bool CombatOwnsInput=>training!=null||combatStarting||combatOverlay!=null;
     private async Task BeginCreatureCombatAsync(WorldActor creature,bool assist)
     {
         if(AtBoss||tetherBusy||tetherMoving||CombatOwnsInput||worldLifetime==null||map==null||map.Spectral||map.Protected||creature.Creature?.CanFight(creature,map.Position)!=true)return;
@@ -123,7 +123,11 @@ public sealed partial class MainWindow
             if(enemy!=null){combatSpawn=enemy.Id;encounterSource=enemy.Creature;}
         }
         combatView.InDungeon=run!=null||InProcedural;combatView.Loot=combatLoot=new(MyCharacterId);combatView.Answer=AnswerLoot;
-        var rim=new Border{Child=combatView,BorderThickness=new Thickness(2),BorderBrush=new SolidColorBrush(Color.FromRgb(210,166,83)),Background=new SolidColorBrush(Color.FromRgb(21,28,32)),CornerRadius=new CornerRadius(10),Padding=new Thickness(2)};
+        MountCombat();
+        combatTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(100)};combatTimer.Tick+=(_,_)=>CombatTick();combatTimer.Start();CombatTick();
+    }
+    void MountCombat(){
+        var rim=new Border{Child=combatView!,BorderThickness=new Thickness(2),BorderBrush=new SolidColorBrush(Color.FromRgb(210,166,83)),Background=new SolidColorBrush(Color.FromRgb(21,28,32)),CornerRadius=new CornerRadius(10),Padding=new Thickness(2)};
         var panel=new Viewbox{Child=rim,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,MaxWidth=PhoneW,MaxHeight=PhoneH,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6)};
         var overlay=new Grid{Background=new SolidColorBrush(Color.FromArgb(122,111,111,111)),Focusable=true};overlay.Children.Add(panel);combatOverlay=overlay;root.Children.Add(overlay);Panel.SetZIndex(overlay,2000);overlay.Focus();
         // Drag the original Android header, leaving the combat controls and
@@ -134,7 +138,6 @@ public sealed partial class MainWindow
         panel.PreviewMouseMove+=(_,e)=>{if(dragStart is {} start&&e.LeftButton==MouseButtonState.Pressed){var delta=e.GetPosition(overlay)-start;Clamp(startX+delta.X,startY+delta.Y);e.Handled=true;}};
         panel.PreviewMouseLeftButtonUp+=(_,e)=>{if(dragStart!=null){dragStart=null;panel.ReleaseMouseCapture();e.Handled=true;}};
         panel.LostMouseCapture+=(_,_)=>dragStart=null;overlay.SizeChanged+=(_,_)=>Clamp(translation.X,translation.Y);
-        combatTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(100)};combatTimer.Tick+=(_,_)=>CombatTick();combatTimer.Start();CombatTick();
     }
     private void ClearAllyTargeting(){allyGeneration++;pendingAllyAbility="";pendingAllyIds.Clear();combatView?.SetAllyTargets(pendingAllyIds);}
     private void CombatSelect(JsonNode p){if(p.Str("team")=="enemies")combatEnemy=p.Str("participantId");else if(pendingAllyAbility.Length>0&&pendingAllyIds.Contains(p.Str("participantId"))){combatAlly=p.Str("participantId");var ability=pendingAllyAbility;ClearAllyTargeting();combatMessage="";_=SubmitCombatAbilityAsync(ability,combatAlly);}RefreshCombatPresentation();}
@@ -369,6 +372,7 @@ public sealed partial class MainWindow
         session.Rows("participants").FirstOrDefault(p=>p.Str("team")=="enemies"&&p.Str("creatureSpawnId").Length>0).Str("creatureSpawnId");
     private async Task StopCombatAsync()
     {
+        training?.Dispose();training=null;
         if(combatOverlay!=null)audio.Music(map!=null&&worldLifetime!=null&&!closing?(run!=null||InProcedural?"music_necropolis":"music_reborn"):"");combatTimer?.Stop();combatTimer=null;combatLoot=null;combatView?.Dispose();combatView=null;if(combatOverlay!=null)root.Children.Remove(combatOverlay);combatOverlay=null;
         encounterSource=null;combatSpawn="";combatBagLoading=false;combatSnapshot=combatDefinitions=combatLearned=combatLoadout=null;ClearAllyTargeting();combatRecovered=combatStarting=combatSending=combatPolling=combatConnecting=false;nextCombatRecovery=DateTime.MinValue;var hub=combatHub;combatHub=null;if(hub!=null)await hub.DisposeAsync();
     }

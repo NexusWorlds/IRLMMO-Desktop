@@ -171,13 +171,13 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
             DetailsSite="";selected=(actor.Kind,actor.Id);InvalidateVisual();return true;
         }
         if((dungeonZoom||actor.Creature?.WorldEvent==true)&&actor.Kind=="creature"&&FindActor("creature",actor.Id)!=actor)return false;
-        if(Spectral&&actor.Kind is "npc" or "creature"||Protected&&actor.Kind=="creature"||actor.Kind=="veilkeeper"&&!Spectral)return false;
-        if(actor.Id.Length==0||actor.Kind!="veilkeeper"&&actor.Kind!="player"&&actor.Kind!="npc"&&actor.Kind!="creature"||actor.Npc is {} info&&!info.InSelectionReach(actor,Position))return false;
+        if(Spectral&&actor.Kind is "npc" or "creature" or "training"||Protected&&actor.Kind=="creature"||actor.Kind=="veilkeeper"&&!Spectral)return false;
+        if(actor.Id.Length==0||actor.Kind!="training"&&actor.Kind!="veilkeeper"&&actor.Kind!="player"&&actor.Kind!="npc"&&actor.Kind!="creature"||actor.Npc is {} info&&!info.InSelectionReach(actor,Position))return false;
         if(actor.Kind=="npc"&&actor.Npc==null||actor.Kind=="creature"&&(actor.Creature is not {Selectable:true,LifeState:"alive"}||!dungeonZoom&&defeatedVersions.ContainsKey(actor.Id)))return false;
         selected=(actor.Kind,actor.Id);if(actor.Kind=="player")InspectPlayer?.Invoke(actor);InvalidateVisual();return true;
     }
     static double BrambleSize(WorldActor actor)=>Math.Round(88*Math.Clamp((actor.VillageNpc?.Scale??1.15)*1.10,.75,1.90));
-    static Point ActorCenter(WorldActor actor,Point foot)=>actor.Kind=="resource"?foot:new(foot.X,foot.Y-(actor.Kind=="veilkeeper"?42:actor.IsBramble?BrambleSize(actor)*.38:144*(.82-.5)));
+    static Point ActorCenter(WorldActor actor,Point foot)=>actor.Kind=="resource"?foot:new(foot.X,foot.Y-(actor.Kind=="training"?28:actor.Kind=="veilkeeper"?42:actor.IsBramble?BrambleSize(actor)*.38:144*(.82-.5)));
     static string ActorLabel(WorldActor actor)=>actor.Kind=="player"&&!string.IsNullOrWhiteSpace(actor.GuildTag)?actor.Name+" ["+actor.GuildTag+"]":actor.Name;
     static double NameplateY(WorldActor actor,Point foot)=>foot.Y-(actor.IsBramble?BrambleSize(actor)*.88+42:actor.Kind=="player"?144*.82-54:144*.82-38);
     // Android NpcMapView and VillageStoryNpcActorView both use a 40dp
@@ -205,10 +205,10 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
                 .OrderBy(a=>(point-RadialScreenCenter(a)).Length).FirstOrDefault();
             if(keeper!=null)return keeper;
         }
-        var candidates=presentedActors.Where(a=>a.Kind is "npc" or "player" or "creature").Select(a=>{
+        var candidates=presentedActors.Where(a=>a.Kind is "training" or "npc" or "player" or "creature").Select(a=>{
             var p=ActorScreenPoint(a);var label=LabelHit(a,p);bool bramble=a.IsBramble;double size=bramble?BrambleSize(a):66;
             double scale=a.Creature?.EventScale??1;
-            var body=a.Kind=="creature"?new Rect(p.X-48*scale,p.Y-90*scale,96*scale,96*scale):bramble?new Rect(p.X-size*.5,p.Y-size*.88,size,size):new Rect(p.X-32,p.Y-128,64,140);
+            var body=a.Kind=="training"?new Rect(p.X-26,p.Y-57,52,60):a.Kind=="creature"?new Rect(p.X-48*scale,p.Y-90*scale,96*scale,96*scale):bramble?new Rect(p.X-size*.5,p.Y-size*.88,size,size):new Rect(p.X-32,p.Y-128,64,140);
             var quest=new Rect(p.X-16,NameplateY(a,p)-32,32,32);
             bool labelHit=label.Contains(point),questHit=a.Npc?.Quest is "quest" or "quest_active" or "quest_complete"&&quest.Contains(point);
             bool bodyHit=body.Contains(point);
@@ -326,6 +326,10 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
         foreach(var a in sorted)
         {
             var q=a.Point;
+            if(a.Actor is {Kind:"training"} dummy){
+                TrainingDummy.Draw(dc,new Rect(q.X-26,q.Y-57,52,60));
+                NameplateText(dc,dummy.Name,q.X,NameplateY(dummy,q),null);continue;
+            }
             if(a.Actor?.Keeper is {} keeper){
                 creatures.DrawKeeper(dc,q,selected?.kind=="veilkeeper"&&selected?.id==a.Actor.Id);
                 DrawQuestIndicator(dc,keeper.Quest,new Point(q.X,q.Y-112*.82+110));
@@ -479,7 +483,7 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
         var outdoor=InVillagePhase?Enumerable.Empty<WorldActor>():ProjectedRoster(now).Where(a=>
             (!dungeonZoom||a.Kind!="creature")&&!privateNpcs.Any(v=>v.Id==a.Id));
         var pets=followers.Sample(pairs,Zoom,now).Select(p=>PresentPet(p,p.Id==localActorId+":"+ActiveClassPet?.Id)).ToArray();
-        presentedActors=outdoor.Concat(dungeonZoom?dungeonActors:[]).Concat(privateNpcs).Concat(Keepers).Concat(remote).Concat(AssistantActors(local,remote,pets,now)).Concat(pets).ToArray();
+        presentedActors=outdoor.Concat(dungeonZoom?dungeonActors:[]).Concat(privateNpcs).Concat(!dungeonZoom&&!Spectral&&VillageNpcs?.Dummy is {} dummy&&dummy.Id==Village?.Id?new[]{dummy}:Array.Empty<WorldActor>()).Concat(Keepers).Concat(remote).Concat(AssistantActors(local,remote,pets,now)).Concat(pets).ToArray();
         // Independent of local input, network sends and the Spine renderer. Also
         // clear the last actor on disappearance, even on a completely empty map.
         if(hadActors||presentedActors.Count>0||bubbles.Count>0||FieldEvents.Length>0)InvalidateVisual();

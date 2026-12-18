@@ -442,6 +442,7 @@ public sealed partial class MainWindow : Window
             ResizeMode = fullScreen ? ResizeMode.NoResize : ResizeMode.CanResize; WindowState = WindowState.Maximized;
             e.Handled = true; return;
         }
+        if(training!=null){if(!e.IsRepeat)training.KeyPress(e.Key);e.Handled=true;return;}
         if(coach!=null){if(e.Key==Key.Escape&&!e.IsRepeat)coachEscape?.Invoke();e.Handled=true;return;}
         if(heroFlow!=null){
             if(e.Key==Key.Escape){heroFlow.Back();e.Handled=true;}
@@ -683,6 +684,7 @@ public sealed partial class MainWindow : Window
         Render("smoke-world.png", 1440, 900);
         await CheckGearAliases(Render,false);
         await CheckProgressLessons(Render);
+        await CheckTraining(Render);
         await CheckFieldActions(Render,Descendants);
         await CheckGatherScreens(Render,Descendants);
         await CheckVillageScreens(Render,Descendants);

@@ -41,7 +41,7 @@ public sealed partial class MainWindow
         Func<Rect?> resolve,JsonNode? portrait=null,bool training=false){
         HideCoach();held.Clear();CloseHudMenu(false);
         var overlay=coach=new Canvas{ClipToBounds=true};
-        coachEscape=cancel;Panel.SetZIndex(overlay,1590);root.Children.Add(overlay);
+        coachEscape=cancel;Panel.SetZIndex(overlay,training?2050:1590);root.Children.Add(overlay);
         var visual=page.At("layout");
         var template=catalog.Node(CoachDoc,"trainingCoachOverlay")!.DeepClone();
         JsonNode Find(string id)=>template.Rows("children").Single(n=>n.Str("id")==id);
@@ -66,6 +66,9 @@ public sealed partial class MainWindow
         template["children"]=new JsonArray();
         Rect? oldTarget=null;Size oldSize=default;FrameworkElement? panel=null;Size oldPanel=default;
         var shade=ui.Build(template,1,1);var focus=ui.Build(highlight,1,1);var pointer=ui.Build(arrow,1,1);
+        // SharedUi draws decorative layers without hit testing. Block clicks everywhere
+        // except the exact live action cutout, including behind the coach card.
+        if(shade is Panel blocker)blocker.Background=Brushes.Transparent;
         focus.IsHitTestVisible=pointer.IsHitTestVisible=false;
         overlay.Children.Add(shade);overlay.Children.Add(focus);overlay.Children.Add(pointer);
         if(advance!=null)overlay.Background=Brushes.Transparent;
@@ -104,7 +107,7 @@ public sealed partial class MainWindow
                     text=SharedUi.Text(body,message);text.TextWrapping=TextWrapping.Wrap;
                     ui.Controls["ui.explanation"]=new ScrollViewer{Content=text,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
                 }
-                panel=ui.Build(copy,r.Width,r.Height);overlay.Children.Add(panel);oldPanel=r.Size;
+                panel=ui.Build(copy,r.Width,r.Height);if(panel is Panel surface)surface.Background=Brushes.Transparent;overlay.Children.Add(panel);oldPanel=r.Size;
             }
             Move(panel!,r);
             focus.Visibility=pointer.Visibility=target==null?Visibility.Hidden:Visibility.Visible;

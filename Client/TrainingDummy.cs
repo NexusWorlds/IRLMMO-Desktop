@@ -8,7 +8,7 @@ namespace IRLMMO.Desktop;
 // Android TrainingDummyView, shared by the village and training stage.
 internal sealed class TrainingDummy:FrameworkElement
 {
-    internal static GeoPoint? Anchor(JsonNode data,Func<double,double,GeoPoint> at){
+    internal static GeoPoint? Anchor(JsonNode? data,Func<double,double,GeoPoint> at){
         var hall=data.Rows("plots").FirstOrDefault(p=>p.Str("plotKey")=="profession_hall");
         if(hall==null)return null;
         var x=hall.Num("localXCm");var front=hall.Num("localYCm")-Math.Truncate(hall.Num("depthCm")/2);

@@ -18,6 +18,7 @@ public sealed partial class MainWindow
         if(current==null||!(current.Kind=="player"?RemoteActions(current):ActorRadialMenu.Actions(current,map.Position)).Any(a=>a.Id==action&&a.Enabled))return;
         if(villageBusy||villageWalk?.Paused==true)return;
         if(action is not ("engage" or "assist")&&!preview&&villageWalk==null&&(world?.Connected!=true||!presenceHealthy||world.MovementBlock!=null)){ShowInteractionNotice(world?.MovementBlock??"Waiting for server position synchronization. Try again shortly.");return;}
+        if(current.Kind=="training"){if(action=="engage"&&CanTrain(current))TrainingModes(current);return;}
         if(current.Keeper!=null){if(map.Spectral)_=KeeperActionAsync(current,action);return;}
         if(map.Spectral&&current.Kind is "npc" or "creature"||map.Protected&&current.Kind=="creature")return;
         if(current.Kind=="player"&&action!="inspect"){HandlePlayerAction(current,action);return;}
@@ -134,6 +135,11 @@ public sealed partial class MainWindow
             if(r.Bool("canTrainRecipes"))Repeat("trainRecipes","npc.trainer.runtime","Train recipes",()=>_=OpenNpcServiceAsync(true));
         }else{
             Add("speechBody",speech);
+            if(!r.Bool("isReplay")&&r.At("reward").At("classUnlock") is {} unlock&&!unlock.Bool("alreadyUnlocked")&&
+                unlock.Str("classId")!=""&&r.Rows("availableQuests").FirstOrDefault(q=>q.Str("status")=="available"&&
+                    q.Str("objectiveKey")=="training_"+unlock.Str("classId")) is {} lesson){
+                Add("quest0",lesson.Str("title"),()=>_=RequestNpcAsync(null,null,false,lesson.Str("objectiveKey")));
+            }
             if(r.At("objective") is {} o){
                 Add("objective",o.Str("title")+(o.Bool("isTracked")?"   •   Tracked":""));Add("progressBody",QuestSnapshot.Progress(o)+"   •   "+o.Str("status"));
                 Add("progressTrack");

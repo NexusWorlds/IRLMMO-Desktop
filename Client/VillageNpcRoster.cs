@@ -17,6 +17,7 @@ internal sealed class VillageNpcRoster
     private readonly VillageOverlay village;
     private readonly Entry[] entries;
     private readonly long offset;
+    internal WorldActor? Dummy {get;private init;}
     internal bool HasRoutes=>entries.Any(e=>e.Points.Length>1);
     internal long SampleOffset=>offset;
     private VillageNpcRoster(VillageOverlay village,Entry[] entries,long offset){this.village=village;this.entries=entries;this.offset=offset;}
@@ -45,7 +46,9 @@ internal sealed class VillageNpcRoster
         // must not rewind a resident on the same route every eight seconds.
         long offset=server-now;
         if(previous?.village.Id==id&&Math.Abs(offset-previous.offset)<2000)offset=previous.offset;
-        return new(village,entries.ToArray(),offset);
+        return new(village,entries.ToArray(),offset){
+            Dummy=story.Bool("isOwner")&&village.Dummy is {} point?
+                new("Training Dummy",point,"training",id,DummyRadius:story.Int("trainingDummyInteractionRadiusCm",1200)/100d):null};
     }
     public IReadOnlyList<WorldActor> Actors(long now)=>entries.Select(e=>{
         var p=e.Points[0];double x=p.X,y=p.Y;int facing=e.Facing;bool moving=false;

@@ -39,7 +39,7 @@ internal sealed partial class CombatView : Canvas, IDisposable
         Width=W;Height=H;ClipToBounds=true;Background=Brushes.Black;sprites=new CreatureSprites(()=>stage.InvalidateVisual());
         var ui=Ui();PutRoot(ui,"background");PutRoot(ui,"shade");var box=ui.Box(Node("stage"),W,H)!.Value;SharedUi.Put(this,stage,box);SharedUi.Put(this,feedback,box);Panel.SetZIndex(feedback,4);
         BindAnnouncement(ui);
-        DynamicText(ui,"network",()=>connected?"●":"○");PutRoot(ui,"header");
+        DynamicText(ui,"network",()=>connected?"●":"○");PutRoot(ui,"header");RememberPractice(ui);
         if(ui.Elements.TryGetValue("stunNotice",out var stun))update.Add(()=>stun.Visibility=CombatTiming.Stun(snapshot,CombatApi.Player(snapshot,owner),this.clock())>0?Visibility.Visible:Visibility.Collapsed);
         BindInspection();
         animation.Tick+=(_,_)=>{foreach(var child in actors)if(child is CreatureBattleSprite)child.InvalidateVisual();};animation.Start();
@@ -177,7 +177,7 @@ internal sealed partial class CombatView : Canvas, IDisposable
                     actorY+=actorH*(1-.35)/2;actorW*=.35;actorH*=.35;
                 }
                 Absolute(parts[prefix+"Actor"],foe?(rowWidth-actorW)/2:compact?-10:-12,foe?actorY:0,foe?actorW:aw,foe?actorH:height);
-                FrameworkElement sprite=UsesHumanoid(player)?new AnimatedAvatar(player.At("effectiveAppearance") is JsonObject a?a:player.Str("characterId")==owner?fallbackAppearance():new JsonObject(),compact?"combat-compact":"combat",facing:true,motion:()=>Pose(P())):new CreatureBattleSprite(sprites,()=>P(),!foe,()=>CreaturePose(P()),boss);
+                FrameworkElement sprite=Practice!=null&&foe?new TrainingDummy():UsesHumanoid(player)?new AnimatedAvatar(player.At("effectiveAppearance") is JsonObject a?a:player.Str("characterId")==owner?fallbackAppearance():new JsonObject(),compact?"combat-compact":"combat",facing:true,motion:()=>Pose(P())):new CreatureBattleSprite(sprites,()=>P(),!foe,()=>CreaturePose(P()),boss);
                 actors.Add(sprite);ui.Factories[prefix+"Actor"]=(w,h)=>sprite;
                 if(foe)BindEnemyName(ui,cardParts["enemyName"],P,dense);
                 else DynamicText(ui,"partyName",()=>NameOf(P()),actorChanges);
@@ -221,7 +221,7 @@ internal sealed partial class CombatView : Canvas, IDisposable
                         face.Children.Add(UsesHumanoid(person)?new AnimatedAvatar(person.At("effectiveAppearance")??(person.Str("characterId")==owner?fallbackAppearance():new JsonObject()),"portrait"):new CreatureBattleSprite(sprites,()=>person,true));
                     });
                     ui.Hidden.Remove("target");var target=parts["target"];target["when"]="Always";Absolute(target,dense?7:0,dense?0:height/2-15,30,30);ui.Factories["target"]=(w,h)=>new CombatReticle();}
-                var body=ui.Build(template,rowWidth,height);var border=new Border{Child=body,Background=Brushes.Transparent,CornerRadius=new CornerRadius(8),BorderBrush=Brushes.Transparent,BorderThickness=new Thickness(1)};
+                var body=ui.Build(template,rowWidth,height);RememberPractice(ui);var border=new Border{Child=body,Background=Brushes.Transparent,CornerRadius=new CornerRadius(8),BorderBrush=Brushes.Transparent,BorderThickness=new Thickness(1)};
                 bool propBacked=foe&&authored.Any(s=>s.At("prop")!=null&&s.Str("participantId").Equals(id,StringComparison.OrdinalIgnoreCase));
                 border.MouseLeftButtonUp+=(_,e)=>{if(P() is {} p&&(!foe||CombatApi.Living(p)))select(p);e.Handled=true;};
                 actorChanges.Add(()=>{
@@ -267,12 +267,12 @@ internal sealed partial class CombatView : Canvas, IDisposable
         ui.Hidden.UnionWith(["now","cooldown"]);var slotIds=CombatApi.Slots(CombatApi.Player(snapshot,owner),loadout());bool bard=CombatApi.Player(snapshot,owner).Str("classId")=="bard";
         if(bard){ui.Hidden.UnionWith(["engine","status"]);}
         for(int i=0;i<8;i++){
-            int slot=i;string id=slotIds[i];var definition=Definition(id);string label=i==7?"Retreat":i==6?"Bag":definition==null?(i<3?$"Combat {i+1}":i<5?$"Utility {i-2}":"Fallback"):catalog.AbilityButtonLabel(definition);
+            int slot=i;string id=slotIds[i];var definition=Definition(id);string label=i==7?(Practice!=null?"Options":"Retreat"):i==6?(Practice!=null?"Potion":"Bag"):definition==null?(i<3?$"Combat {i+1}":i<5?$"Utility {i-2}":"Fallback"):catalog.AbilityButtonLabel(definition);
             ui.Values["action"+i]=label;ui.Images["icon"+i]=i==7?catalog.AbilityGraphic("ability_retreat"):i==6?catalog.AbilityGraphic("ability_consumable"):id.Length==0?null:catalog.AbilityGraphic(definition.Str("iconKey"),id);
             ui.Actions["slot"+i]=()=>use(slot);
         }
         var box=ui.Box(Node("actions"),W,H)!.Value;actionPanel=ui.Render("actions",box.Width,box.Height);SharedUi.Put(this,actionPanel,box);
-        if(bard)BuildBardStatus(box);
+        RememberPractice(ui);if(bard)BuildBardStatus(box);
         for(int i=0;i<8;i++){
             int ix=i;string id=slotIds[i];if(!ui.Elements.TryGetValue("slot"+i,out var el))continue;
             var button=el as Button;if(button==null)continue;actionButtons[ix]=button;
@@ -314,6 +314,13 @@ internal sealed partial class CombatView : Canvas, IDisposable
         var ability=Definition(id);var img=FindImage(art);var colored=img?.Source;System.Windows.Media.Imaging.BitmapSource? grayscale=null;
         if(colored is System.Windows.Media.Imaging.BitmapSource bitmap){try{var bgra=new System.Windows.Media.Imaging.FormatConvertedBitmap(bitmap,PixelFormats.Bgra32,null,0);int stride=bgra.PixelWidth*4;var bytes=new byte[stride*bgra.PixelHeight];bgra.CopyPixels(bytes,stride,0);for(int i=0;i<bytes.Length;i+=4){byte gray=(byte)((bytes[i]*11+bytes[i+1]*59+bytes[i+2]*30)/100);bytes[i]=bytes[i+1]=bytes[i+2]=gray;}grayscale=System.Windows.Media.Imaging.BitmapSource.Create(bgra.PixelWidth,bgra.PixelHeight,bgra.DpiX,bgra.DpiY,PixelFormats.Bgra32,null,bytes,stride);grayscale.Freeze();}catch{}}
         changes.Add(()=>{
+            if(Practice!=null){
+                var info=Practice(ix);
+                button.IsEnabled=info.Enabled;button.Opacity=info.Enabled?1:.6;
+                cd.Set(info.Left,info.Total);
+                ring.Visibility=info.Queued?Visibility.Visible:Visibility.Collapsed;
+                Badge(mark,"");Badge(window,info.Queued?"NEXT":"");return;
+            }
             var p=CombatApi.Player(snapshot,owner);var now=clock();bool isAbility=ix<6;var cooldown=isAbility?CombatTiming.Cooldown(p,ability,definitions,learned(),now):default;
             var cue=isAbility&&p!=null&&ability!=null?CombatTiming.Cue(snapshot,p,ability,definitions,enemy,now,learned()):default;
             bool available=ix==7?!CombatApi.Terminal(snapshot)&&!snapshot.At("defeatRelease").Bool("isPending")&&p.Str("state")!="downed":ix==6?CombatTiming.CanAct(snapshot,p,now):ability!=null&&CombatTiming.CanAct(snapshot,p,now)&&!CombatTiming.QueueOccupied(p)&&cooldown.Remaining<=0&&p.Num("currentResource")+.0001>=CombatTiming.Cost(p,ability,learned())&&!cue.Blocked;
@@ -398,7 +405,7 @@ internal sealed partial class CombatView : Canvas, IDisposable
         CloseBag();int cols=Math.Clamp(items.Length,1,4),rows=Math.Min(3,(items.Length+cols-1)/cols);double width=Math.Max(116,16+cols*54+(cols-1)*4),height=44+rows*54+Math.Max(0,rows-1)*4;
         var content=new StackPanel{Margin=new Thickness(8,5,8,8)};content.Children.Add(new TextBlock{Text="CONSUMABLES",FontSize=10,FontWeight=FontWeights.Bold,Foreground=Brushes.Gold,Height=28,TextAlignment=TextAlignment.Center,VerticalAlignment=VerticalAlignment.Center});var grid=new System.Windows.Controls.Primitives.UniformGrid{Columns=cols,Rows=(items.Length+cols-1)/cols};
         foreach(var item in items){var overlay=new Grid{Width=54,Height=54};overlay.Children.Add(new Image{Source=catalog.Art(item.Str("iconKey")),Stretch=Stretch.Uniform});var cd=new CombatCooldownOverlay{IsHitTestVisible=false};overlay.Children.Add(cd);overlay.Children.Add(new TextBlock{Text=Math.Max(0,item.Int("quantity")-item.Int("reservedQuantity")).ToString(),Foreground=Brushes.White,Background=Brushes.Black,FontSize=10,FontWeight=FontWeights.Bold,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Bottom});var button=new Button{Content=overlay,Padding=new Thickness(0),Margin=new Thickness(2),Width=54,Height=54,Background=new SolidColorBrush(Color.FromRgb(18,24,26)),BorderBrush=new SolidColorBrush(Color.FromRgb(150,169,166)),BorderThickness=new Thickness(1)};button.Click+=(_,_)=>choose(item);grid.Children.Add(button);
-            bagChanges.Add(()=>{var p=CombatApi.Player(snapshot,owner);double left=CombatBag.Remaining(p,item,clock());cd.Set(left,45);button.IsEnabled=!busy&&CombatTiming.CanAct(snapshot,p,clock())&&left<=0;System.Windows.Automation.AutomationProperties.SetName(button,item.Str("name")+(left>0?" • "+CombatTiming.Seconds(left):""));});}
+            bagChanges.Add(()=>{var p=CombatApi.Player(snapshot,owner);double left=CombatBag.Remaining(p,item,clock());cd.Set(left,45);button.IsEnabled=!busy&&(Practice!=null||CombatTiming.CanAct(snapshot,p,clock())&&left<=0);System.Windows.Automation.AutomationProperties.SetName(button,item.Str("name")+(left>0?" • "+CombatTiming.Seconds(left):""));});}
         content.Children.Add(new ScrollViewer{Content=grid,Height=rows*58,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});var panel=new Border{Background=new SolidColorBrush(Color.FromArgb(246,10,16,18)),BorderBrush=new SolidColorBrush(Color.FromRgb(199,170,104)),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Child=content};bagPanel=panel;SharedUi.Put(this,panel,new Rect(Math.Clamp(W*6.5/8-width/2,4,W-width-4),H-84-height-4,width,height));Panel.SetZIndex(panel,40);foreach(var change in bagChanges)change();
     }
     long lastResultVersion=-1;string resultStatus="";
@@ -424,7 +431,7 @@ internal sealed partial class CombatView : Canvas, IDisposable
             }
             if(actionPanel!=null)actionPanel.Opacity=wipe?.38:1;
         }
-        if(commandTray!=null){
+        if(commandTray!=null&&Practice==null){
             var player=CombatApi.Player(s,owner);
             var ids=CombatApi.PetCommands(s,player,learned());
             if(!CombatTiming.CanAct(s,player,clock())||ids.Length==0)ClosePetCommands();
@@ -432,7 +439,7 @@ internal sealed partial class CombatView : Canvas, IDisposable
         }
         UpdateGraves();
         foreach(var action in update)action();foreach(var action in actorChanges)action();foreach(var action in actionChanges)action();foreach(var action in petChanges)action();foreach(var action in bagChanges)action();foreach(var action in bookChanges)action();
-        if(bagPanel!=null&&!CombatTiming.CanAct(s,CombatApi.Player(s,owner),clock()))CloseBag();
+        if(Practice==null&&bagPanel!=null&&!CombatTiming.CanAct(s,CombatApi.Player(s,owner),clock()))CloseBag();
         ReceiveEvents();
         UpdateMechanicBanner();
         bool blocked=Loot?.Blocking==true;
@@ -451,7 +458,7 @@ internal sealed partial class CombatView : Canvas, IDisposable
         double cell=tray.Width/8, start=(8-ids.Length)/2.0*cell;
         for(int i=0;i<ids.Length;i++){string id=ids[i];var ability=Definition(id);if(ability==null)continue;
             var ui=Ui();var slot=Node("slot0").DeepClone();ui.Hidden.UnionWith(["now","cooldown"]);ui.Images["icon0"]=catalog.AbilityGraphic(ability.Str("iconKey"),id);ui.Values["action0"]=catalog.AbilityButtonLabel(ability);ui.Actions["slot0"]=()=>useAbility(id);
-            var el=ui.Build(slot,cell-4,68);SharedUi.Put(tray,el,new Rect(start+i*cell+2,3,cell-4,68)); if(el is Button button&&button.Content is UIElement original){var holder=new Grid();var cd=new CombatCooldownOverlay{IsHitTestVisible=false};var ring=new CombatRecommendationRing{IsHitTestVisible=false};var mark=GoldBadge(HorizontalAlignment.Right,VerticalAlignment.Top,new Thickness(2));var window=GoldBadge(HorizontalAlignment.Stretch,VerticalAlignment.Bottom,new Thickness(3,0,3,18));button.Content=null;holder.Children.Add(original);holder.Children.Add(cd);holder.Children.Add(ring);holder.Children.Add(mark);holder.Children.Add(window);button.Content=holder;BindAbilityState(button,id,0,ability.Str("description",id),cd,ring,mark,window,ui.Elements.GetValueOrDefault("icon0"),petChanges);}
+            var el=ui.Build(slot,cell-4,68);SharedUi.Put(tray,el,new Rect(start+i*cell+2,3,cell-4,68)); if(el is Button button&&button.Content is UIElement original){var holder=new Grid();var cd=new CombatCooldownOverlay{IsHitTestVisible=false};var ring=new CombatRecommendationRing{IsHitTestVisible=false};var mark=GoldBadge(HorizontalAlignment.Right,VerticalAlignment.Top,new Thickness(2));var window=GoldBadge(HorizontalAlignment.Stretch,VerticalAlignment.Bottom,new Thickness(3,0,3,18));button.Content=null;holder.Children.Add(original);holder.Children.Add(cd);holder.Children.Add(ring);holder.Children.Add(mark);holder.Children.Add(window);button.Content=holder;if(Practice==null)BindAbilityState(button,id,0,ability.Str("description",id),cd,ring,mark,window,ui.Elements.GetValueOrDefault("icon0"),petChanges);}
         }
         SharedUi.Put(this,tray,new Rect(5,H-116-74,W-10,74));Panel.SetZIndex(tray,30);foreach(var change in petChanges)change();
     }

@@ -38,7 +38,7 @@ public sealed partial class MainWindow
                {"key":"trail","name":"Trailblazer","category":"Exploration","currentValue":23,"targetValue":50,"progressPermille":460,"description":"Visit 50 different places."},
                {"key":"h","name":"SECRET","category":"SECRET","description":"SECRET","isVisible":false,"displayOrder":3},
                {"key":"first","name":"First steps","category":"Exploration","isCompleted":true,"completedAt":"2026-12-10T18:00:00Z","description":"Visit your first village.","displayOrder":1}],
-             "accountAchievements":[{"key":"one","name":"One for all","isCompleted":true,"isVisible":false,"description":"Finish your first adventure."}],
+             "accountAchievements":[{"key":"one","name":"One for all","isCompleted":true,"isVisible":false,"description":"Finish your first adventure."},{"key":"explore","name":"Explorer","currentValue":1,"targetValue":4,"progressPermille":250,"description":"Explore four regions."},{"key":"secret","name":"SECRET","isVisible":false}],
              "pendingAchievementUnlocks":[{"key":"first","scopeType":"character","name":"First steps","definitionVersion":2,"description":"Visit your first village."},
                {"key":"first","scopeType":"character","name":"First steps","definitionVersion":2}]}
             """)!;
@@ -51,7 +51,7 @@ public sealed partial class MainWindow
             Verify(achievements.Count==0&&posts.Count==4&&posts.Last().Path.EndsWith("/first/acknowledge")&&
                 posts.Last().Body.Int("definitionVersion")==2&&posts.Last().Body.Str("scopeType")=="character","view once");
             var host=panelHosts["Progress"];
-            Capture("progress-empty");Click(host,"accountStats");Capture("progress-account-empty");
+            DrawProgress(JsonNode.Parse("""{"refreshedAt":"2026-12-11T18:00:00Z"}"""));Capture("progress-empty");Click(host,"accountStats");Capture("progress-account-empty");
             Click(host,"characterStats");DrawProgress(data);Capture("progress-character");
             var labels=TutorialParts(host).OfType<TextBlock>().Select(x=>x.Text).ToArray();
             Verify(!labels.Any(s=>s.Contains("SECRET"))&&labels.Contains("Hidden achievement")&&labels.Contains("1 of 2 achievements completed")&&
@@ -59,6 +59,7 @@ public sealed partial class MainWindow
             TutorialParts(host).OfType<ScrollViewer>().First().ScrollToEnd();Capture("progress-awards");
             Click(host,"accountStats");Capture("progress-account");
             Verify(accountProgress&&TutorialParts(host).OfType<TextBlock>().Any(t=>t.Text=="12,456 XP"),"scope");
+            TutorialParts(host).OfType<ScrollViewer>().First().ScrollToEnd();Capture("progress-account-awards");
             Click(host,"about");Capture("progress-about");Click(host,"back");Click(host,"refresh");
             DrawProgress(null,"Loading progress");Capture("progress-loading");
             DrawProgress(null,"Offline progress","Connection lost. Check your connection and try again.");Capture("progress-offline");Click(host,"retry");

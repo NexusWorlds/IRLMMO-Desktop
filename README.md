@@ -1,6 +1,13 @@
 # IRLMMO Desktop
 
-**Alpha 0.0.75** targets Android Alpha 0.1.143, build 676 and Game Editor 0.47.6.
+**Alpha 0.0.76** targets Android Alpha 0.1.143, build 676 and Game Editor 0.47.6.
+
+## Lifetime progress and tutorials
+
+- **Character → Stats and Achievements** opens the current adventurer. Switch to **Account** for totals across adventurers. The server supplies the records. View or dismiss an unlock to acknowledge it. Time reporting runs while signed in with a selected character and the client in the foreground.
+- Adventure lessons appear on eligible milestones and screens. **Next** advances, **Skip** finishes that lesson and **Esc** puts it aside for the current visit. Go to **System → Settings → General → Reset Tutorials** to replay lessons on this PC for the selected adventurer. Completion is local. Preview mode leaves automatic lessons off.
+- In your revealed village, select the Training Dummy near the profession hall. Move into range and choose **Engage**. Choose Guided Training for the basics, Class Training for the class lesson or Free Practice to experiment. Click the highlighted control, including the potion, companion command or ally when prompted. In free practice you can use keys 1–7. Use Options or Esc to restart, change mode or return. The practice bag uses borrowed supplies. Only the training endpoint can credit First Lessons.
+- Windows uses the shared Progress, Notices, Windows, AdventurePrompts, Combat and Tutorials files. Android and Game Editor versions are unchanged. These are offline-tested integrations. Live play and side-by-side comparison are still required.
 
 ## Equipment icons
 
@@ -218,7 +225,7 @@ Windows 0.0.45 uses the shared Npcs.editor.json greeting, AuctionHouse.editor.js
 
 Windows 0.0.43 introduced refreshes of the bag, Gold and offers after furniture purchases, floor plan unlocks, pet purchases and village sales. Changed prices and quantities return to the editor confirmation panel. An explicit rejection for stale versions can trigger one retry if the terms are unchanged. Windows never automatically repeats an order after a lost response. If the furniture merchant shows **Retry same transaction**, it resends the original action ID. Check your bag and Gold before making a new order.
 
-Geoff confirmed housing, Mining, Herbalism and all crafting worked in playtests. Next, audit lifetime statistics and achievements, then tutorials and updater coverage. All remaining staff tools, including Disable Admin and any portal integration, are last in the port order. World dungeon difficulty and Mantis Flower pacing are tracked separately. See [PORT-PARITY.md](PORT-PARITY.md) for remaining work and live checks.
+Geoff confirmed housing, Mining, Herbalism and all crafting worked in playtests. Geoff also confirmed the equipment icon fix. Next, audit the launcher and updater, including the fixed 0.0.4 comparison in UpdateCheck.cs. All remaining staff tools, including Disable Admin and any portal integration, are last in the port order. World dungeon difficulty and Mantis Flower pacing are tracked separately. See [PORT-PARITY.md](PORT-PARITY.md) for remaining work and live checks.
 
 ## Character sheet and Village Gameplay
 

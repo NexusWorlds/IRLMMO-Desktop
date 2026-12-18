@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 
 namespace IRLMMO.Desktop;
 
-internal sealed record WorldActor(string Name, GeoPoint Point, string Kind, string Id = "", JsonNode? Appearance = null, bool FacingRight = false, string VisualAssetKey = "", bool Moving = false, bool Running = false, bool Ghost = false, bool InCombat = false, string GuildTag = "", int Level = 0, NpcActorInfo? Npc = null, string AppearanceVersion = "", string EquipmentVersion = "", VillageNpcIdentity? VillageNpc=null, CreatureActorInfo? Creature=null, Veilkeeper? Keeper=null,bool PartyInvite=false,bool GuildInvite=false,bool PetDown=false)
+internal sealed record WorldActor(string Name, GeoPoint Point, string Kind, string Id = "", JsonNode? Appearance = null, bool FacingRight = false, string VisualAssetKey = "", bool Moving = false, bool Running = false, bool Ghost = false, bool InCombat = false, string GuildTag = "", int Level = 0, NpcActorInfo? Npc = null, string AppearanceVersion = "", string EquipmentVersion = "", VillageNpcIdentity? VillageNpc=null, CreatureActorInfo? Creature=null, Veilkeeper? Keeper=null,bool PartyInvite=false,bool GuildInvite=false,bool PetDown=false,double DummyRadius=0)
 {public bool IsBramble=>VillageNpc?.IsBramble==true||Npc?.DefinitionId=="npc.story.bramble.v1";}
 internal sealed class WorldConnection(GameApi api, string characterId) : IAsyncDisposable
 {

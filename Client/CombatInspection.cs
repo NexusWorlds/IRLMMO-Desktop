@@ -45,7 +45,7 @@ internal sealed partial class CombatView
         ui.Images["skill.chosen.icon"]=catalog.AbilityGraphic(a.Str("iconKey"),id);
         ui.Values["skill.chosen.name"]=a.Str("displayName");
         ui.Values["skill.chosen.meta"]=string.Join("  •  ",new[]{EquipmentRequirements.Humanize(a.Str("classId",p.Str("classId"))),EquipmentRequirements.Humanize(a.Str("category",a.Str("actionFamily")))}.Where(x=>x!=""));
-        ui.Values["skill.chosen.description"]=DetailText(p,a);
+        ui.Values["skill.chosen.description"]=(PracticeHelp?.Invoke(id)??"")+DetailText(p,a);
         ui.Values["skill.chosen.timing"]="";
         ui.Values["skill.chosen.target"]=a.Str("targetRule")==""?"":"Target • "+EquipmentRequirements.Humanize(a.Str("targetRule"));
         ui.Values["skill.chosen.unlock"]=a.Int("unlockLevel")>0?"Unlocks at level "+a.Int("unlockLevel"):"";
