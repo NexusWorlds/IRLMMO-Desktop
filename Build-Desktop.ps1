@@ -1,0 +1,29 @@
+param([switch]$SkipSync, [switch]$Run, [switch]$Preview, [switch]$Test, [switch]$Publish, [switch]$NoRestore)
+$ErrorActionPreference = 'Stop'
+if (-not $env:NUGET_PACKAGES -and (Test-Path (Join-Path $env:USERPROFILE '.nuget\packages'))) {
+    $env:NUGET_PACKAGES = Join-Path $env:USERPROFILE '.nuget\packages'
+}
+if (-not $SkipSync) { & (Join-Path $PSScriptRoot 'Sync-Content.ps1') }
+$project = Join-Path $PSScriptRoot 'Client\IRLMMO.Desktop.csproj'
+$audit = Join-Path $PSScriptRoot 'Audit-UI.cjs'
+$restoreArgs = @()
+if ($NoRestore) { $restoreArgs += '--no-restore' }
+dotnet build $project -c Release --nologo @restoreArgs
+if ($LASTEXITCODE -ne 0) { throw 'Desktop build failed.' }
+$exe = Join-Path $PSScriptRoot 'Client\bin\Release\net9.0-windows\IRLMMO.Desktop.exe'
+if ($Test -or $Publish) {
+    $p = Start-Process -FilePath $exe -ArgumentList '--self-test' -Wait -PassThru -WindowStyle Hidden
+    Get-Content (Join-Path (Split-Path $exe) 'self-test.txt')
+    if ($p.ExitCode -ne 0) { throw 'Desktop self-test failed.' }
+    node $audit
+    if ($LASTEXITCODE -ne 0) { throw 'UI audit failed. Review UI-AUDIT.html before publishing.' }
+}
+if ($Publish) {
+    dotnet publish $project -c Release -r win-x64 --self-contained true -o (Join-Path $PSScriptRoot 'artifacts\win-x64') --nologo
+    if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
+    node $audit --published
+    if ($LASTEXITCODE -ne 0) { throw 'Published UI does not match the audited release.' }
+}
+if ($Run -or $Preview) {
+    if ($Preview) { Start-Process -FilePath $exe -ArgumentList '--preview' } else { Start-Process -FilePath $exe }
+}

@@ -1,0 +1,108 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 604f983..ae6fc0a 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -702,8 +702,8 @@ android {
+         // Previous packaged baseline: versionCode = 616, versionName = "Alpha 0.1.83"
+         // Previous packaged baseline: versionCode = 617, versionName = "Alpha 0.1.84"
+         // Previous packaged baseline: versionCode = 618, versionName = "Alpha 0.1.85"
+-        versionCode = 658
+-        versionName = "Alpha 0.1.125"
++        versionCode = 659
++        versionName = "Alpha 0.1.126"
+ 
+         val apiUrl = project.findProperty("IRLMMO_PUBLIC_API_URL")?.toString() ?: "http://10.0.2.2:5080"
+         buildConfigField("String", "IRLMMO_PUBLIC_API_URL", "\"$apiUrl\"")
+diff --git a/app/src/main/java/com/nexusworlds/irlmmo/HomeActivity.kt b/app/src/main/java/com/nexusworlds/irlmmo/HomeActivity.kt
+index cdf3c3f..746d95f 100644
+--- a/app/src/main/java/com/nexusworlds/irlmmo/HomeActivity.kt
++++ b/app/src/main/java/com/nexusworlds/irlmmo/HomeActivity.kt
+@@ -103,8 +103,7 @@ internal class HomeActivity : ReadableActivity(), GameplayOverlayOwner {
+     internal val hallVoiceMoving get() = zoneTransitionInFlight || leaving
+     private var furnishings: HomeFurnishingSnapshot? = null
+     private var services: HomeServiceSnapshot? = null
+-    internal var occupancyReceivedAtMs = 0L
+-        private set
++    internal val tavernClock = TavernClock()
+     internal var occupancy: HomeOccupancySnapshot = HomeOccupancySnapshot.EMPTY
+         private set
+     private var leaving = false
+@@ -771,7 +770,7 @@ internal class HomeActivity : ReadableActivity(), GameplayOverlayOwner {
+     private fun applyOccupancy(snapshot: HomeOccupancySnapshot) {
+         if (!snapshot.instanceId.equals(instance?.instanceId, ignoreCase = true)) return
+         occupancy = snapshot
+-        occupancyReceivedAtMs = SystemClock.elapsedRealtime()
++        tavernClock.observe(snapshot.serverTimeUtc, SystemClock.elapsedRealtime())
+         actors.syncOccupantMarkers()
+         visitorAccessModal?.updateOccupancy(
+             snapshot.currentOccupants,
+diff --git a/app/src/main/java/com/nexusworlds/irlmmo/HomeChatController.kt b/app/src/main/java/com/nexusworlds/irlmmo/HomeChatController.kt
+index 0859b65..aeb4b99 100644
+--- a/app/src/main/java/com/nexusworlds/irlmmo/HomeChatController.kt
++++ b/app/src/main/java/com/nexusworlds/irlmmo/HomeChatController.kt
+@@ -215,9 +215,8 @@ internal class HomeChatController(
+         val chatter = merrick ?: return
+         val room = activity.instance ?: return
+         val roster = activity.occupancy
+-        val serverTime = roster.serverTimeUtc ?: return
+         val elapsed = SystemClock.elapsedRealtime()
+-        val now = serverTime.plusMillis(elapsed - activity.occupancyReceivedAtMs)
++        val now = activity.tavernClock.now(elapsed) ?: return
+         val listening = activity.homeForegroundActive && !activity.hallVoiceMoving &&
+             activity.realtimeClient?.isConnected == true && localAvailable &&
+             window.isChannelVisible(ChatHudChannel.LOCAL)
+diff --git a/app/src/main/java/com/nexusworlds/irlmmo/TavernClock.kt b/app/src/main/java/com/nexusworlds/irlmmo/TavernClock.kt
+new file mode 100644
+index 0000000..5a9293d
+--- /dev/null
++++ b/app/src/main/java/com/nexusworlds/irlmmo/TavernClock.kt
+@@ -0,0 +1,17 @@
++package com.nexusworlds.irlmmo
++
++import java.time.Instant
++
++/** One clock per indoor activity. Floor and occupant redraws must never restart the timeline. */
++internal class TavernClock {
++    private var serverTime: Instant? = null
++    private var receivedAt = 0L
++
++    fun observe(timestamp: Instant?, elapsedMs: Long) {
++        if (timestamp == null || serverTime?.let { !timestamp.isAfter(it) } == true) return
++        serverTime = timestamp
++        receivedAt = elapsedMs
++    }
++
++    fun now(elapsedMs: Long): Instant? = serverTime?.plusMillis(elapsedMs - receivedAt)
++}
+diff --git a/app/src/test/java/com/nexusworlds/irlmmo/MerrickChatterTest.kt b/app/src/test/java/com/nexusworlds/irlmmo/MerrickChatterTest.kt
+index a8503ae..af36cfe 100644
+--- a/app/src/test/java/com/nexusworlds/irlmmo/MerrickChatterTest.kt
++++ b/app/src/test/java/com/nexusworlds/irlmmo/MerrickChatterTest.kt
+@@ -113,6 +113,27 @@ class MerrickChatterTest {
+         assertEquals(170f, placement.center(170f, 222, 360))
+     }
+ 
++    @Test fun replayedOccupancyDoesNotStallTavernSpeech() {
++        val clock = TavernClock()
++        assertNull(clock.now(0L))
++        clock.observe(opened, 0L)
++        val lines = mutableListOf<String>()
++        for (seconds in 0L..570L step 4) {
++            val elapsed = seconds * 1000L
++            if (seconds >= 24 && seconds % 12L == 0L) {
++                clock.observe(opened.plusSeconds(24), elapsed)
++                clock.observe(opened.plusSeconds(23), elapsed)
++                clock.observe(null, elapsed)
++            }
++            val now = requireNotNull(clock.now(elapsed))
++            assertEquals(opened.plusSeconds(seconds), now)
++            chatter.poll(now, room, solo, seconds >= 6)?.let { lines.add(it.id) }
++        }
++        assertEquals((0..11).map { "merrick:room:$it" }, lines)
++        clock.observe(opened.plusSeconds(590), 580000L)
++        assertEquals(opened.plusSeconds(591), clock.now(581000L))
++    }
++
+     @Test fun liveRoomUpdatesKeepTheSharedClock() {
+         val payload = HomeInstanceRealtimePayload().apply { openedAt = opened.toString() }
+         assertEquals(opened, payload.toSnapshot().openedAt)

@@ -1,0 +1,5 @@
+{
+  "apiBaseUrl": "https://irlmmo.neevel.playit.plus",
+  "desktopManifestPath": "/desktop/manifest.json",
+  "requireDesktopManifest": false
+}

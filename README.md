@@ -1,0 +1,381 @@
+# IRLMMO Desktop
+
+**Alpha 0.0.75** targets Android Alpha 0.1.143, build 676 and Game Editor 0.47.6.
+
+## Equipment icons
+
+Windows imports Android drawable aliases during content sync. The character sheet, equipped item details, inventory and housing storage share the imported icon mappings. To update the icon index and its referenced art alone, run `./Sync-Content.ps1 -ArtIndexOnly` before rebuilding. The normal full sync includes this step.
+
+Geoff confirmed class switching works in play. The Primal Hide Grand Finale and Graveiron icon fix has offline coverage in the overworld and a home interior. Live comparison remains pending.
+
+## Class switching, self support and companion recovery
+
+- **Character → Change Class** opens server-provided class cards. Confirm a switch or use Refresh to check the current class. If the connection drops, Windows checks the sheet first. Selecting the same class again reuses its saved request ID while the outcome is uncertain.
+- Each class remembers its gear. The server restores eligible items and puts replacements in the appropriate placed Wardrobe, Weapons Rack or Jewelry Stand, including when away from home. Missing or full storage falls back to bags. A lack of bag space can stop the switch.
+- **Player card** opens self support for Priest, Paladin, Bard and Chloromancer. Staff can choose Support in the self menu. An active cast can be cancelled. Closing the radial leaves the cast running.
+- **Class pet card or world pet** opens companion commands. Use Tend or Mend when injured, Revive, Reanimate or Rebind when downed. A downed companion also adds recovery to the player card. The server chooses which commands are available. Hunters can select eligible alternatives. Rename changes only the displayed name.
+- The pet card uses the original WorldHud layout. Cosmetic followers stay separate. The server controls eligibility, vitals, gear, companion selection and cast results. Live cross-device testing remains pending.
+
+## Adventurers
+
+- On Game Home, open **Choose Adventurer**, then **Create Your First Adventurer** or **Create Another Adventurer**. Set Face and Hair, scroll to Identity, enter a name and choose one of the server's starting classes. **Create and Select Adventurer** returns to Game Home. Use **Enter game world** when ready.
+- Open **Appearance** on Game Home or on an individual roster card. In the world, open **Character** and choose **Customize Character**. Try the five motions and Randomize. The disk saves and the close button discards unsaved edits. Editing another character preserves your selection. Equipment stays separate.
+- From **Choose Adventurer**, use **Delete** on the intended card, review the warning, then type the exact name including capitalization. Deletion frees a slot. Only an Administrator or Owner can restore the archived character. If the response is interrupted, **Try again** refreshes the roster. Check it before confirming any further change.
+
+These features use the existing Android and Editor layouts and server endpoints. Tested with synthetic accounts. Live return to the world and on-device comparisons remain outstanding.
+
+## Account & sessions
+
+Open **Account & sessions** from Game Home. Back and both tabs stay above the scrolling area.
+
+- **Security** shows your account, email verification and authenticator status. Change your password, manage MFA or log out on this device.
+- **Devices** shows the active session count. Your current device appears first. Refresh the list, revoke a session, or log out everywhere. Use **Show revoked sessions** to review older entries.
+
+Changing your password, disabling the authenticator or revoking this device returns you to manual sign-in and removes saved sign-in details on this PC.
+
+Use **Set up authenticator** to display a locally generated QR code. Scan it in your authenticator, or use the manual setup key. Enter the current password again and the six-digit code to confirm. Save the recovery codes before dismissing them. Generating new codes replaces all previous ones. Eligible players can verify a session with an authenticator or recovery code. Privileged accounts cannot disable MFA here.
+
+The Editor's AccountPrompts book contains **Account & sessions** and **Account security fields**. Windows and Android use these same scenes for the fixed header, tabs, scrolling page, session cards and credential fields. Both reuse the nine existing prompt designs. The Editor exposes the available states together for editing. The clients decide which controls apply to the signed-in account.
+
+## Home crafting
+
+Walk up to a station and click it. Search learned recipes by name or ingredient, combine type, tier, class and availability filters, and choose a material source when the station allows it. Click any recipe for its costs, outputs, requirements, profession XP and HQ chance. Set the batch size up to the server limit of 20, then click Craft. One interaction covers the batch.
+
+- **Alchemy** starts at the top of the mortar. Hold and circle in the indicated direction, then lift between grinds.
+- **Anvil** asks for four evenly timed clicks on the marked targets.
+- **Forge** uses press and release on the bellows for six seconds. Keep the heat in the ideal band, then click Pour.
+- **Tailoring** uses four passes along the thread guides. Start at the glow and release at the end.
+- **Leatherworking** uses four blade strokes. Follow each lane and keep pace with the moving marker.
+
+Escape goes back before submission. If a reply is lost, reopen the same station with the same character and use Recover. Windows saves the original action and evidence under the Windows user account. Only the server confirms consumption, output, HQ and XP. Skinning remains automatic on eligible kills.
+
+The recipe book and batch use Crafting.editor.json. The build checks the Editor and the Android debug JSON assets, including all 147 crafting nodes in offline fixtures. Android retains its classic release fallback. The work and interaction reward screens remain native like Android. Run Sync-Content.ps1 -CraftingOnly to refresh the 14 work images. Build-Desktop.ps1 -Test checks local station fixtures, including a lost Forge reply. Live scores, actual inventory mutations and device comparisons remain to be verified.
+
+## Herbalism and mining
+
+Click a herb patch or ore deposit on the outdoor map. **Details** shows the distance and base reward. **Gather** becomes available in range. The server decides eligibility and checks the required tools. Learning Herbalism and Mining unlocks their respective radar icons.
+
+- **Herbalism** — hold the left mouse button and sweep across the herbs, then release. Go left to right, right to left, then left to right.
+- **Mining** — hold the left mouse button, lift the pickaxe, bring it down toward the target and release. Repeat for three strikes.
+- Use **×** or **Esc** to cancel before submission. An incomplete gesture can be tried again. The work area, sounds and reward panels follow the native Android mini-games. The HUD, radial art and profession celebration use the shared layouts.
+- **Done** dismisses the server receipt and shows any profession level-up. The XP total already includes any bonus. The timer over the node shows its cooldown.
+- If a response is lost, select the same node and choose **Recover**. The next world session can also retry when the node loads. Windows stores the original action and gesture data under the current Windows user, separated by server, account and character.
+
+No server patch is required for gathering. The Windows port does not grant offline walking rewards.
+
+## Session ended and multi-target combat
+
+Windows and Android use the same **Session ended** prompt from AccountPrompts.editor.json. Select **OK** to return to manual sign-in. A confirmed rejection can end a session even while the character is idle. Temporary network errors, bad login credentials and ordinary permission denials have separate handling.
+
+For specific reasons, install the separate IRLMMO-Session-Reasons-Server.zip on the server PC. The existing API can return a bare rejection, which displays a general message. A login through the admin portal counts as another sign-in. The server does not identify the portal in the reason.
+
+Combat text groups each effect by cast across all encounters. For example, **SHIELD +798 (5)** indicates 798 shield points across five recipients in the combat update. Individual targets still receive their effects. New casts and periodic ticks display separately. This change works with the existing server.
+
+## Event combat on Windows
+
+Click **Engage** or **Assist** once. If a position update is underway, Windows waits for it and checks the spawn again. After combat, WASD can resume once the server clears the encounter, independently of the NPC list. Enemy focus portraits appear on the left. Ordinary combat has up to five rows, ordered by name and participant ID. Numbered duplicates keep their rows when the same roster arrives in another order. Authored encounters keep their assigned slots.
+
+## Bone Rising
+
+Follow the purple marker. Click the event label to check the timer, skeleton groups and graves. Fight the skeletons guarding each grave. The server reports which groups have risen again and which graves have broken. During the Warden fight, watch for **Rise, my minions!** in the cast bar, the graves beside him and the Bone Ward line beneath his bars. Review each phase receipt with **Continue** or **Return to World**.
+
+## World Buffs
+
+Click your player card to see your active effects beneath the self radial. Timed effects show seconds, minutes or hours. World buffs display their server-provided summary without a timer. The portrait shows up to three icons. Character is still available in the radial and through the C shortcut.
+
+Staff with the World Buffs permission can choose **Admin** and then **World Buffs**. Toggling a checkbox changes the setting for all players until staff change it again. If a save cannot be confirmed, choose **Refresh** to read the current setting before retrying. **Done** closes the prompt. The server controls all bonuses.
+
+## Playing Slime Bloom on Windows
+
+Follow the green event marker into the fog. Select its label for the countdown and group progress. Engage a nearby slime or use Assist when available. The server chooses the enemies in each fight. Watch for the phase announcement as the single slimes give way to packs and then Bloomheart.
+
+The world event window shows XP, gold and any items already awarded for the phase. It indicates which items went to Mail. Choose **Continue** or **Return to World** to confirm the receipt. Closing the window leaves it available for the next event check. This uses the existing server API.
+
+## Choosing a procedural dungeon level
+
+After the Dungeon Scaling server update, the party leader gets two buttons above Refresh and Start in **Dungeon Ready**.
+
+- **Dungeon level** keeps normal enemy level rules. In the Corrupted Faerie Garden, enemies can have different levels based on distance from Home.
+- **Scale to my level** locks elites and the boss to the active class level of the leader when the party starts. This applies when another member engages or the party reconnects.
+
+Gold marks the selection. Retry Start keeps the choice. A fresh run defaults to Dungeon level. Older servers keep the original screen. The authored Test Dungeon is unchanged.
+
+When Mantis Flower uses **False Bloom**, stop attacking the marked target. Watch the timer in the combat header. Striking the flower during the six-second window can trigger a counterattack.
+
+The server operator must run Install-DungeonScaling.ps1 from the separate package on the GameServer machine. Use -CheckOnly to check the source first. The installer rebuilds and restarts the API and startup adds the nullable level to dungeon admissions. See PORT-PARITY.md for verification, open checks and next work.
+
+## Completing a procedural dungeon
+
+After the final boss fight, Windows checks your current admission with the server. When the server closes participation and supplies the result, **Dungeon Complete** shows the dungeon name, class XP, gold and Dungeon Fatigue. Bonus XP is included in the total. A delayed result can be checked with **System** → **Refresh Dungeon Status**.
+
+**Return to World**, the close button and Escape dismiss the result and refresh your character. Closing the game first keeps the admission ID so the next login can recover the unread result. A new admission gets its own enemy cycles and boss eligibility. The server controls when shared enemies and daily fatigue reset.
+
+During recovery the entrance marker shows the server's return radius. Choosing **Leaving Dungeon Area** hides the dungeon overlay. If the deadline expires while disconnected, Windows waits for the server to confirm the attempt ended. Previously earned credit is preserved.
+
+## Dungeon enemies and map markers
+
+A gold **Dungeon Entrance** points toward a nearby published site. Green **Slime Bloom** and purple **Bone Rising** diamonds point toward nearby events. Select an event label to see its phase, server countdown, objectives and progress. Inside its radius the title docks above the action bar. Android and Windows use the same **World Event Status** scene in WorldPrompts.editor.json. Both events use the shared phase notices and reward window.
+
+Inside a procedural dungeon, select an eligible enemy in range and choose **Engage** or **Assist**. The boss stays locked until the server confirms the prerequisites. After victory the defeated enemy stays off the map until a newer spawn cycle. **Retreat** opens a confirmation and waits for the server before returning you to the map.
+
+## Procedural dungeon rooms, entrance and recovery
+
+Wait for an accepted outdoor position, then select a nearby **Dungeon Entrance** marker. The **Dungeon Ready** scene in AdventurePrompts.editor.json shows the server's party seats, distance, readiness and Dungeon Fatigue. Only the leader can start a ready party. After an interrupted response, **Retry Start** reuses the original request ID within the session. Windows never supplies a GPS fix.
+
+Use **System** to refresh status, request a late join when offered, or choose **Leaving Dungeon Area** to return to the world view temporarily. **Recover at Entrance** asks the server to resume the attempt. **Leave Dungeon** opens a separate confirmation that forfeits completion eligibility. Reopening the character checks the saved admission ID with the server.
+
+The dungeon map draws server-published room polygons, wall strips, corners and doorway openings using the Android stone atlases. Rotated walls follow their own endpoints. Narrow corridors reduce wall depth to leave the center lane visible. The map draws no extra passages between room centers. Indoor dungeon attempts hide outdoor creatures while preserving NPCs. Away mode restores the outdoor creature roster.
+
+The procedural captures include six room layouts. The route checks step Windows movement through the rendered floor in both directions. They cannot establish live server traversal or collision. The offline tests now cover completion, interrupted return and the next admission. A live party run is still needed. No server update is needed for this patch.
+
+## Login notices
+
+When the guild snapshot arrives, the Guild chat channel displays the current message of the day. It appears once per login and again when the text changes. Blank messages stay hidden. The Guild chat filter applies.
+
+Social notices describe the event and offer the relevant action. Opening or dismissing an update marks it handled. Choose **Later** to keep a pending invitation in its roster. Only actions with a deadline show a countdown.
+
+## Party followers and boss reports
+
+Both clients show World Boss summons and ready checks at home, in the Guild Hall and in the Tavern. Choose **Later** to stay or open the Finder to return to the map. Dungeon runs stay quiet.
+
+Windows displays nearby players' assistants with the optional GameServer update. On the server PC run `.\Install-NearbyAssistants.ps1 -CheckOnly` followed by `.\Install-NearbyAssistants.ps1`. The script backs up the two source files and rebuilds and restarts the API. Allow a roster refresh (about 20 seconds) for changes. Room alerts and local followers work independently of this patch.
+
+AI assistants and hired mercenaries follow outdoors and in authored dungeons. In the Tavern, Guild Hall and homes, party cards and pets remain while assistants wait outside. Pets prefer opposite sides. The first assistant or hire trails the summoner. Each remaining member walks the route of the one immediately ahead, in formation index order. In tight interiors they look for open floor. Badges stay centered above or below their own avatar. A narrow doorway can temporarily compress the formation.
+
+The loot countdown is centered between Pass and Roll. After a boss victory, authorized staff can open **Fight Stats** and use **Back to Victory** to return without leaving the encounter. The server must grant `gameAccess.canViewRaidReports` for the current MFA session.
+
+## Test Dungeon
+
+- For a group, approach the Tavern Wanted Board and choose Test Dungeon if the server lists it. Select a role and join the queue. Only the party leader chooses the destination. After completing a dungeon unlock quest, reopen the board to fetch the current list.
+- For direct entry, verified staff can use System → Enter Test Dungeon from the outdoor map. Sign in with an authenticator and select a character. The server checks access. This route loads your own summoned assistants from the party.
+- To exit, use Location → Leave Dungeon. During combat, Stay cancels the retreat prompt. A confirmed retreat takes three seconds and can be interrupted. An individual casualty can watch for a revival. After a party wipe, wait for the release window or automatic release. Windows reads the server's run state again before resuming movement.
+
+The Windows build imports the same Test Dungeon layout, linked content and five image atlases as Android. Server-published packages are supported. The client never publishes a dungeon or grants an unlock.
+
+## Assigned dungeon encounters
+
+Engage a creature or rejoin an assigned fight. Windows reads the encounter from the server, pauses dungeon movement during the fight, and checks the run again before you can move. A human can take an assistant's seat when the server assigns it. The next run update determines which hires follow you. Contract time and any restoration remain server decisions.
+
+When offered group loot, click Pass on the left or the dice on the right. The timer follows server time. A score stays visible for two seconds. If submission fails, you can retry while the offer is still open. The result lists the server's winner, separate AI test rolls and any items sent to mail. Scroll for the rest of a long result. After a boss victory, select View Rewards. Return to World resumes the dungeon while the run is still active.
+
+Dungeon NPCs show the Android quest icons for available, active and ready-to-turn-in quests. The icon clears on turn-in. The Quest Log includes accepted dungeon quests. Turn them in at the NPC. As on Android, these quests have no tracking checkbox.
+
+## Tavern Wanted Board
+
+Approach the board left of Merrick. Choose a preferred role and either Random Dungeon or an unlocked destination. Only the leader can queue the party. Other members can save their preferred role. Drag the queue summary to move it, or use Leave Queue to cancel. Windows remembers the position. The server sends the group straight to an assigned run. Leave Dungeon is under Location.
+
+Human replacements come from the server. Windows updates the group, removes displaced hires and restores them when the server reactivates their IDs. Check Mercenary Contracts for paused paid time. The roster, contract timer and party membership remain server-owned.
+
+## World Bosses
+
+- Check **World Boss Ritual Recipes** on the Tavern Wanted Board. Bramble's Cinder Lure summons Cinderback, Hollow Standard calls the Hollow Marshal and Skyward Seal calls Angel. Outdoors, select the item in your bag and choose **Summon World Boss**. Review the warning before confirming. The server checks the site and spends the item.
+- Use the summon alert, **Social > World Bosses** outdoors or **World bosses** on the Tavern board. Pick a role, form a group and respond to the ready check. The server moves accepted groups to staging. If the server permits testing, Social also offers a boss picker while there is no event. **Start Now** locks the roster.
+- Use WASD inside the staging ring. The shield countdown follows server time. **Leave Encounter** offers Stay or Leave. The server starts combat and determines targets, group eligibility, rolls, honors and rewards. After combat the client requests departure and restores the saved outdoor position. A result recovered on login can be dismissed.
+- In Game Editor choose **Finder > World Boss staging** to edit the caption, counts, actions and result controls. The preview shows all editable rows together. The game shows only rows appropriate to the current state and permissions.
+
+The Windows checks use offline fixtures. Real rituals, mixed-device groups, reconnects, boss mechanics, item consumption and payouts still require a live playtest.
+
+The authored run, encounter recovery and group loot have offline coverage. Cross-device reconnects and real loot delivery still need verification. Use the offline Release tests for regression coverage. No installation on the game server is required.
+
+## Menu and inventory sounds
+
+Button8 now plays for existing menu, prompt, bag, equipment and item feedback on Windows and Android. Master Volume and Game Sounds still control the clip. Inventory potions use the same button cue, while potions consumed during combat retain the drinking effect. Teleport arrival, class switching, combat, gathering, crafting, music and voice keep their own sounds. The Windows importer reads the Android cue table and converts the original MP3 to stereo PCM.
+
+## Game Home and indoor companions
+
+Sign-in, reconnect and returning from the world open the Account editor's Game Home. Use Choose Adventurer to change selection, then Enter game world. Closing the picker returns home. The first-adventurer and staff variants use the same scenes as Android. A verified privileged desktop session can see the staff layout. The expanded staff console remains scheduled last. Patch notes and the creature gallery use the Windows and Gallery editor documents.
+
+The Tavern, Guild Hall and player housing render local pets and nearby visitors' pets using the original creature assets. Pets hide with their owner during decoration. A click on a contracted mercenary opens the ring. A second click selects Contract or closes it. No server installation is needed.
+
+## Editor UI checks
+
+Every non-design build runs the source check in Audit-UI.cjs. It requires Node.js with recursive directory support and both sibling projects. The check compares imported files to GameEditor Source and Android assets, verifies node identity, and flags increases in native UI call counts by file and control type.
+
+Run `.\Build-Desktop.ps1 -Test` after each patch. The offline equivalent with existing dependencies and content is `.\Build-Desktop.ps1 -SkipSync -NoRestore -Test`. The test suite checks the rendered tree against UiContract.json. Test and publish runs create [UI-AUDIT.html](UI-AUDIT.html) and verify the built content. Publish also compares the packaged JSON files. A failure blocks the script. Desktop launch does not run development checks.
+
+Use the report to filter by document, element ID, scene, or evidence. A factory can supply an entire native subtree. Inspect its children before claiming parity. The native source inventory is a review threshold for existing code, including known gaps. New bindings and intentional native controls need fixture evidence and review. See [PORT-PARITY.md](PORT-PARITY.md).
+
+## Overworld followers
+
+On the world map, your pets take short independent walks and pause nearby when you stop. As you move, your cosmetic companion catches up on the left of the screen and your class pet on the right. Turning or reversing keeps each pet on its own side. AI assistants and hired mercenaries trail behind in formation order. The same arrangement applies to other players on the map. Movement, pet ownership and combat are still server-controlled.
+
+## AI Assistants and Tavern contracts
+
+Windows 0.0.46 uses the same game services as Android 0.1.131 and the existing Game Editor 0.47.2 documents.
+
+- On the overworld, staff with an MFA-verified session and assistant permissions can use **your portrait → Admin**. Summon a Tank, Healer, DPS or Support when solo or leading a party with room. Dismiss All requires the corresponding permission and a party with assistants. Ordinary accounts keep the character sheet shortcut. Windows uses only the permissions returned for its own session.
+- Approach a mercenary in the Tavern. Select the avatar, review the offered time and gold, then confirm payment. Prices and time limits come from the server. An existing hire offers **Contract**. Select your hired follower or their party card, or use **Social → Party → Roster → Manage mercenary contracts**. The roster entry also works when a human has taken the mercenary's seat.
+- Use **+ time** to cycle through extension periods. Review the total before paying for selected contracts, all eligible contracts or the maximum. Dismissal requires confirmation and forfeits unused time. When a contract approaches expiry the client displays the grouped reminder and final call from server time.
+- Offline tests cover the rendered hire, management and confirmation sheets, party controls and avatar rings. The standalone local preview sends no transactions. Staff permission grants, live gold and timing, combat, replacement and return of hired followers still require live checks.
+
+## Village Auction House
+
+Talk to Vale Goldgavel in range, then select **Auctions** in the vendor greeting. Browse supports search, sorting, filters, more results and partial-stack buyouts. Select Sell and click or drag an eligible bag item. Review Listing requests a deposit quote. Once quoted, only Create Listing is offered. Editing an item, price, quantity or duration restores Review Listing. My Listings shows active and recent listings. Cancel Remaining Quantity warns about the deposit before returning unsold items by Mail.
+
+Windows 0.0.45 uses the shared Npcs.editor.json greeting, AuctionHouse.editor.json from Game Editor 0.47.2 and six existing ServicePrompts dialogs. Android 0.1.131 builds the main screen in AuctionHouseActivity. The Windows layout is a new editor document based on that screen. The client uses the existing server endpoints. Windows Release checks and direct Kotlin tests passed. Android APK packaging, live account transactions, mail delivery and side-by-side comparison are still open.
+
+## Village merchant recovery
+
+Windows 0.0.43 introduced refreshes of the bag, Gold and offers after furniture purchases, floor plan unlocks, pet purchases and village sales. Changed prices and quantities return to the editor confirmation panel. An explicit rejection for stale versions can trigger one retry if the terms are unchanged. Windows never automatically repeats an order after a lost response. If the furniture merchant shows **Retry same transaction**, it resends the original action ID. Check your bag and Gold before making a new order.
+
+Geoff confirmed housing, Mining, Herbalism and all crafting worked in playtests. Next, audit lifetime statistics and achievements, then tutorials and updater coverage. All remaining staff tools, including Disable Admin and any portal integration, are last in the port order. World dungeon difficulty and Mantis Flower pacing are tracked separately. See [PORT-PARITY.md](PORT-PARITY.md) for remaining work and live checks.
+
+## Character sheet and Village Gameplay
+
+Character > Progression shows the seven Android tool images. Locked professions use dimmed art. Avatar & Gear frames the visible character and equipment together. The editor controls the center on both Phone and Compact.
+
+- Use the Home Seed in your bag at the desired outdoor position. After a two-second cast the server assesses the site and can place it immediately. **Location > Home > Choose Home Site** offers the separate site preview and confirmation flow for an unplaced Home.
+- For a revealed village, choose **Location > Your Player Village**. Use WASD or arrow keys. The private position and movement sequence stay separate from the saved outdoor joystick position. **Location > Return to Outdoor Map** leaves the session.
+- Talk to Bramble and choose his village story to claim Mini Bramble when eligible or review a Relocation Seed. Plant that seed outdoors to preview a new site. Confirming moves the Home and village for the account. Dismissing keeps the current site.
+- Windows uses ordinary no-GPS joystick presence. All placement, movement, prices, entitlements and rewards require server approval. GPS-dependent rejections remain possible. No live transactions have been performed.
+
+## Player housing
+
+- Click the Home badge or choose **Location > Home**. The server decides entry range and which homes you can visit. Friends and Guild profiles also offer Visit Home.
+- Starter and Expanded Cottages use the shared full-screen room view. Walk to a door or the front gate and click the ring, or use the room menu. If the server still has an active owner or guest session at login, Windows restores its floor and position before starting outdoor presence.
+- As owner, open **Home > Edit Mode**. Drag placed furniture to move and save it. Drag a matching item out of the Bag to start a new placement. The wheel or R rotates by 15 degrees, arrows nudge by 25 cm and Enter saves. Escape clears a selection or finishes editing. The two curved arrows rotate the selection in 15-degree steps. Pick Up returns removable items to the bag. Home also offers fixture reset and Housing Move Storage.
+- Use **Home Access** to manage invitations, permissions and guests. Unlock a plan at the furniture merchant. Activation is a separate permanent action under **Housing Management**.
+- Approach the chest, Wardrobe, Weapons Rack, Jewelry Stand or mailbox and click it. Click to inspect and drag to transfer items. A green ring and name appear within interaction range. Manual equipment transfers are owner-only. Changing class uses the same server request as Android. Placed specialized fixtures on an eligible active plan work remotely. Unavailable or full fixtures fall back to bags. The server blocks a switch if there is insufficient space.
+- Local preview offers both cottages and guest mode. Preview edits are temporary and transfers are disabled. Live resume, two-player access, server-side placement, mail, upgrade, storage and equipment swaps need game-server playtesting. Indoor companions and the housing walkthrough remain open.
+
+## World and social features
+
+The Home badge sits below the village house at all zoom levels. Windows remembers each adventurer's last outdoor joystick position and original range center on this PC. The saved position is protected by the Windows user account. New characters, changed homes and unusable saves follow the normal server anchor selection. Party visits and indoor coordinates stay separate.
+
+Village buildings and residents appear directly over the map without a tinted boundary or road overlay. The map samples villager positions on each display frame using a continuous route clock. Spine poses have a separate rendering budget.
+
+Keyboard movement is 20% faster. The Guild Hall courtyard uses 300 cm/s and interiors use 450 cm/s. Install the matching movement update on the server before testing live instances.
+
+The Guild Hall and Tavern keep a fixed scale as the window grows. Larger windows reveal more of the room. Small rooms stay centered against the same dark background as Android. The Guild Hall uses a 3× Android phone as its density reference. The Tavern already defines its scale in density-independent units. Cottages use the same density conversion and per-axis clamping.
+
+- Select a nearby player for **Create & Invite**, **Invite Party** or **Trade** when the server allows it. Use **Resume** on the trade notice to reopen a session. Click or drag an eligible stack, right-click an offered stack to edit its quantity, then update the offer. Both players must confirm the same revision.
+- **System > Settings > Discord account** handles account linking and optional Rich Presence. Run the Windows x64 executable via Launch-Desktop.cmd for the temporary browser callback. The sign-in flow uses a per-user protocol registration during authorization and removes it on completion or cancellation. The game saves the sharing preference per server and account. It never publishes chat, character names or coordinates.
+- **Social > Party > Voice** opens Discord voice. Hold **V** or the microphone control to talk. Gold means the mic is open. Green waves indicate speech. Mute, deafen, opt-in voice activation and player volume are available. Leaving the foreground disconnects the call and clears activity.
+- Use a Tavern Stone from Inventory to unlock **Social > Teleport to Tavern**. Local preview includes a synthetic room with the Android art and a visitor. The live client reads the actual room geometry and occupants from the home hub. Walk with WASD or the arrow keys. Use **Location > Join Tavern Voice** for proximity chat, **/tavern** for Tavern messages and **Location > Leave Tavern** to return. Select a Tavern chat sender to join their room when the server allows it.
+- In the Tavern, keep **Say** visible for Merrick's comments and the four mercenaries' exchanges. Speech appears over the speaker and in chat. The room schedules a line about every 48 seconds with jitter. Every third slot can feature one mercenary, followed by Merrick six seconds later if the server supplies a reply. Nearby player speech takes priority. Keep the client in focus. In local preview the demo room starts 98 seconds into the schedule, with a sample mercenary exchange after about 16 seconds.
+- Choose **Social > Enter Guild Hall** with an eligible active guild at level 12 or above. In preview the option is always available. Walk north from the courtyard to the Great Hall. Approach a door or stair ring and click it when green, or use **Location**. The Treasury is southeast of the Great Hall. Click the vault nearby for items, gold, donors and authorized management tabs. Return to the courtyard's south gate to leave. **Location > Join Hall Voice** uses room proximity.
+- Live cross-device testing remains for party travel, trading, Discord, both indoor hubs and bank actions. Preview uses sample bank data and sends no transactions. Verify the Wanted Board and indoor pets on both devices. Interactive crafting and full dungeon progression remain in development.
+
+- Press Enter to type in chat and Enter again to send. Shift+Enter inserts a line break. Click the channel beside the input to change recipients. Use /say, /tell "Character Name" message, /tell CODE2345 message or /reply message. The channel menu reflects server availability. Filter affects the displayed history. Click a sender for player actions.
+- Drag the chat header to move it, resize with the lower right grip, or use the up and down buttons to expand and collapse. Chat preferences persist locally. Local messages can appear over nearby avatars.
+- Social lists Friends, Guild, eligible Guild Hall and Tavern destinations, Party and the overworld World Bosses entry. Friends includes search by name or social code, Tells and Safety. Settings > Privacy controls invitations, visibility and chat preferences. Guild actions follow server permissions and include membership, the message of the day, perks, transfers and history.
+- Click a party member to see their status and travel options. An eligible teleport takes two seconds. The server controls the destination, tether radius and return. Select a nearby ghost to offer a Lantern Shard or an eligible class revival.
+- Party changes refresh the encounter. Raid views show your group and pets while preserving the boss focus portrait.
+
+Defeated enemies play their map death animation once. The sprite disappears at the end of the imported clip. The target, nameplate and radar contact clear at defeat. A later server-confirmed respawn restores the enemy.
+
+Desktop playback reduces effects by about 9 dB and music by 6 dB at the same slider positions. Saved settings are preserved. A buffered Windows mixer smooths volume changes, interpolates pitched sounds and limits peaks across overlapping effects.
+
+Character and Social share the same shortcut rows. Click the same button to dismiss its menu or any other bar button to switch directly. The Talents trophy comes from Android. See [COMBAT-PARITY.md](COMBAT-PARITY.md) and [PORT-PARITY.md](PORT-PARITY.md) for the tested scope and outstanding differences.
+
+After defeat or signing in as a ghost, look below the radar for the nearest Veilkeeper distance, free call countdown and Lantern Shard status. Walk to a Veilkeeper and click it to return to life or talk about the Lantern quest when available. Incoming revival offers use the shared Notices layout. Veil Grace shows how long combat protection lasts. Recovery uses the existing server endpoints. Outgoing revival offers also use server state.
+
+Press 1 through 7 to use the combat slots. Retreat requires a click. Hold an ability for half a second or right-click it for details. Hovering over combat actions no longer opens a Windows tooltip. Settings > Sounds stores the five Android volume settings locally. The player voice setting is reserved for voice integration.
+
+Content refresh through `Sync-Content.ps1` includes `Sync-Presentation.ps1` and its Node.js extractor. To import changed audio, install FFmpeg or set `FFMPEG_PATH` to a local ffmpeg.exe. Existing builds play the packaged audio directly. The Windows executable accepts `--audio-test` to play ten overlapping cues at digital silence, check for buffer starvation and open the music files muted. Read `audio-test.txt` in the build output to check each track.
+
+This is the first native Windows client milestone, not a gameplay-complete replacement for Android. It targets .NET 9 WPF and uses the existing shared account APIs and editor-authored layouts. It deliberately does not implement separate game rules.
+
+The desktop radar uses a square frame at the shared editor layout width, maximizing the map area without changing its 200 m detection range. The aligned quest tracker moves below the radar automatically; the imported Android layout is unchanged.
+
+Dragging an inventory item or ability displays its original icon (including inventory stack quantity when applicable) beside the mouse and dims the source until the drag ends. This noninteractive desktop drag preview does not move items until the original drop is accepted by the server.
+
+Equipment comparison and equipped-item detail now bind the authoritative allowed classes and minimum level. The shared comparison cards expand to fit multiple class names, description, rarity/type, handedness and any server restriction message; no local equipment rule has been introduced.
+
+Discard actions in the shared inventory JSON render the original Android trash icon, including the comparison and permanent confirmation buttons. This reproduces the GameEditor preview and Android runtime adornment without modifying the imported JSON or gameplay actions.
+
+The abilities and loadout screens resolve their server icon keys and ability IDs using the Android icon catalogue and button labels generated by `Sync-SkillContent.ps1`. Ability cards use the original shared JSON rows with Android ordering, learned/locked and assigned badges, cooldowns, and resource costs. Ability details use authoritative effect, timing, target and unlock data.
+
+The HUD action bar is centered at a maximum of 440 logical pixels and Gold is retrieved from the Android world progression API. Party and friend windows use the shared Social editor document; the party roster, invitations, friend requests and nearby player actions use the existing authenticated contracts. The combat adapter uses the original v5 layout, animated assets, existing encounter/assist, combat session and command endpoints and the SignalR combat stream (with REST fallback). It fetches the independent combat loadout, supports class-specific targeting, the combat Bag popup, retreat and server-settled results. Detailed class tactics and additional instance types remain open. Raid mechanics, loot voting and guild bank transactions still need live checks. Live multiplayer behavior has not yet been verified.
+
+During combat, keys 1–7 (including the numeric keypad) activate the seven left-to-right action slots. Retreat remains click-only with its existing confirmation. Hotkeys respect disabled slots and cooldowns, and do not repeat on a held key.
+
+Combat timers use accepted server timestamps, the Android 100 ms refresh cadence, distinct ability/global cooldown sweeps, and authoritative queue, stun and resource checks. Ordinary abilities now submit through the existing combat SignalR hub with an idempotent REST fallback. Every class now has a dedicated presentation scenario in the regression tests, including Bard server-projected next-note and harmony state, Mage Threads, healer targeting, Corruption, and class pet commands. The Bag is a fixed combat action, not an assigned potion. Map creature plates now include authoritative levels, disposition and health. Full class cue and live combat parity are not yet complete; see COMBAT-PARITY.md and PORT-PARITY.md for the remaining differences.
+
+## Try it
+
+From PowerShell in this folder:
+
+```powershell
+.\Build-Desktop.ps1 -Test -Preview
+```
+
+The offline preview does not connect to the game server or touch a player account. To start the normal login flow:
+
+```powershell
+.\Build-Desktop.ps1 -Run
+```
+
+After building, run `Client\bin\Release\net9.0-windows\IRLMMO.Desktop.exe` directly. Pass `--preview` to bypass the release check and login. The framework-dependent build requires the .NET 9 Windows Desktop Runtime and Java 21 (the JDK used by this Android development PC). JAVA_HOME or java.exe on PATH locates the animation worker. The sync requires javac and the original Spine 4.2.12/libGDX 1.14.0 Gradle dependencies, already cached by the Android build. Public distribution will need a bundled runtime and a verified installer.
+
+If sign-in reports that Windows could not resolve the hostname, the game server has not been reached yet (no credentials were checked). Desktop uses the same `IRLMMO_PUBLIC_API_URL` as the reference Android build. Verify the hostname with `Resolve-DnsName irlmmo.neevel.playit.plus` and check the GameServer's Playit hostname/tunnel if it no longer resolves. If the official address changes, update `Client\client-settings.json` and rebuild. Do not bypass HTTPS or substitute an unverified address.
+
+### Remembered sign-in
+
+On your own trusted PC, select **Remember sign-in on this PC** before signing in. The client saves the email and password in Windows Credential Manager only after successful authentication, including any required MFA, and loading your adventurers. On the next launch, after the update check, the client makes one normal sign-in attempt; if the server requests MFA, enter a current verification or recovery code. Otherwise, Game Home opens. Closing the client keeps the saved sign-in. Explicitly signing out or unchecking the option removes it. Temporary network failures leave it available for manual retry; a rejected saved password is removed. When the saved email is displayed, you can leave the password blank to retry. This does not bypass MFA or automatically resume an in-world session.
+
+The build script imports current UI documents from the sibling Game Editor and art from the sibling Android project. `-SkipSync` uses the previously imported content. Generated content is excluded from Git; source assets retain their original project as authority. Do not modify Android or Game Editor from this project.
+
+## Controls
+
+| Control | Action |
+| --- | --- |
+| WASD / arrow keys | Joystick movement |
+| Right mouse drag | Pan the map independently of the player |
+| Mouse wheel | Zoom the map |
+| Home | Recenter the map on the player |
+| C | Character sheet |
+| I or B | Inventory |
+| J or Q | Quest log |
+| T | Talents |
+| K | Abilities |
+| Esc | Settings / world exit |
+| F11 | Borderless fullscreen |
+| Title bar drag | Reposition an in-game window |
+
+Hotkeys toggle windows, and panel positions persist in a local layout-only preferences file. Settings has a Reset window positions control. Movement stops when focus leaves the client or a text input has keyboard focus.
+
+## Current functionality
+
+- Graphical launch and release-manifest check; test builds can continue when the release endpoint is absent. No unverified downloads are executed.
+- Existing account login, MFA challenge, account registration, email verification resend, password reset, character roster/select, and logout. Password inputs bind to the existing editor account nodes, mask by default, and have an inline reveal eye. Login displays progress, connection errors and server rejections next to the submit button. Optional remembered sign-in uses the Windows user's machine-local Credential Manager, scoped to the configured HTTPS server. Passwords are not written to client configuration or logs; MFA codes and session tokens are not persisted. Tokens are kept in memory and renewed when needed. The developer/user verified live sign-in on 0.0.2 after resolving a local VPN DNS issue; the new reconnect and gameplay requests still need live testing.
+- Native vector-map viewport uses the same OpenFreeMap Liberty/OpenMapTiles source as Android with the original meadow, lush meadow, forest, earth, water, cobble and dirt artwork, 512-pixel Web Mercator projection and zoom 18/19/20. WPF paints the original style rules and road widths from real tile geometry, with basic street labels. Terrain is rasterized once per 512-pixel chunk on a dedicated background STA, with a bounded least-recently-used cache and adjacent chunk prefetch. Camera movement translates cached chunks instead of rebuilding every road and polygon. Local preview renders an explicitly synthetic vector scene through the same painter, without network access. Unavailable live map tiles retry with status feedback; no made-up live geography or OSM raster substitution.
+- Original LayerLab humanoid atlas, 519 skins and Spine 4.2.12 animation runtime (same as Android); a small Java worker renders the same animated meshes, attachments, skin colors, gear and facing into native WPF views. Local player, nearby humanoid NPCs, adventurer roster, HUD portrait and character sheet use the authoritative effective appearance. The original Android creature catalogue and sprite-sheet assets are imported, with catalogue-driven idle frames, scale, direction and foot anchor. Source asset and Spine runtime license notices are preserved.
+- Home-first server joystick mode, last-GPS fallback if home is absent, and server-approved fallback if no GPS location is available. The current Android/server contract has a 500 m limit; desktop does not bypass it. Local preview has unlimited range. WASD uses the Android 2.4 m / 180 ms full-joystick cadence at zoom 18 and its reciprocal movement scale at zoom 19 and 20. WASD and arrow keys move an invisible target. The avatar and camera follow it together on each WPF display frame. Facing updates immediately without waiting for a new Spine frame. Indoor movement commands retain their 100 ms interval. NPC updates are staggered; large creature sheets load asynchronously.
+- Existing authenticated SignalR presence protocol with a no-GPS movement state. The nearby roster and deltas render remote adventurers using interpolated server positions, their original effective appearance/equipment, guild tags and life state. Movement and life-state broadcasts are processed even when the envelope identifies another character; only roster responses are checked against the requesting character. Position rendering continues independently of local keyboard input. The one-second movement presence cadence is no longer blocked by NPC/creature HTTP refreshes. Versioned visual fetches do not block movement; stale and out-of-range entries are removed. No GPS fix, walking steps, offline XP, or mobile-specific staff elevation is claimed by this client.
+- Home and server-revealed village map overlays use original Android artwork and road-relative layout coordinates. Home markers open server-checked entry and visitor controls. Active local and nearby companion/class-pet metadata drives visual following with Android trail offsets and sprite-sheet idle/walk animations and cached 24 fps map frames generated from the original Spine pet rigs using the original atlas, bounds, animation duration and facing. The sync script generates the separate frame cache without changing the Android catalogue; the mini Bramble alias maps to the original pet.titan rig. Companion nameplates use Android styling and are only shown when the actor is rendered. Private village movement remains pending. The client keeps private coordinates out of outdoor presence.
+- Inventory (summary, expansion bags, square item cell grid and item details), character sheet (equipment and four page layout), talents, abilities and loadout use the Android/editor authored scene nodes, populated by server endpoints. Inventory now supports moving items into vacant grid slots, dropping expansion bags into empty expansion slots, removing expansions, item details, standard and strong discard confirmations, use of ordinary potions and pet cages, and learning recipe items. Gear opens the server-authored comparison before equipping/replacing; equipped items can be inspected and unequipped. Drag compatible inventory items onto the character equipment slots to compare. The character progression page uses the class roster for server-approved class switching and reads professions from the existing profession API. Talents have rank detail, allocate/refund and reset prompts. Learned combat and utility abilities may be dragged to eligible loadout slots; non-reserved utility abilities can be removed by right-clicking their slot; Bag remains a fixed action. No local success or reward is fabricated.
+- Quest Log and HUD tracker: active/claimed tabs, descriptions, objectives, required items, relevant NPCs, rewards, server-authoritative tracking and explicit reward claim where allowed. NPC-related quest choices and turn-ins use the dialogue flow and server eligibility. The local preview tracks sample quests only and never claims rewards. The tracker refreshes the quest snapshot every 20 seconds and after user changes. No automatic claim retries.
+- Select nearby NPCs and players using their visible body, full nameplate or quest marker on the map to open the original editor-authored radial ring, centered on the actor. Talk and inspect respect NPC reach and server interaction flags. NPC dialogue binds the original shared conversation layout to server greeting, available/active quests, dialogue choices, progress and rewards. Village NPCs and Bramble now load from the separate village story roster, with server-clock route interpolation, original skins and the original animated Bramble rig. The Bramble story choice uses the original versioned story dialogue API. NPC interaction requires server-confirmed proximity. Desktop click selection extends by 25% (minimum 2 m, maximum 4 m extra), while Talk and Inspect remain disabled beyond the original server range. Pointer targets include a small desktop margin. Out-of-range clicks show a nonmodal movement hint. NPC nameplates use the original Android 40-DIP height, name and distinct server-provided role on separate lines, quest marker and selection colours; the full plate is clickable. All on-screen humanoids receive a visible Spine pose, including class mentors; only continuous animation is budgeted using the Android eight-actor priority policy. Empty HUD and floating-window canvas regions pass mouse clicks to the map. Inspection is a read-only port of Android native inspection. The NPC dialogue services now expose the server-authored generic merchant catalogue, buy/sell review with quantity controls, and profession recipe training. Dedicated village furniture and pet merchant catalogues and item purchases/sales use their original owner-scoped routes. No repairs are implemented. The furniture merchant also offers floor-plan unlocks. The Auction House uses the existing auctioneer service.
+- Camera drag, wheel zoom and recenter are view-only: they never change server location. The player card consumes the nested editor node geometry, text and meter colors, including numerical health. The HUD action bar uses the same icon and label art, including Android vector social icons. Unsupported destinations and staff capability are not available yet.
+- Shared editor documents are imported unchanged. The WPF shared renderer consumes nested editor node geometry, Android responsive band rules, stack/scroll flow, text alignment, node styles, original image references, and live data/action bindings for account, roster, inventory, character, quest, and skills windows. Windows-specific interactions (drag, hotkeys and remembered sign-in) remain platform bindings.
+
+## Validation
+
+`Build-Desktop.ps1 -Test` runs a standalone WPF self-test and writes `self-test.txt` and offscreen render captures to the Release output directory. It checks movement normalization and boundaries, shared art/layout loading, mocked login/MFA/roster, remembered sign-in (including rejection, temporary failures and sign-out), quest read/track/claim, quest list/detail and tracker interaction, camera invariants, layout preferences, release failure behavior, nearby roster/delta ordering and interpolation, versioned appearance requests, companion following, village reveal/coordinate conversion, imported artwork, visible pixels for all imported Spine pet idle/walk animations (including remote presence and mini Bramble), radial menu geometry, NPC talk/inspect API contracts, NPC dialogue choices, and UI rendering. The 0.0.16 tests additionally cover exact mutation request payloads and revision fields, discard restrictions, ability slot rules and swap, class switching, server rejection, and offline rendering of shop, trade, trainer, item, discard, class and rank/detail screens. It does not send requests to a live account. To test native Windows Credential Manager independently, run the executable with `--credential-vault-test`; it uses a unique dummy entry, removes it, and writes `credential-vault-test.txt`.
+
+## UI source-of-truth and current limits
+
+Sync imports the actual Android runtime editor JSON when present and the shared GameEditor source for layouts embedded in the Android build. It imports both Android drawable resource sets, Android key-to-drawable associations, and vector HUD resources. Desktop popups use a 440 × 840 logical phone profile and uniform scaling to fit the desktop viewport. Do not create a separately authored desktop design for a shared screen. Native controls only bind live data and actions; new gameplay UI must be authored once in the shared editor.
+
+The WPF vector painter is a port of Android's MapLibre presentation, not a binary copy of the Android renderer. Fine geometry union/cul-de-sac wear, street label placement, other server-world overlays, live village recovery and interaction, additional Spine creature/boss rigs outside the imported catalogue, companion idle wandering, and remaining actor interactions and live cross-device checks for trade, combat and social features still need parity work. Special Hunter/Necromancer pet command world screens, specialized world-action and quest items, notification settings and remaining audio triggers, chat and other unimplemented services are not yet at Android parity. The native desktop controls and unavailable actions must not masquerade as implemented server services. Rendering has been tested in WPF preview, including the original Spine animation and actual texture frames. No live OpenFreeMap or GameServer account test or pixel-by-pixel comparison against a running Android build has been performed.
+
+## Full-screen instance requirement
+
+All playable indoor and instanced scenes (homes, tavern, guild halls, housing, dungeons, and other instances) must occupy the full desktop world viewport, not a phone-shaped popup. Keep the common Android action menu/HUD in place with context-specific controls; only menus and interaction panels use the draggable phone-sized window treatment. Instance coordinates, movement, privacy, entry/exit and recovery remain server-authoritative. The Tavern, Guild Hall and cottages follow this rule.
+
+## Next milestones
+
+1. **Live server protocol validation:** server-approved desktop platform capability, no-GPS transition/session recovery, authoritative unlimited range rules, anti-abuse, map geography/water policy, remote player presence and session switching. Desktop should never claim GPS movement or offline walking rewards.
+2. **Map and UI parity:** fantasy vector map and art layers, animated player/class pets/creatures using shared Spine assets, complete JSON node renderer, desktop scaling profiles, draggable HUD and saved panel positions, camera, actor radial menus, NPC dialogue, and interactions.
+3. **Gameplay parity:** inventory mutations and equipment, quests, talents/ability loadout, combat and raid recovery, groups, chat, social, guild, dungeons, home/village/tavern, crafting, mail/auction, voice, sound, tutorials and staff workflows.
+4. **Release service:** signed desktop release manifest, separate stable launcher, download progress, verified file hashes, atomic staged installation/rollback, and required-version enforcement. Publish packages from the GameServer's release storage. The Android Play Store update mechanism is unrelated and should not be changed.
+5. **Cross-client workflow:** make UI documents and API contract tests shared artifacts; update desktop/Android together, test both and publish independent version numbers.
+
+See `SERVER-INTEGRATION.md` for the server-side decisions that cannot be made safely in client-only code.
+
+
+
+
+
+

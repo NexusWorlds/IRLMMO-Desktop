@@ -1,0 +1,188 @@
+using System.Net.Http;
+using System.Text.Json.Nodes;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+
+namespace IRLMMO.Desktop;
+
+public sealed partial class MainWindow
+{
+    async Task CheckBosses(Action<string,int,int> render){
+        static void Check(bool ok,string message){
+            if(!ok)throw new InvalidOperationException("World Boss / "+message);
+        }
+        Check(preview,"offline only");
+        var oldApi=api;var oldFinder=finder;var origin=movement!.Position;
+        var now=DateTimeOffset.UtcNow;
+        var site=origin.Offset(180,180);
+        const string path="/api/game/world-bosses",id="angel-test",raid="8aefed61-57aa-4dea-a0de-66663a7ab818";
+        var boss=new {key="angel",name="Angel",visualAssetKey="enemy.boss.angel"};
+        var location=new {latitude=site.Latitude,longitude=site.Longitude};
+        var evt=new {id,boss,closesAt=now.AddMinutes(5),endsAt=now.AddHours(1)};
+        var publicSite=origin.Offset(17,-30);
+        object? publicMarker=null;
+        var battle=DemoData.CombatHunterSession;
+        var hero=battle.Rows("participants").First();
+        hero["characterId"]=MyCharacterId;hero["raidGroupId"]="blue";
+        hero["effectiveAppearance"]=SpineAvatar.PreviewAppearance.DeepClone();
+        battle["combatSessionId"]=raid;battle["raidEnrageAt"]=now.AddMinutes(7);
+        var enemy=battle.Rows("participants").Last();
+        enemy["displayName"]=boss.name;enemy["visualAssetKey"]=boss.visualAssetKey;enemy["effectiveLevel"]=50;
+        enemy["creatureRank"]="world_boss";
+        battle["battlefield"]=JsonNode.Parse("""
+            {"layoutKey":"enemy_three_fixed","slots":[{"team":"enemies","order":1},{"team":"enemies","order":2,"participantId":"bird"},{"team":"enemies","order":3}]}
+            """);
+        enemy["currentHealth"]=14550;enemy["maximumHealth"]=30000;
+        var empty=new JsonObject();
+        JsonNode? ritual=null,test=null,position=null;
+        object? fight=null;
+        bool active=false,staff=true,gone=false,wrong=false,failLeave=false;
+        int atSite=10,starts=0,leaves=0,inventoryReads=0;
+        string state="outside";
+        using var client=new GameApi("https://test.invalid",new SelfTest.FakeHandler{Handle=async request=>{
+            string url=request.RequestUri!.AbsolutePath;
+            if(url=="/api/auth/login")return SelfTest.Json("""{"accessToken":"mock","refreshToken":"mock","accessTokenExpiresAt":"2099-01-01T00:00:00Z","sessionId":"demo"}""");
+            var body=request.Content==null?null:JsonNode.Parse(await request.Content.ReadAsStringAsync());
+            object reply=empty;
+            switch(url){
+                case path+"/ritual-summon":ritual=body;break;
+                case BagApi:inventoryReads++;reply=DemoData.For("Inventory");break;
+                case path+"/testing":
+                    if(request.Method==HttpMethod.Get)reply=new{bosses=new[]{new{key="cinderback",name="Cinderback",visualAssetKey="enemy.turtle.volcano"},boss}};
+                    else{test=body;active=true;}
+                    break;
+                case path+"/current":reply=new{serverTimeUtc=now,activeEvent=active?evt:null,canJoin=true,canStartNow=staff,state,atSite};break;
+                case path+"/map":reply=new{serverTimeUtc=now,marker=publicMarker};break;
+                case path+"/"+id:reply=new{lobby=new{site=location,isSummoner=false}};break;
+                case path+"/"+id+"/start-now":starts++;break;
+                case path+"/"+id+"/stage":
+                    if(request.Method==HttpMethod.Delete){
+                        if(failLeave)throw new InvalidOperationException("Lost leave response.");
+                        leaves++;break;
+                    }
+                    if(gone){var missing=SelfTest.Json("{}");missing.StatusCode=System.Net.HttpStatusCode.NotFound;return missing;}
+                    position=body.At("position")??JsonNode.Parse("""{"east":-9,"north":-8}""");
+                    reply=new{activeEvent=evt,serverTimeUtc=fight==null?now:now.AddMinutes(6),site=location,radiusMeters=24,
+                        position,inFinder=2,atSite,fight};
+                    break;
+                case "/api/game/combat/sessions/"+raid:reply=wrong?new{combatSessionId="other"}:battle;break;
+                case "/api/game/combat/definitions":reply=DemoData.CombatHunterDefinitions;break;
+                case "/api/game/combat/loadout":reply=new{loadout=hero.At("loadout")};break;
+                case "/api/game/abilities/active":reply=DemoData.HunterAbilities;break;
+                default:throw new InvalidOperationException(url);
+            }
+            return SelfTest.Json(System.Text.Json.JsonSerializer.Serialize(reply));
+        }},"offline-boss");
+        await client.LoginAsync("fixture@example.invalid","fixture");
+        api=client;
+        var session=finder=new(this,client,MyCharacterId,worldLifetime!.Token);
+        void Capture(string name)=>render("smoke-boss-"+name+".png",1440,900);
+        Button? Find(string binding,int index=0){
+            LayoutMerc();
+            return MercButtons(tradePrompt??root).Where(b=>Equals(b.Tag,binding)).Skip(index).FirstOrDefault();
+        }
+        async Task Press(string binding,int index=0){
+            var button=Find(binding,index);
+            Check(button?.IsEnabled==true,"missing "+binding+" "+interactionNotice);
+            button!.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            await session.Pending;
+        }
+        async Task Current(bool manual=false){session.Notice(manual);await session.Pending;}
+        try{
+            OpenPanel("Inventory");var bag=panelData["Inventory"];
+            var item=JsonNode.Parse("""
+                {"itemDefinitionId":"world_boss.ritual.cinder_lure","inventoryItemId":"unique-lure","rowVersion":5467890123,
+                 "iconKey":"inventory.world_boss.ritual.cinder_lure","name":"Cinder Lure","category":"consumables",
+                 "description":"Call Cinderback to a World Boss gathering.","rarity":"epic","quantity":1,"containerSlot":3}
+                """)!;
+            var standard=item.DeepClone();standard["itemDefinitionId"]="world_boss.ritual.hollow_standard";
+            Check(FinderSession.Ritual(standard)&&!FinderSession.Ritual(empty)&&catalog.Art("inventory.world_boss.ritual.hollow_standard")!=null&&
+                catalog.Art(item.Str("iconKey"))!=null,"Android ritual keys and artwork");
+            RenderItemDetail(bag,item);Capture("item");await Press("item.use");Capture("summon");
+            await Press("ui.negative");Check(ritual==null&&panels.ContainsKey("Inventory"),"cancel preserves item");
+            await Press("item.use");await Press("ui.positive");
+            Check(ritual.Str("itemId")=="unique-lure"&&ritual.Long("itemRevision")==5467890123&&inventoryReads==1&&!panels.ContainsKey("Inventory"),"authoritative summon");
+            foreach(var (key,name) in new[]{("hollow_standard","Hollow Standard"),("skyward_seal","Skyward Seal")}){
+                OpenPanel("Inventory");bag=panelData["Inventory"];
+                item["itemDefinitionId"]="world_boss.ritual."+key;item["inventoryItemId"]="unique-"+key;
+                item["name"]=name;item["iconKey"]="inventory.world_boss.ritual."+key;
+                item["description"]=key=="skyward_seal"?"Break Bramble's Skyward Seal on open ground to summon Angel, Keeper of the Shattered Sky.":
+                    "Raise Bramble's restored battle standard on open ground to call the Hollow Marshal.";
+                Check(catalog.Art(item.Str("iconKey"))!=null,key+" missing art");
+                RenderItemDetail(bag,item);await Press("item.use");Capture(key);await Press("ui.positive");
+                Check(ritual.Str("itemId")=="unique-"+key&&!panels.ContainsKey("Inventory"),key+" ritual request");
+            }
+            Check(inventoryReads==3&&!FinderSession.Ritual(new JsonObject{["itemDefinitionId"]="world_boss.ritual.dawn_plume"}),"no reagent summon");
+            foreach(var (key,name,visual) in new[]{("cinderback","Cinderback","enemy.turtle.volcano"),("marshal","Hollow Marshal","enemy.skeleton.warlord")}){
+                Check(await map!.PrimeBoss(visual),key+" map art");
+                publicMarker=new{@event=new{id=key,boss=new{key,name,visualAssetKey=visual},ritualStartedAt=now.AddSeconds(-3),
+                    closesAt=now.AddMinutes(5),endsAt=now.AddHours(1)},site=new{latitude=publicSite.Latitude,longitude=publicSite.Longitude}};
+                await session.ReadMarker();await session.Pending;
+                Check(!session.Positioned&&map.Position==origin,key+" public marker cannot move player");
+                Capture(key);
+            }
+            publicMarker=null;await session.ReadMarker();
+            await Current(true);Capture("testing");await Press("ui.option",1);
+            Check(test.Str("bossKey")=="angel"&&test.At("origin").Num("latitude")==origin.Latitude,"server test choices and joystick origin");
+            Capture("staff");await Press("ui.positive");Check(starts==1,"staff start");
+            await Current(true);await Press("ui.neutral");
+            Check(session.Positioned&&map!.Position!=origin&&movement.Position==origin,"lobby site handoff");
+            Check(await map!.PrimeBoss(boss.visualAssetKey),"boss art");
+            interactionNotice=null;RefreshStatus();Capture("stage");
+            var tracker=hudElements.Single(pair=>pair.Value=="hud_tracker").Key;
+            Check(double.IsFinite(tracker.Height)&&Canvas.GetTop(tracker)>=session.StageBottom&&tracker.ActualHeight>0,"initial quest tracker placement");
+            PositionRecovery(1440,900);
+            Check(Canvas.GetTop(tracker)>=session.StageBottom,"quest tracker overlaps staging");
+            atSite=0;await session.SyncStage();Check(Find("ui.bossStart")?.IsEnabled==false,"empty start disabled");
+            atSite=10;await session.SyncStage();await Press("ui.bossStart");Check(starts==2,"stage start");
+            staff=false;await Current();Check(Find("ui.bossStart")==null,"staff access removed");Capture("member");
+            session.MoveBoss(new Vector(1,-1),12);await session.SyncStage();
+            Check(Math.Abs(new Vector(position.Num("east"),position.Num("north")).Length-24)<.001&&movement.Position==origin,"bounded staging motion");
+            await Press("ui.bossLeave");Capture("leave");await Press("ui.negative");
+            Check(session.AtBoss&&leaves==0,"stay");
+            failLeave=true;await Press("ui.bossLeave");await Press("ui.positive");Check(session.AtBoss,"retry failed leave");
+            failLeave=false;await Press("ui.bossLeave");await Press("ui.positive");
+            Check(!session.AtBoss&&map.Position==origin&&leaves==1,"restore outdoor position");
+            state="staged";await Current();Check(!session.AtBoss,"ignore stale stage after departure");
+            session=finder=new(this,client,MyCharacterId,worldLifetime.Token);
+            await Current();Check(session.Positioned,"resume on login");
+            fight=new{revision=5,state="active",health=14550,maximumHealth=30000,combatEntryMessage="Entering combat."};
+            await session.SyncStage();interactionNotice=null;RefreshStatus();Capture("entry");
+            fight=new{revision=4,state="active",combatSessionId=raid};await session.SyncStage();Check(!CombatOwnsInput,"older fight ignored");
+            fight=new{revision=6,state="active",combatSessionId=raid};wrong=true;await session.SyncStage();
+            Check(!CombatOwnsInput,"mismatched combat rejected");
+            wrong=false;await session.SyncStage();
+            Check(combatSnapshot.Str("combatSessionId")==raid&&combatOverlay!=null,"raid handoff "+interactionNotice);
+            LayoutMerc();await Task.Delay(550);Capture("combat");
+            var live=combatSnapshot!;
+            var slots=live.At("battlefield").Rows("slots").ToArray();
+            foreach(string color in new[]{"teal","purple"}){
+                slots[color=="teal"?2:0]["participantId"]=color;
+                live["participants"]!.AsArray().Add(new JsonObject{
+                    ["team"]="enemies",["participantKind"]="creature",["participantId"]=color,["displayName"]=color=="teal"?"Teal Orb":"Purple Orb",
+                    ["visualAssetKey"]="enemy.angel."+color+"_orb",["currentHealth"]=1350,["maximumHealth"]=1350});
+            }
+            live["statusEffects"]!.AsArray().Add(new JsonObject{["effectDefinitionId"]="angel_teal_lock",
+                ["expiresAt"]=DateTimeOffset.UtcNow.AddMinutes(1).ToString("O"),["targetParticipantId"]="local"});
+            var cast=live.Rows("actions").First();cast["abilityId"]="enemy_angel_shatter";
+            cast["committedAt"]=DateTimeOffset.UtcNow.ToString("O");cast["resolvesAt"]=DateTimeOffset.UtcNow.AddSeconds(9).ToString("O");
+            live["stateVersion"]=2;CombatTick();LayoutMerc();await Task.Delay(650);Capture("orbs");
+            Check(!CombatTiming.CanAct(live,CombatApi.Player(live,MyCharacterId),DateTimeOffset.UtcNow),"Teal Lock");
+            CombatApi.Player(live,MyCharacterId)!["state"]="retreated";await ReturnFromCombatAsync();
+            Check(!session.AtBoss&&leaves==2&&map.Position==origin,"retreat releases stage");
+            session=finder=new(this,client,MyCharacterId,worldLifetime.Token);
+            fight=new{revision=8,state="victory",credited=true};await session.OpenLobby(id);Capture("result");
+            await Press("ui.bossDismiss");Check(leaves==3&&!session.AtBoss,"credited result");
+            session=finder=new(this,client,MyCharacterId,worldLifetime.Token);
+            fight=new{revision=9,state="withdrawn",credited=false};await session.OpenLobby(id);Capture("withdrawn");
+            await Press("ui.bossDismiss");Check(leaves==4,"withdrawal");
+            session=finder=new(this,client,MyCharacterId,worldLifetime.Token);
+            gone=true;await session.OpenLobby(id);Check(!session.AtBoss&&map.Position==origin,"expired encounter");
+        }finally{
+            if(CombatOwnsInput)await StopCombatAsync();
+            CloseTradePrompt();ClearSocialNotice();finder=oldFinder;api=oldApi;interactionNotice=null;
+            map!.BossMarker(null);map.Position=origin;map.CenterCamera();RefreshStatus();
+        }
+    }
+}

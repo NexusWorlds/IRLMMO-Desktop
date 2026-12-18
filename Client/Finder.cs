@@ -1,0 +1,201 @@
+using System.Text.Json.Nodes;
+using System.Windows;
+using System.Windows.Controls;
+
+namespace IRLMMO.Desktop;
+
+public sealed partial class MainWindow
+{
+    FinderSession? finder;
+    sealed partial class FinderSession(MainWindow host,GameApi client,string owner,CancellationToken token)
+    {
+        const string Doc="Finder.editor.json", Prompts="AdventurePrompts.editor.json";
+        const string Endpoint="/api/game/dungeon-finder", Bosses="/api/game/world-bosses";
+        bool Current=>host.finder==this&&!token.IsCancellationRequested&&host.MyCharacterId==owner;
+        bool Active=>Current&&!host.InProcedural&&!host.CombatOwnsInput&&!host.changingRoom&&!host.changingFloor&&host.run==null&&host.indoor?.Scene?.Dungeon==null;
+        bool Open=>window!=null&&host.tradePrompt==window;
+        FrameworkElement? window;
+        ScrollViewer? scroll;
+        JsonNode? catalogue,queue;
+        string scene="",role="";
+        string? dungeon;
+        bool changing,polling,travelling;
+        int revision;
+        long next,second;
+        internal Task Pending {get;private set;}=Task.CompletedTask;
+        internal void Tick(long now){
+            if(panel!=null)panel.Visibility=Active&&!AtBoss?Visibility.Visible:Visibility.Collapsed;
+            if(!Active||travelling||!host.IsActive&&!host.preview)return;
+            if(host.indoor==null)BossTick(now);
+            else if(now>=nextIndoorNotice&&noticeRequest.IsCompleted&&boss=="")Notice();
+            if(AtBoss)return;
+            if(now>=second){second=now+1000;ShowQueue();UpdateTimer();}
+            if(boss!=""&&Open&&!dialog&&!lobbyBusy&&now>=nextBoss)RequestLobby();
+            if(!changing&&!polling&&now>=next)Poll();
+        }
+        internal void Poll(){
+            if(!Active||AtBoss||changing||polling||travelling)return;
+            Pending=Status(null);
+        }
+        void Change(string action){
+            if(!Active||AtBoss||changing||travelling||action!="leave"&&role=="")return;
+            if(Open)host.CloseTradePrompt();
+            Pending=Status(new JsonObject{["action"]=action,["role"]=action=="leave"?null:role,["dungeonId"]=action=="queue"?dungeon:null});
+        }
+        async Task Status(JsonObject? command){
+            bool write=command!=null;
+            if(write){revision++;changing=true;EnableLeave(false);}else polling=true;
+            int serial=revision;
+            next=Environment.TickCount64+3000;
+            try{
+                var data=write?await client.PostAsync(Endpoint,command!,token):await client.GetAsync(Endpoint,token);
+                if(!Active||AtBoss||revision!=serial)return;
+                bool changed=(queue==null)!=(data.At("queue")==null);
+                queue=data.At("queue");
+                ShowQueue();
+                if(changed&&Open&&catalogue!=null&&!dialog&&scene is "ui337" or "ui348" or "ui355")DrawBoard();
+                string id=data.At("travel").Str("runId");
+                if(!string.IsNullOrWhiteSpace(id)&&!travelling&&host.CanEnterRun){
+                    travelling=true;
+                    if(Open)host.CloseTradePrompt();
+                    await host.EnterRun(client,id,token);
+                }
+            }catch(Exception e){if(Active&&(write||travelling))host.ShowInteractionNotice(e.Message);}
+            finally{
+                if(write){changing=false;EnableLeave(true);}else polling=false;
+                travelling=false;
+            }
+        }
+        internal void Board(){
+            if(Active&&!changing&&!travelling&&host.indoor?.Tavern==true&&host.tradePrompt==null)
+                Pending=LoadBoard(false);
+        }
+        async Task LoadBoard(bool bosses){
+            if(changing||!Active)return;
+            changing=true;
+            var origin=host.tradePrompt;
+            bool Valid()=>Active&&host.indoor?.Tavern==true&&host.tradePrompt==origin;
+            try{
+                var data=await client.GetAsync(bosses?Bosses+"/current":Endpoint+"/catalogue",token);
+                if(!Valid())return;
+                if(bosses){BossBoard(data);return;}
+                catalogue=data;
+                var roles=Strings(data,"roles");
+                role=roles.Contains(data.Str("preferredRole"))?data.Str("preferredRole"):roles.FirstOrDefault()??"";
+                dungeon=null;
+                DrawBoard();
+            }catch(Exception e){
+                if(!Valid())return;
+                if(bosses)Prompt("ui1354",e.Message,DrawBoard);
+                else host.ShowInteractionNotice(e.Message);
+            }finally{changing=false;}
+        }
+        static string[] Strings(JsonNode value,string key)=>value.At(key) is JsonArray a?a.OfType<JsonValue>().Select(v=>v.ToString()).Where(s=>s!="").ToArray():[];
+        static string RoleName(string key)=>key switch{"tank"=>"Tank","damage"=>"DPS","support"=>"Support","healer"=>"Healer",_=>key};
+        static string Choice(bool selected,string text)=>(selected?"◉    ":"○    ")+text;
+        sealed record Row(string Key,string Text,Action? Click=null,bool Enabled=true);
+        void Roles(List<Row> rows,string[] roles,string selected,Action<string> select){
+            for(int i=0;i<roles.Length;i++){
+                string key=roles[i];
+                rows.Add(new(i==0?"role":"roleAlt",Choice(selected==key,RoleName(key)),()=>select(key)));
+            }
+        }
+        void DrawBoard(){
+            var data=catalogue!;
+            var rows=new List<Row>{new("bossBoard","World bosses",()=>Pending=LoadBoard(true))};
+            if(data.Rows("rituals").Any())rows.Add(new("rituals","World Boss Ritual Recipes",Recipes));
+            var options=data.Rows("dungeons").Where(d=>d.Str("id")!="").ToArray();
+            bool leader=data.Bool("canQueue");
+            if(queue!=null||options.Length==0){
+                rows.Add(new("message",queue!=null?"Your group is already queued.":"Complete a dungeon's unlock quest to see it here."));
+                Page("ui355",rows);
+                return;
+            }
+            if(!leader)rows.Add(new("message","Your party leader can join the queue."));
+            rows.Add(new("roleTitle","Preferred role"));
+            Roles(rows,Strings(data,"roles"),role,key=>{role=key;DrawBoard();});
+            if(leader){
+                rows.Add(new("dungeonTitle","Dungeon"));
+                rows.Add(new("random",Choice(dungeon==null,"Random Dungeon"),()=>{dungeon=null;DrawBoard();}));
+                foreach(var d in options){
+                    int minutes=d.Int("targetMinutes");
+                    string name=$"{d.Str("name")}  ·  Lv {d.Int("minimumRecommendedLevel")}–{d.Int("maximumRecommendedLevel")}";
+                    if(minutes>0)name+=$"  ·  ~{minutes} min";
+                    if(!string.IsNullOrWhiteSpace(d.Str("description")))name+="\n"+d.Str("description");
+                    rows.Add(new("dungeon",Choice(dungeon==d.Str("id"),name),()=>{dungeon=d.Str("id");DrawBoard();}));
+                }
+                rows.Add(new("queue","Join Dungeon Queue",()=>Change("queue"),role!=""));
+            }else rows.Add(new("preference","Save Preferred Role",()=>Change("role"),role!=""));
+            Page(leader?"ui337":"ui348",rows);
+        }
+        void Recipes(){
+            var data=catalogue!;
+            var parts=new List<string>{$"Find rare reagents in level {data.Int("ritualDungeonLevel",48)}+ dungeons. Bramble offers a daily ritual at level {data.Int("ritualQuestLevel",50)}."};
+            foreach(var r in data.Rows("rituals"))
+                parts.Add(r.Str("questTitle")+" · "+r.Str("itemName")+"\n"+string.Join("\n",r.Rows("ingredients").Select(i=>$"{i.Int("quantity")} x {i.Str("name")} · {i.Str("source")}")));
+            Prompt("ui1358",string.Join("\n\n",parts),DrawBoard);
+        }
+        void Page(string id,List<Row> rows,string? heading=null){
+            var frame=host.catalog.Node(Doc,id)!;
+            var list=frame.Rows("children").Single(n=>n.Str("binding")=="ui.list");
+            var ui=new SharedUi(host.catalog,Doc,"Phone",frame.Str("when"));
+            if(heading!=null)ui.Values["ui.heading"]=heading;
+            ui.Actions["ui.close"]=()=>Back();
+            var items=new List<JsonNode>();
+            foreach(var row in rows){
+                var template=list.Rows("children").Single(n=>n.Str("binding")=="ui."+row.Key);
+                var node=template.DeepClone();
+                var scope=new SharedUi(host.catalog,Doc,"Phone",ui.Scene);
+                var key=node.Str("binding");
+                scope.Values[key]=row.Text;
+                if(row.Click!=null)scope.Actions[key]=row.Click;
+                if(!row.Enabled)scope.Disabled.Add(key);
+                ui.RowScopes[node]=scope;
+                items.Add(node);
+            }
+            ui.Collections["ui.list"]=()=>items;
+            double offset=scene==id?scroll?.VerticalOffset??0:0;
+            Present(id,ui,frame);
+            scroll=(ui.Elements[list.Str("id")] as Grid)?.Children.OfType<ScrollViewer>().SingleOrDefault();
+            if(offset>0)scroll?.ScrollToVerticalOffset(offset);
+            timer=null;
+            if(items.FirstOrDefault(n=>n.Str("binding")=="ui.timer") is {} t)
+                timer=(ui.RowScopes[t].Elements[t.Str("id")] as Grid)?.Children.OfType<TextBlock>().SingleOrDefault();
+        }
+        bool dialog;
+        Action? goBack;
+        void Present(string id,SharedUi ui,JsonNode frame,Action? back=null){
+            if(Open){host.promptDismissed=null;host.CloseTradePrompt();}
+            host.held.Clear();host.ShowPrompt(ui,frame);
+            window=host.tradePrompt;scene=id;goBack=back;dialog=back!=null;
+            host.promptDismissed=()=>{window=null;scene=boss="";goBack=null;dialog=false;scroll=null;timer=null;lobby=null;lobbyBusy=writingBoss=false;bossRevision++;};
+        }
+        void Prompt(string id,string message,Action back,Action? accept=null,string doc=Prompts,string? title=null){
+            var frame=host.catalog.Node(doc,id)!.DeepClone();
+            var ui=new SharedUi(host.catalog,doc,"Phone",frame.Str("when"));
+            if(title!=null)ui.Values["ui.title"]=title;
+            ui.Hidden.Add("ui.custom");
+            ui.Actions["ui.negative"]=back;
+            ui.Actions["ui.positive"]=accept??back;
+            var body=frame.Rows("children").Single(n=>n.Str("binding")=="ui.message");
+            var box=ui.Box(frame,PhoneW,PhoneH)!.Value;
+            var area=ui.Box(body,box.Width,box.Height)!.Value;
+            var label=SharedUi.Text(body,message);
+            label.Measure(new Size(area.Width,double.PositiveInfinity));
+            double extra=Math.Clamp(Math.Ceiling(label.DesiredSize.Height)-area.Height,0,PhoneH-box.Height);
+            if(label.DesiredSize.Height>area.Height+extra)
+                ui.Controls["ui.message"]=new ScrollViewer{Content=label,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+            else ui.Values["ui.message"]=message;
+            body["h"]=area.Height+extra;frame["h"]=box.Height+extra;
+            foreach(var n in frame.Rows("children").Where(n=>n.Num("y")>area.Y))n["y"]=n.Num("y")+extra;
+            Present(id,ui,frame,back);
+        }
+        internal bool Back(){
+            if(!Open)return false;
+            if(goBack!=null)goBack();
+            else if(boss!=""&&State is "confirm" or "ready")Prompt("ui1267","Leaving gives up your place in the raid group.",DrawLobby,()=>Action("leave"));
+            else host.CloseTradePrompt();
+            return true;
+        }
+    }
+}
