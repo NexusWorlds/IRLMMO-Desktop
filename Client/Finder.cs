@@ -18,7 +18,7 @@ public sealed partial class MainWindow
         ScrollViewer? scroll;
         JsonNode? catalogue,queue;
         string scene="",role="";
-        string? dungeon;
+        string? dungeon,dungeonType;
         bool changing,polling,travelling;
         int revision;
         long next,second;
@@ -38,9 +38,10 @@ public sealed partial class MainWindow
             Pending=Status(null);
         }
         void Change(string action){
-            if(!Active||AtBoss||changing||travelling||action!="leave"&&role=="")return;
+            if(!Active||AtBoss||changing||travelling||(action is "queue" or "role")&&role=="")return;
             if(Open)host.CloseTradePrompt();
-            Pending=Status(new JsonObject{["action"]=action,["role"]=action=="leave"?null:role,["dungeonId"]=action=="queue"?dungeon:null});
+            Pending=Status(new JsonObject{["action"]=action,["role"]=action=="leave"?null:role,["dungeonId"]=action=="queue"?dungeon:null,
+                ["dungeonType"]=action=="queue"?dungeonType:null,["offerId"]=action is "accept" or "decline"?queue.At("offer").Str("offerId"):null});
         }
         async Task Status(JsonObject? command){
             bool write=command!=null;
@@ -82,7 +83,7 @@ public sealed partial class MainWindow
                 catalogue=data;
                 var roles=Strings(data,"roles");
                 role=roles.Contains(data.Str("preferredRole"))?data.Str("preferredRole"):roles.FirstOrDefault()??"";
-                dungeon=null;
+                dungeon=dungeonType=null;
                 DrawBoard();
             }catch(Exception e){
                 if(!Valid())return;
@@ -115,12 +116,19 @@ public sealed partial class MainWindow
             rows.Add(new("roleTitle","Preferred role"));
             Roles(rows,Strings(data,"roles"),role,key=>{role=key;DrawBoard();});
             if(leader){
+                var types=options.Select(d=>d.Str("dungeonType")).Where(x=>x!="").Distinct().ToArray();
+                if(types.Length>0)rows.Add(new("type","Type • "+(dungeonType??"Any")+"  ›",()=>{
+                    dungeonType=types.ElementAtOrDefault(Array.IndexOf(types,dungeonType)+1);
+                    dungeon=null;DrawBoard();
+                }));
                 rows.Add(new("dungeonTitle","Dungeon"));
                 rows.Add(new("random",Choice(dungeon==null,"Random Dungeon"),()=>{dungeon=null;DrawBoard();}));
-                foreach(var d in options){
+                foreach(var d in options.Where(d=>dungeonType==null||d.Str("dungeonType")==dungeonType)){
                     int minutes=d.Int("targetMinutes");
-                    string name=$"{d.Str("name")}  ·  Lv {d.Int("minimumRecommendedLevel")}–{d.Int("maximumRecommendedLevel")}";
+                    string prefix=d.Str("stage") is "Test" or "Pre-Release" ? $"[{d.Str("stage")}] " : "";
+                    string name=$"{prefix}{d.Str("name")}  ·  Lv {d.Int("minimumRecommendedLevel")}–{d.Int("maximumRecommendedLevel")}";
                     if(minutes>0)name+=$"  ·  ~{minutes} min";
+                    if(d.Str("partySummary")!="")name+="\n"+d.Str("partySummary");
                     if(!string.IsNullOrWhiteSpace(d.Str("description")))name+="\n"+d.Str("description");
                     rows.Add(new("dungeon",Choice(dungeon==d.Str("id"),name),()=>{dungeon=d.Str("id");DrawBoard();}));
                 }
@@ -148,6 +156,11 @@ public sealed partial class MainWindow
                 var scope=new SharedUi(host.catalog,Doc,"Phone",ui.Scene);
                 var key=node.Str("binding");
                 scope.Values[key]=row.Text;
+                if(row.Key=="dungeon"){
+                    var label=SharedUi.Text(node,row.Text);
+                    label.Measure(new Size(286,double.PositiveInfinity));
+                    node["h"]=Math.Max(node.Num("h"),label.DesiredSize.Height+22);
+                }
                 if(row.Click!=null)scope.Actions[key]=row.Click;
                 if(!row.Enabled)scope.Disabled.Add(key);
                 ui.RowScopes[node]=scope;

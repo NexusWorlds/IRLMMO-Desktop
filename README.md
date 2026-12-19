@@ -1,6 +1,132 @@
 # IRLMMO Desktop
 
-**Alpha 0.0.76** targets Android Alpha 0.1.143, build 676 and Game Editor 0.47.6.
+**Alpha 0.0.106** follows Android Alpha 0.1.165 (698) and Editor 0.54.0. The one-time IRLMMO-Dungeon-Releases-Server.zip installer supersedes the previous Test Dungeon update. Run it on the GameServer PC after Dungeon Gathering and deploy both the API and Admin portal after tests pass. The server seeds Test revision d56e0361. Owners grant testing or release management through Roles > Dungeon testing. Use Send to Test in the Dungeon Editor with a one-hour portal key. A changed export replaces that ID, ends its runs and returns it to staff testing. Compare the floating panel revision with the editor receipt after entering via staff or the Wanted Board. Managers can stage or publish from the panel. Test with dedicated characters because rewards are real. Offline release checks passed. Live installation and device comparison remain pending.
+
+**Alpha 0.0.105** follows Android Alpha 0.1.164 (697) and Editor 0.53.0. Install IRLMMO-TestDungeon-Update.zip on the GameServer PC after Dungeon Gathering. Finish active runs before deploying. The verified staff shortcut and Dungeon Finder now read the same server-selected map. Staff progress is private and temporary, with real rewards. The previous server still serves the older staff experience. The new server requires an updated client for staff entry. No import or database migration is needed. Turn in Kill Bob to Phil to reveal the upper chest. Run the usual protected Release tests with IRLMMO_TEST_DUNGEON pointing to a filtered entry response to exercise the real map, or omit it to use the offline marker fixture.
+
+**Alpha 0.0.104** follows Android Alpha 0.1.163 (696) and Editor 0.53.0. In an authored dungeon choose Location → Gather. Use the overworld pickaxe or sickle to complete three strokes. The receipt lists the score, server-selected materials and profession XP. The server enforces the tool, level, range, personal or shared charges and map timer. Install Dungeon Gathering after Harvest Radar on the GameServer PC. Published Mining and Herbalism nodes now use world rewards automatically. Republish nodes with other professions after changing their profession in Selection. See PORT-PARITY.md for offline tests and live checks.
+
+**Alpha 0.0.103** follows Android Alpha 0.1.162 (695) and Editor 0.52.0. Rescue and Quest item placements can show a generated adventurer, an existing NPC avatar, an item icon or a tile. Use Location to rescue or collect. The object fades on confirmation if configured, leaves the radar and returns at full opacity on server respawn. Re-export and republish edited dungeons. The existing Dungeon Quests and Harvest Radar server supports this release. Offline checks passed. Live party timing and phone comparison are pending.
+
+**Alpha 0.0.102** follows Android Alpha 0.1.161 (694) and Editor 0.51.1. Install Harvest Radar after Dungeon Quests on the GameServer PC. Existing published maps can stay in place. The compact and expanded dungeon maps show the overworld ore and leaf icons for learned Mining and Herbalism. Harvested nodes disappear until available. Personal nodes disappear only for the gatherer. Shared nodes disappear for the party. No harvest countdown is shown. Older servers supply no contacts, so updated clients hide harvest radar icons until the server is updated.
+
+**Alpha 0.0.101** follows Android Alpha 0.1.160 (693) and Editor 0.51.0. Use Location to rescue an NPC or collect a quest item. The dungeon tracker and Quest Log show the steps for a local task and matching tracked world quests. The party can use a timed placement again after the server resets it. Install the Dungeon Quests server patch after Editor Pass 3 on the GameServer PC before using format 9 exports. No update to existing maps is required. See PORT-PARITY.md for offline coverage and live checks.
+
+**Alpha 0.0.100** follows Android Alpha 0.1.159 (692) and Editor 0.50.1. Place a Wooden, Rock or Portcullis gate in the opening of a North or South stone doorway. The leaf follows the taper of the painted wall. Existing gates in matching frames fit automatically. Freestanding and custom art keep their previous rendering. No additional server patch or re-export is required for this adjustment.
+
+**Alpha 0.0.99** follows Android Alpha 0.1.158 (691) and Editor 0.50.0. Location provides treasure, gathering, rescues, objective counts and timed Roll / Pass. Door presets use the same painted atlas, rotation and collision timing as Android. Install the Pass 3 server source after Pass 2 before publishing format 8. Keep all full dungeon exports on the server. See PORT-PARITY.md for the Release checks and live verification list.
+
+## Earlier builds
+
+**Alpha 0.0.98** targets Android Alpha 0.1.157 (690) and Game Editor 0.49.0. Authored dungeon runs now receive explored terrain, named-area music, moving doors, visible markers and authorized actions from Editor Pass 2. Use Location to open the map, use a nearby object, travel or return to a checkpoint. The local avatar and its assistants follow accepted travel. Human players move independently. The expanded map fits the party's explored extent. See PORT-PARITY.md for fixture coverage and remaining live checks.
+
+**Pass 1** shipped with Windows 0.0.97 and Android 689. The shared Finder and Progress documents support type selection, optional in-progress join, minimum start and achievement art. The server update is manual and pending. See PORT-PARITY.md for validation and known gaps. Release Manager is now 1.3.0. Geoff confirmed pink and cyan effects on both clients after the shared 6.63 MB update. Live restoration of the bundled effects awaits confirmation.
+
+Launch-Desktop.cmd starts the local Release executable. Local builds now include the approved public verification key from ReleaseTool/WindowsRelease.public.pem. Keep its exact bytes and WindowsRelease.sha256 together in Git. The build checks the fingerprint before compiling. No signing directory is required for local development. The launcher checks the signed feed before login, ignores older releases and only accepts content for its own version. Start the new client once to get the new updater. After that, signed game content switches at login, including when returning to login from an active session. Executable updates still use the separate installation flow.
+
+### What remains
+
+Verify the live restore and party healing. Deployment of refreshed server images, signing backups, storage cleanup, supplier terms, crowded dungeon labels and earlier gameplay gaps remain open. Desktop alerts are deferred.
+
+### What's next
+
+Editor expansion Pass 2 begins with connected areas and entrance validation. The R2 source and dependency update passed all 81 selected server tests. Open Security in Release Manager 1.3.0 and choose Scan now to check the actual checkout. A fresh audit also runs before every publication and version change. Moderate or higher findings and incomplete scans block changes. See [START-HERE.txt](ServerPatch/Manager/START-HERE.txt) for the separate Docker rebuild and runtime checks. Windows dungeon presentation follows server validation.
+
+## Version requirements
+
+Extract IRLMMO-ReleaseManager-1.3.0.zip into a fresh folder on the server PC and keep the existing keys and feed. Under Publish & versions, check the pending label and saved values. The Android content target comes from the signed catalog. Confirm that version only if it is available to players on Google Play. Choose Recommend or Require on the appropriate row, then Validate and Apply levels. Both edited rows are saved together. Use Refresh to discard pending changes. No restart is needed.
+
+## Shared game content
+
+Use matching builds and catalogs. For this test, export Android 688 with the new code and prepare the Windows 0.0.96 release. The older 687 and 0.0.93 test packages target different builds. Keep the existing version levels and keys. The working content API needs no patch.
+
+Under **Game content**, select the prepared ZIP without extracting it. Verify both targets and the changed packs. Publish, test delivery and return to sign-in on each client. Windows checks at launch and on sign-out. Android checks after authentication and the Play gate. Choose Download to use verified changes in the same session. Later or a failed verification keeps the current resources. A signed restore or a fully cached selection can apply silently. No mid-fight switches occur.
+
+For a live rehearsal, warm the old art, audio and effects first. Leave both processes running. Publish a visible change, sign out and back in, and check the first fight, inventory, map, menus, UI sounds and soundtrack. Repeat with a higher revision restoring the original content. Expect no download on a full restore. Also test Later, an interrupted transfer, retry and backgrounding Android during verification.
+
+For subsequent updates double-click **Prepare-Game-Content.cmd** on the build PC. Review any changed source pins before approving. Transfer the one output ZIP and repeat **Game content**. It includes both signed catalogs and only the changed packs relative to each bundled build. Unchanged bytes are stored once by SHA-256. Every revision describes the entire desired set of overrides. An empty set restores the bundled assets. Test download checks the manifest and samples each piece for each platform. Publishing content leaves version requirements unchanged.
+
+The build PC keeps the original Play documents under `artifacts/Play-<version>`, verified against the matching Android baseline. Keep that backup with the original build. Preparation uses the Android Java packers and updates only the UI entries in that document pack. The Windows layout archive cannot replace client settings or game data. Keep existing media keys, sheet dimensions, document names, node IDs, kinds, order, conditions and bindings. New runtime behavior still needs a client build. Use Prepare-Android-Update.cmd for Android alone, or New-GameContent.ps1 -WindowsOnly for Windows. Sign a fresh revision when restoring earlier artwork. The [Android setup notes](ServerPatch/Android-Content-686.md) cover first-time key trust and the Discord environment.
+
+## Current release and distribution
+
+Desktop 0.0.90 is the last confirmed public release. The signed 0.0.93 handoff adds shared content and clearer HTTP download errors. Skip the intermediate 0.0.92 rehearsal candidate.
+
+- **Windows** — extract IRLMMO-ServerFeed-0.0.93.zip on the server PC. In Release Manager 1.3.0 select Feed, validate and publish when ready. The signed minimum stays at 0.0.86. For a new local installation extract IRLMMO-Desktop-0.0.93.zip into an empty directory after publishing. No key change is required.
+- **Server** — if Dungeon Privacy 088 is already installed, extract IRLMMO-DungeonMovement-089.zip separately, run Install-and-test.cmd, then deploy the API normally after tests pass. The movement update and the two HUD corrections can be tested independently. Existing authoring ZIPs stay private on the server.
+- **Android** — run your normal signed Play release build. Check the internal test track for login, world map, pets, chat, voice and dungeon combat before raising the minimum. Keep the exact R8 mapping for each release privately. The local verification bundle was built only for testing.
+- **Development** — Debug and routine unsigned builds retain readable code. Android release enables R8. Windows signed releases and Build-Desktop.ps1 -Test rename private methods using the .NET SDK. New-WindowsUpdate.ps1 checks the published DLL and keeps the version's crash lookup under artifacts/private-maps, outside both ZIPs. Keep these files with private release records. Only distribute the appropriate ZIP.
+- **Play check** — the minimap shows unread mail, or ! if only unclaimed items or Gold remain. Clicking the badge describes how to collect it at Home. Watch the enemy target ring when it switches between a class pet and a player and when a cast chooses a different target.
+
+Keep full dungeon exports on the private server. The 088 filter applies to every dungeon sent by the current Finder. Future routes must apply the same filter. Adding new player-visible fields requires coordinated server and client support.
+
+For graphical publishing, keep the extracted **IRLMMO-ReleaseManager-1.3.0.zip** folder on the server PC and double-click IRLMMO.ReleaseManager.exe. [START-HERE.txt](ServerPatch/Manager/START-HERE.txt) covers setup, validation, publication, history and version changes. The same 086 installer is included. Skip the installation step if already deployed. For a new signing key, compare the displayed SHA-256 against Public-key-fingerprint.txt on the signing PC.
+
+Use **Test download** after publishing and before raising the minimum. It checks the active signed manifest and reads the ZIP header through the local API and public URL. If both the ZIP and version routes return 404 locally, confirm the running API includes 086. Installing source alone leaves the old container running. Deploy the updated API once if needed. Routine feed publications require no restart.
+
+For signed full-client updates and server version controls, see [Windows-Updates-086.md](ServerPatch/Windows-Updates-086.md). Local development still works without a release key.
+
+## World, interior, interface and audio packs
+
+Run the complete local Release build from Launch-Desktop.cmd. Android Studio can build Android normally. The clients bundle six new archives for the world, interiors, crafting, interface, music and effects. A matching media.index ships with the client. A DLL-only update cannot deliver this release. No live server action is required.
+
+Run Build-Desktop.ps1 -Test for a full sync and Release check. The first audio conversion requires FFmpeg. Sync-Presentation.ps1 caches the converted audio in Client/obj/media-audio. Keep this cache and the development Content directory private. Windows streams compressed music blocks through a dedicated output queue. Android uses seekable audio ranges within uncompressed APK pack entries. These archives are unencrypted. Review supplier terms before distribution.
+
+Audit-UI.cjs compares packed images to the Android sources and restores each embedded image before checking all 35 editor documents. Test-CombatPack.ps1 checks the 11 packs and rejects loose game media. See [PORT-PARITY.md](PORT-PARITY.md) for test results and device checks.
+
+## Enemy and inventory artwork
+
+Windows and Android now bundle identical enemies.irlpak and inventory.irlpak files. They cover 167 enemy visuals including 15 boss models and 479 inventory images. Repeated artwork embedded in editor documents is replaced with a reference during staging. Authoring JSON, resource aliases and gameplay rules are unchanged.
+
+Use Launch-Desktop.cmd with the complete Release folder. No server action is needed. The Aurora 082 launcher remains a separate combat-effects test. Never distribute the development Content directory or the standalone packs. The shipped archives are checked against SHA-256 digests. They are unencrypted.
+
+Run Build-Desktop.ps1 -Test after changing art. Sync-Content.ps1 uses Android's tools/ActorPacks.java, config files and assets. It also builds the packed versions of the editor UI documents alongside the original imports. Audit-UI.cjs restores the icon payloads from the built pack and compares every byte, then checks that no known icon remains embedded. It also verifies all 662 semantic inventory mappings against the shipped pack. See the Android project's docs/actor-packs.md and [PORT-PARITY.md](PORT-PARITY.md) for verification and outstanding work.
+
+## Character and pet animation packs
+
+The character and pet archives keep their platform-specific textures and frame formats. The original character animation adapter, all 60 companion pets and the existing graphical updater use their normal local dependencies. Keep the Java runtime and Content folder with the app host.
+
+## Aurora staging rehearsal
+
+The server kit and keyed Windows build are in artifacts/Pilot082. The side-by-side Android debug app is artifacts/IRLMMO-Pack-Test-679.apk. Keep these test clients local. The kit contains only original test graphics, signed active and rollback manifests, staging source and installation instructions. See [Aurora-082.md](ServerPatch/Aurora-082.md). Do not use the test manifests at production addresses. The API exposes these files anonymously. Signing checks authenticity and integrity. The pack is unencrypted.
+
+The two staging signing keys are protected for the build PC's Windows user outside Git. Never distribute the .irlmmo-staging-keys directory. Tools/PackStaging contains the generator, key helper, signing script and offline Windows verifier. These keys are for tests only. The separate Windows build requires the staging feed and may reuse existing login state. Android uses the Pack Test application ID with Discord disabled. Both connect to the usual game server. Use a test account.
+
+Release passed 1,309 Windows checks. Six focused Android tests and 169 local server checks passed. The signed test pack, cache and return to bundled effects passed offline checks. Server installation, device tests and the public HTTPS path are still pending. See [PORT-PARITY.md](PORT-PARITY.md) for the audit and outstanding work.
+
+## Android content staging
+
+The editor's Account view includes Game content update. Android offers Download and Later after the Google Play check, with a size disclosure for a changed, compatible pack. Ordinary builds without a content public key continue with their embedded artwork. See the Android project's docs/combat-effect-pack.md for the private staging steps. See Shared game content above for Windows 0.0.93 and later.
+
+## Windows effects pilot
+
+The standard development build runs the embedded pack. A keyed launcher can also receive a signed Effects descriptor for the exact running version. Windows downloads the pack before login and validates all 34 sheet grids. A failed optional download leaves the embedded effects available. The signed feed can select either cached revision or return to the bundle. A mandatory application update still takes priority.
+
+Run pwsh -File .\Tools\UpdateRehearsal\Test.ps1 after restoring Client and ReleaseTool. The offline rehearsal signs an isolated full release with a disposable key and tests optional and mandatory policy, package integrity, cache repair, startup rollback and relaunch. No live server is contacted.
+
+## Sign-in verification
+
+A rejected MFA code clears the input and shows the server's message if available. For a 401 without details, try a fresh code. If it fails again, choose **Back to sign in** to request a new challenge. Windows checks the server-provided expiry on submission. An expired challenge returns to manual sign-in with the email retained. No automatic retry or change to server requirements.
+
+The sign-in page scrolls as messages wrap. The version badge shows the running Windows build. The imported Android content baseline is separate. See PORT-PARITY.md for the offline checks and outstanding live checks.
+
+## Combat effects pack
+
+The shared builder needs JDK 17 or later. Run `.\Sync-Content.ps1 -EffectsOnly` to refresh the pack and presentation table on a workstation with an existing baseline. A normal full sync also builds the pack. Run `.\Build-Desktop.ps1 -SkipSync -Test` to verify the embedded resource and all 34 reconstructed sheets. See the Android checkout's docs/combat-effect-pack.md for the format, release checks and update policy.
+
+The pilot embeds the data in IRLMMO.Desktop.dll. No loose combat sheets are required. Older development folders can retain unused source copies. Never distribute a pre-existing installation or development folder. Other artwork and audio are still loose.
+
+## Asset inventory
+
+Android 677 corrected the seven missing documents. See [PORT-PARITY.md](PORT-PARITY.md) for the current verification results and [ASSET-AUDIT.md](ASSET-AUDIT.md) for the original Android 676 release omissions, Windows loose content, the pack trial and release protection order. Run `.\Tools\AssetAudit\Audit.ps1` after a Release build to refresh the local inventory in artifacts/asset-audit. This reads existing bundles and never builds or deploys clients.
+
+## Graphical Windows updater
+
+Launch-UpdatePreview.cmd shows an offline animation. Launch-Desktop.cmd starts the local build. A keyed installation checks before sign-in and requires a valid signed release. Keep using the original keyed shortcut. A client below minimum must upgrade. An optional upgrade offers Update now and Play now.
+
+The full Windows ZIP carries the executable, dependencies and matching packs. The launcher verifies the signed release, package and installed files and checks startup before changing the active version. Failed startup keeps the previous installation. The first keyed install must include the complete Client folder from New-WindowsUpdate.ps1. A development build or earlier DLL launcher cannot bootstrap this process.
+
+Follow [Windows-Updates-086.md](ServerPatch/Windows-Updates-086.md) for the separate server kit, signing and version commands. The release remains framework dependent. Production key setup, licensing review and private two-version deployment testing remain open.
 
 ## Lifetime progress and tutorials
 
@@ -225,7 +351,7 @@ Windows 0.0.45 uses the shared Npcs.editor.json greeting, AuctionHouse.editor.js
 
 Windows 0.0.43 introduced refreshes of the bag, Gold and offers after furniture purchases, floor plan unlocks, pet purchases and village sales. Changed prices and quantities return to the editor confirmation panel. An explicit rejection for stale versions can trigger one retry if the terms are unchanged. Windows never automatically repeats an order after a lost response. If the furniture merchant shows **Retry same transaction**, it resends the original action ID. Check your bag and Gold before making a new order.
 
-Geoff confirmed housing, Mining, Herbalism and all crafting worked in playtests. Geoff also confirmed the equipment icon fix. Next, audit the launcher and updater, including the fixed 0.0.4 comparison in UpdateCheck.cs. All remaining staff tools, including Disable Admin and any portal integration, are last in the port order. World dungeon difficulty and Mantis Flower pacing are tracked separately. See [PORT-PARITY.md](PORT-PARITY.md) for remaining work and live checks.
+Geoff confirmed housing, Mining, Herbalism and all crafting worked in playtests. Geoff also confirmed the equipment icon fix. Next, verify the companion client and server changes on a staging system before requiring a minimum. All remaining staff tools, including Disable Admin and any portal integration, are last in the port order. World dungeon difficulty and Mantis Flower pacing are tracked separately. See [PORT-PARITY.md](PORT-PARITY.md) for remaining work and live checks.
 
 ## Character sheet and Village Gameplay
 
@@ -279,7 +405,7 @@ After defeat or signing in as a ghost, look below the radar for the nearest Veil
 
 Press 1 through 7 to use the combat slots. Retreat requires a click. Hold an ability for half a second or right-click it for details. Hovering over combat actions no longer opens a Windows tooltip. Settings > Sounds stores the five Android volume settings locally. The player voice setting is reserved for voice integration.
 
-Content refresh through `Sync-Content.ps1` includes `Sync-Presentation.ps1` and its Node.js extractor. To import changed audio, install FFmpeg or set `FFMPEG_PATH` to a local ffmpeg.exe. Existing builds play the packaged audio directly. The Windows executable accepts `--audio-test` to play ten overlapping cues at digital silence, check for buffer starvation and open the music files muted. Read `audio-test.txt` in the build output to check each track.
+Content refresh through `Sync-Content.ps1` includes `Sync-Presentation.ps1` and its Node.js extractor. To import changed audio, install FFmpeg or set `FFMPEG_PATH` to a local ffmpeg.exe. Existing builds play the packaged audio directly. The Windows executable accepts `--audio-test` to play ten overlapping cues at digital silence, check for buffer starvation and stream each packed track at digital silence. Read `audio-test.txt` in the build output to check each track.
 
 This is the first native Windows client milestone, not a gameplay-complete replacement for Android. It targets .NET 9 WPF and uses the existing shared account APIs and editor-authored layouts. It deliberately does not implement separate game rules.
 
@@ -376,7 +502,7 @@ All playable indoor and instanced scenes (homes, tavern, guild halls, housing, d
 1. **Live server protocol validation:** server-approved desktop platform capability, no-GPS transition/session recovery, authoritative unlimited range rules, anti-abuse, map geography/water policy, remote player presence and session switching. Desktop should never claim GPS movement or offline walking rewards.
 2. **Map and UI parity:** fantasy vector map and art layers, animated player/class pets/creatures using shared Spine assets, complete JSON node renderer, desktop scaling profiles, draggable HUD and saved panel positions, camera, actor radial menus, NPC dialogue, and interactions.
 3. **Gameplay parity:** inventory mutations and equipment, quests, talents/ability loadout, combat and raid recovery, groups, chat, social, guild, dungeons, home/village/tavern, crafting, mail/auction, voice, sound, tutorials and staff workflows.
-4. **Release service:** signed desktop release manifest, separate stable launcher, download progress, verified file hashes, atomic staged installation/rollback, and required-version enforcement. Publish packages from the GameServer's release storage. The Android Play Store update mechanism is unrelated and should not be changed.
+4. **Release service** needs a trusted signing setup and a private deployment rehearsal of both optional and mandatory upgrades. Then tackle release cleanup and obfuscation. Keep Android on Play.
 5. **Cross-client workflow:** make UI documents and API contract tests shared artifacts; update desktop/Android together, test both and publish independent version numbers.
 
 See `SERVER-INTEGRATION.md` for the server-side decisions that cannot be made safely in client-only code.

@@ -10,15 +10,20 @@ namespace IRLMMO.Desktop;
 
 internal sealed record ClientSettings(string ApiBaseUrl, string DesktopManifestPath, bool RequireDesktopManifest)
 {
+    // Full releases run against their own files. Only the legacy assembly handoff sets this override.
+    internal static readonly string Installation = Environment.GetEnvironmentVariable("IRLMMO_BASE_INSTALL")
+        ?? AppContext.BaseDirectory;
+
     public static ClientSettings Load()
     {
-        var doc = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "client-settings.json")));
+        var doc = JsonNode.Parse(ClientData.Text("client-settings.json"));
         return new(doc.Str("apiBaseUrl"), doc.Str("desktopManifestPath", "/desktop/manifest.json"), doc.Bool("requireDesktopManifest"));
     }
 }
 
-internal sealed class ApiException(HttpStatusCode status, string code, string message) : Exception(message)
+internal sealed class ApiException(HttpStatusCode status, string code, string message) : Exception(string.IsNullOrWhiteSpace(message) ? $"The game server returned HTTP {(int)status}." : message)
 {
+    public bool HasServerMessage { get; } = !string.IsNullOrWhiteSpace(message);
     public HttpStatusCode Status { get; } = status;
     public string Code { get; } = code;
 }
@@ -47,9 +52,31 @@ internal sealed class GameApi : IDisposable
             throw new ArgumentException("The game server must use HTTPS (HTTP is allowed only on localhost).");
         client = new HttpClient(handler ?? new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = BaseUri, Timeout = TimeSpan.FromSeconds(20) };
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("IRLMMO.Desktop/0.0.76");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd($"IRLMMO.Desktop/{UpdateCheck.Current}");
+        client.DefaultRequestHeaders.Add("X-IRLMMO-Platform", "windows");
+        client.DefaultRequestHeaders.Add("X-IRLMMO-Version", UpdateCheck.Current.ToString());
         DeviceId = deviceId ?? GetDeviceId();
     }
+    internal void ConfigureHub(Microsoft.AspNetCore.Http.Connections.Client.HttpConnectionOptions options)
+    {
+        options.Headers["X-IRLMMO-Platform"] = "windows";
+        options.Headers["X-IRLMMO-Version"] = UpdateCheck.Current.ToString();
+        options.AccessTokenProvider = async () => await TokenAsync();
+    }
+
+    internal async Task<JsonNode> ReleaseManifest(string path, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, Resolve(path));
+        req.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
+        using var response = await client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (!response.IsSuccessStatusCode) throw new ApiException(response.StatusCode, "manifest", "Release service unavailable.");
+        var buffer = new byte[16385];
+        await using var input = await response.Content.ReadAsStreamAsync(ct);
+        int bytes = await input.ReadAtLeastAsync(buffer, buffer.Length, false, ct);
+        if (bytes == buffer.Length) throw new InvalidDataException();
+        return JsonNode.Parse(buffer.AsSpan(0, bytes)) ?? throw new InvalidDataException();
+    }
+
     private static string GetDeviceId()
     {
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "IRLMMO", "Desktop", "device-id.txt");
@@ -77,7 +104,18 @@ internal sealed class GameApi : IDisposable
         if (!response.IsSuccessStatusCode && response.StatusCode!=acceptedStatus){
             var reason=response.Headers.TryGetValues("X-IRLMMO-Session-End",out var values)?values.FirstOrDefault():null;
             var code=json.Str("error");
-            bool rejected=response.StatusCode==HttpStatusCode.Unauthorized||code is "session_invalid_or_revoked" or "session_revoked" or "session_expired";
+            if (response.StatusCode == HttpStatusCode.Forbidden && code == "client_update_required")
+            {
+                bool notify;
+                lock (sessionLock)
+                {
+                    notify = epoch == sessionEpoch && SignedIn;
+                    if (notify) ClearSession();
+                }
+                if (notify) SessionEnded?.Invoke(code);
+                throw new ApiException(response.StatusCode, code, json.Str("message", "Update IRLMMO Desktop before signing in."));
+            }
+                        bool rejected=response.StatusCode==HttpStatusCode.Unauthorized||code is "session_invalid_or_revoked" or "session_revoked" or "session_expired";
             bool accountCheck=path is "/api/auth/me" or "/api/auth/sessions" or "/api/auth/refresh";
             if(rejected&&(auth||path=="/api/auth/refresh")&&path!="/api/auth/logout"&&
                 (reason!=null||accountCheck||!path.StartsWith("/api/auth/")||code=="session_revoked")){
@@ -89,7 +127,7 @@ internal sealed class GameApi : IDisposable
                 }
                 if(notify)SessionEnded?.Invoke(reason??code);
             }
-            throw new ApiException(response.StatusCode, json.Str("error",json.Str("resultCode")), json.Str("message", $"The game server returned HTTP {(int)response.StatusCode}."));
+            throw new ApiException(response.StatusCode, json.Str("error",json.Str("resultCode")), json.Str("message"));
         }
         if (json == null && content.Length > 0) throw new InvalidDataException("The server did not return JSON.");
         return json ?? new JsonObject();

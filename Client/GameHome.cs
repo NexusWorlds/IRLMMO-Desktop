@@ -37,7 +37,7 @@ public sealed partial class MainWindow
             $"{selected.Str("currentClassName",selected.Str("currentClassId"))} • Level {selected.Int("level",1)}\n{count} of {roster.Int("maximumCharacters",3)} character slots used";
         ui.Values["account.security"]=(mfa?"Authenticator enabled":"Password protected")+"    ·    "+(roles.Length==0?"Player":string.Join(", ",roles));
         ui.Values["account.do.select"]=count==0?"Create Your Adventurer":"Choose Adventurer";
-        ui.Values["account.version"]="Desktop 0.0.76";
+        ui.Values["account.version"]=$"Desktop {UpdateCheck.Current}";
         void Back()=>ShowGameHome(account,roster,notice);
         ui.Actions["account.do.enter"]=()=>{
             if(!enter||closing)return;
@@ -89,7 +89,8 @@ public sealed partial class MainWindow
                 if(current)list.Children.Add(skin.Text("status",skin.Part("status").Str("text")));
                 list.Children.Add(skin.Text("change",text));
             }
-            Release("0.0.76","Character and account progress, achievement notices and adventure tutorials. Replay lessons in Settings.",true);
+            Release(UpdateCheck.Current.ToString(),"Graphical startup checks, verified downloads and server version requirements.",true);
+            Release("0.0.76","Character and account progress, achievement notices and adventure tutorials. Replay lessons in Settings.",false);
             Release("0.0.75","Corrected crafted armor and jewelry icons in the character sheet, inventory and storage.",false);
         Release("0.0.74","Change class with safe retries, cast self support and recover your class companion from the player or pet card.",false);
         Release("0.0.73","Create an adventurer, customize appearance at home or in the world, and manage character deletion from the roster.",false);

@@ -1,14 +1,14 @@
 {
   "review": {
-    "Account.editor.json": "Login, Game Home, first adventurer, appearance, security, notes and gallery entry tested. Staff console deferred.",
+    "Account.editor.json": "Login, rejected sign-in MFA, Game Home, first adventurer, appearance, security, notes and gallery entry tested. Staff console deferred.",
     "AccountPrompts.editor.json": "Security and devices, nine security dialogs and two-stage character deletion with exact typed name. Live data and device comparison pending. Class confirmation, rejection and retry use ui646, ui623 and ui743.",
     "AdventurePrompts.editor.json": "Dungeon Ready with repeated party seats, leader actions, exhaustion and retry. Combat retreat, group loot including retry and roll reveal, recipes, leave confirmation, engagement, dungeon retry and assistant role options exercised. Other prompts need coverage. World Boss staff, testing and leave prompts exercised. Adventure coach uses the shared frame, focus and arrow with native portrait and scrollable explanation. Settings opens resetAdventure_ui1299.",
     "Adventurers.editor.json": "Roster, first creation, server starting classes, appearance for owned and selected adventurers, loading and error screens. Change class uses scoped active, available and restricted cards plus refresh and server recovery.",
     "Character.editor.json": "Sheet, equipment, class switching and professions have fixtures. Check dynamic buttons, selected states and text sizes. Outfit fixtures compare Primal Hide and Graveiron slot pixels to Android in the world and home interior.",
     "Combat.actor-defaults.json": "Editor positioning defaults. No direct reference in Windows.",
-    "Combat.layout.json": "Combat, human replacement, waiting, scrollable server rolls and personal rewards exercised. Compare timing, effects and geometry with Android. Bone Rising reuses the mechanic announcement and enemy templates with fixed slot grave art and a runtime protection label.",
+    "Combat.layout.json": "Combat, human replacement, waiting, scrollable server rolls and personal rewards exercised. Compare timing, effects and geometry with Android. Bone Rising reuses the mechanic announcement and enemy templates with fixed slot grave art and a runtime protection label. Enemy focus uses the committed cast target or current aggro and animated class pet frames.",
     "Crafting.editor.json": "Android recipe book, dynamic rows, filter choices and batch via the exported Phone scenes. Native work surfaces and interaction rewards are intentionally separate.",
-    "Finder.editor.json": "The original eleven Finder scenes with live labels, scoped repeated rows, role selection, queue HUD, boss rosters and ready checks. Server integration pending. The Test Dungeon selection and queue use the server catalogue with the ordinary finder templates. Shared World Boss staging, staff start, entry and result rows exercised.",
+    "Finder.editor.json": "The original eleven Finder scenes with live labels, scoped repeated rows, role selection, queue HUD, boss rosters and ready checks. Server integration pending. The Test Dungeon selection and queue use the server catalogue with the ordinary finder templates. Shared World Boss staging, staff start, entry and result rows exercised. Type cycle, minimum start and in-progress group consent use shared queue buttons and mock requests. Dungeon release adds a draggable read-only badge and release actions with confirmation in four staff fixtures.",
     "Gallery.editor.json": "Enemy and pet scenes use Android catalogue order and editor controls with two native selectors and an animated sprite surface. Check the complete catalogue on device.",
     "Guild.editor.json": "Guild pages use the editor. Vault grids, drag and drop and live progress remain custom.",
     "Housing.editor.json": "Storage grids repeat the authored slot pages and use editor icon, badge, empty slot, capacity and chest layers. Android item policy sets live border colors. Item details and quantity use Housing. Review additional capacities and drag behavior.",
@@ -32,11 +32,12 @@
     "Talents.editor.json": "Skill pages, loadout and details have fixtures. Scrolling ability views, slots and phrasebook include custom presentation.",
     "Tutorials.json": "Tutorial definitions and frames imported. No Windows tutorial player reference.",
     "Windows.editor.json": "DungeonCompletion uses the full window, scoped XP, gold and fatigue rows, close and return controls. Mailbox, compose, detail, settings pages and trade use scene-specific nodes. Flow, item tiles, controls and service rows include native adapters. Review remaining housing and trade controls. World Boss staff actions use the shared neutral and positive form controls. Slime Bloom phase and final receipts cover WorldEventReward with scoped loot icons, mail delivery, level change and both actions.",
-    "WorldHud.editor.json": "Editor action bar, player cards and HUD parts exercised. Status, chat, menus and overlays include manually drawn controls. Staff omitted. Verified staff dungeon entry and indoor departure use the System and Location menu rows. Procedural map captures exercise the shared HUD over Android wall and doorway artwork. The existing portrait anchors three native effect icons. WorldActiveBuffBarView rows follow the self radial. Gathering binds the radar and details controls to hud_radar and hud_resource. Native marker, gesture and receipt rendering matches the Android division of responsibility. Pet card uses the authored portrait slot, name, health and caption. The party stack moves below it when needed.",
+    "WorldHud.editor.json": "Editor action bar, player cards and HUD parts exercised. Status, chat, menus and overlays include manually drawn controls. Staff omitted. Verified staff dungeon entry and indoor departure use the System and Location menu rows. Procedural map captures exercise the shared HUD over Android wall and doorway artwork. The existing portrait anchors three native effect icons. WorldActiveBuffBarView rows follow the self radial. Gathering binds the radar and details controls to hud_radar and hud_resource. Native marker, gesture and receipt rendering matches the Android division of responsibility. Pet card uses the authored portrait slot, name, health and caption. The party stack moves below it when needed. Mail follows the inbox and the radar corner with a native Android-style badge. Dungeon map uses radar geometry and shared Location choices for portal, door and checkpoint commands.",
     "WorldPrompts.editor.json": "World Event Status with live countdown, progress and repeated objective rows. Veil Keeper, boss victory and staff Fight Stats with loading, denied and populated reports exercised. Remaining world prompts need coverage. Ritual confirmation and both actions exercised. World Buffs uses ui1075 title, custom control, neutral and positive. Android inserts the status and checkbox rows in the custom control and omits the message. Companion rename uses the shared ui1007 prompt and a native text field.",
     "AuctionHouse.editor.json": "AuctionHouseActivity Browse, Sell, My Listings and filter controls. Shared editor rows and Android inventory icons, ServicePrompts confirmations."
   },
   "native": {
+    "App.xaml.cs / MessageBox.Show(": 1,
     "GatherCanvas.cs / .DrawImage(": 4,
     "GatherCanvas.cs / .DrawEllipse(": 4,
     "GatherCanvas.cs / .DrawRectangle(": 1,
@@ -111,7 +112,7 @@
     "CombatView.cs / .Factories[\"partyPetSprite\"]": 1,
     "CombatView.cs / .Factories[\"focusFace\"]": 1,
     "CombatView.cs / .Factories[\"target\"]": 1,
-    "CombatView.cs / new TextBlock": 10,
+    "CombatView.cs / new TextBlock": 11,
     "CombatView.cs / .Factories[\"summary\"]": 1,
     "CombatView.cs / new Canvas": 4,
     "CombatView.cs / .Factories[\"ui.custom\"]": 1,
@@ -238,7 +239,7 @@
     "RadarView.cs / .DrawEllipse(": 5,
     "RadarView.cs / .DrawText(": 1,
     "SharedAccount.cs / new Canvas": 1,
-    "SharedAccount.cs / new StackPanel": 2,
+    "SharedAccount.cs / new StackPanel": 3,
     "SharedAccount.cs / Label(": 3,
     "SharedAccount.cs / new ScrollViewer": 2,
     "SharedAccount.cs / .Factories[\"ui.list\"]": 1,
@@ -392,7 +393,19 @@
     "TutorialCoach.cs / new Canvas": 1,
     "TutorialCoach.cs / new ScrollViewer": 2,
     "TrainingDummy.cs / .DrawRoundedRectangle(": 1,
-    "TrainingDummy.cs / .DrawEllipse(": 2
+    "TrainingDummy.cs / .DrawEllipse(": 2,
+    "DesktopUpdater.cs / new StackPanel": 1,
+    "DesktopUpdater.cs / new ProgressBar": 1,
+    "MailIndicator.cs / new Grid": 1,
+    "MailIndicator.cs / new Border": 2,
+    "MailIndicator.cs / new Image": 1,
+    "MailIndicator.cs / new TextBlock": 1,
+    "MailIndicator.cs / new Button": 1,
+    "DungeonGateArt.cs / .DrawImage(": 3,
+    "DungeonGateArt.cs / .DrawRectangle(": 1,
+    "DungeonSurvey.cs / .DrawImage(": 2,
+    "DungeonSurvey.cs / .DrawRectangle(": 3,
+    "DungeonSurvey.cs / .DrawEllipse(": 6
   },
   "scenes": {
     "gather-herb": [
@@ -934,7 +947,20 @@
       "WorldHud.editor.json/hud_art_1 shared",
       "WorldHud.editor.json/hud_title_1 shared"
     ],
+    "mfa-rejected": [
+      "Account.editor.json/account43 shared",
+      "Account.editor.json/account44 shared",
+      "Account.editor.json/account46 shared",
+      "Account.editor.json/note47Body shared",
+      "Account.editor.json/account48 shared",
+      "Account.editor.json/account49 shared",
+      "Account.editor.json/account50 control",
+      "Account.editor.json/account51 control",
+      "Account.editor.json/account52 control",
+      "Account.editor.json/account53 shared"
+    ],
     "login": [
+      "Account.editor.json/account44 shared",
       "Account.editor.json/account1 shared",
       "Account.editor.json/account3 control",
       "Account.editor.json/account4 control",
@@ -5308,7 +5334,8 @@
       "Finder.editor.json/ui334Body shared",
       "Finder.editor.json/ui335Body shared",
       "Finder.editor.json/ui336 collection",
-      "Finder.editor.json/ui337 shared"
+      "Finder.editor.json/ui337 shared",
+      "Finder.editor.json/finderType shared"
     ],
     "finder-member": [
       "Finder.editor.json/ui338Body shared",
@@ -5712,6 +5739,20 @@
       "Quests.editor.json/rewardsLabel shared",
       "Quests.editor.json/storyBody shared"
     ],
+    "dungeon-tasks": [
+      "Quests.editor.json/detailExit shared",
+      "Quests.editor.json/detailState shared",
+      "Quests.editor.json/detailTitle shared",
+      "Quests.editor.json/objectiveLabel shared",
+      "Quests.editor.json/peopleBody shared",
+      "Quests.editor.json/peopleLabel shared",
+      "Quests.editor.json/progressBody shared",
+      "Quests.editor.json/questDetail shared",
+      "Quests.editor.json/questInfo shared",
+      "Quests.editor.json/rewardsBody shared",
+      "Quests.editor.json/rewardsLabel shared",
+      "Quests.editor.json/storyBody shared"
+    ],
     "dungeon-retry-roll": [
       "Combat.layout.json/result shared",
       "Combat.layout.json/summary shared",
@@ -5764,6 +5805,40 @@
       "WorldHud.editor.json/hud_row_0 shared",
       "WorldHud.editor.json/hud_art_0 shared",
       "WorldHud.editor.json/hud_title_0 shared"
+    ],
+    "test-run-revision": [
+      "WorldHud.editor.json/hud_bar factory",
+      "WorldHud.editor.json/hud_location shared",
+      "Finder.editor.json/release_summary control",
+      "Finder.editor.json/release_frame shared"
+    ],
+    "test-run-manager": [
+      "WorldHud.editor.json/hud_bar factory",
+      "WorldHud.editor.json/hud_location shared",
+      "Finder.editor.json/release_summary control",
+      "Finder.editor.json/release_frame shared",
+      "Finder.editor.json/release_stage shared",
+      "Finder.editor.json/release_publish shared"
+    ],
+    "test-run-prerelease": [
+      "WorldHud.editor.json/hud_bar factory",
+      "WorldHud.editor.json/hud_location shared",
+      "Finder.editor.json/release_summary control",
+      "Finder.editor.json/release_frame shared",
+      "Finder.editor.json/release_stage shared",
+      "Finder.editor.json/release_publish shared"
+    ],
+    "test-run-confirm": [
+      "WorldHud.editor.json/hud_bar factory",
+      "WorldHud.editor.json/hud_location shared",
+      "Finder.editor.json/release_summary control",
+      "Finder.editor.json/release_frame shared",
+      "Finder.editor.json/release_stage shared",
+      "Finder.editor.json/release_publish shared"
+    ],
+    "test-run-published": [
+      "WorldHud.editor.json/hud_bar factory",
+      "WorldHud.editor.json/hud_location shared"
     ],
     "test-run-party": [
       "WorldHud.editor.json/hud_bar factory",
@@ -8468,7 +8543,13 @@
       "Adventurers.editor.json/ui174Body control",
       "Adventurers.editor.json/ui175Body shared"
     ],
+    "field-party-health": [
+      "WorldHud.editor.json/hud_party control",
+      "WorldHud.editor.json/hud_pet shared",
+      "WorldHud.editor.json/hud_bar factory"
+    ],
     "field-cooldown": [
+      "WorldHud.editor.json/hud_party control",
       "WorldHud.editor.json/hud_pet shared",
       "WorldHud.editor.json/hud_pet_portrait factory",
       "WorldHud.editor.json/hud_pet_name shared",
@@ -8838,7 +8919,9 @@
       "Progress.editor.json/ui33Body shared",
       "Progress.editor.json/ui36 shared",
       "Progress.editor.json/ui34Body shared",
-      "Progress.editor.json/ui35Body shared"
+      "Progress.editor.json/ui35Body shared",
+      "Progress.editor.json/ui23AwardIcon shared",
+      "Progress.editor.json/ui29AwardIcon shared"
     ],
     "progress-account": [
       "Progress.editor.json/ui80 shared",
@@ -8880,7 +8963,9 @@
       "Progress.editor.json/ui62Body shared",
       "Progress.editor.json/ui72 shared",
       "Progress.editor.json/ui70Body shared",
-      "Progress.editor.json/ui71Body shared"
+      "Progress.editor.json/ui71Body shared",
+      "Progress.editor.json/ui63AwardIcon shared",
+      "Progress.editor.json/ui69AwardIcon shared"
     ],
     "progress-empty": [
       "Progress.editor.json/ui101 shared",
@@ -9011,7 +9096,9 @@
       "Progress.editor.json/ui33Body shared",
       "Progress.editor.json/ui36 shared",
       "Progress.editor.json/ui34Body shared",
-      "Progress.editor.json/ui35Body shared"
+      "Progress.editor.json/ui35Body shared",
+      "Progress.editor.json/ui23AwardIcon shared",
+      "Progress.editor.json/ui29AwardIcon shared"
     ],
     "progress-unlock": [
       "Notices.editor.json/ui509 shared",
@@ -9281,12 +9368,234 @@
       "Progress.editor.json/ui62Body shared",
       "Progress.editor.json/ui72 shared",
       "Progress.editor.json/ui70Body shared",
-      "Progress.editor.json/ui71Body shared"
+      "Progress.editor.json/ui71Body shared",
+      "Progress.editor.json/ui63AwardIcon shared",
+      "Progress.editor.json/ui69AwardIcon shared"
+    ],
+    "updater-check": [
+      "Account.editor.json/account45 shared",
+      "Account.editor.json/account43 shared",
+      "Account.editor.json/account44 shared",
+      "Account.editor.json/account37 shared",
+      "Account.editor.json/account35 shared",
+      "Account.editor.json/note36Body control"
+    ],
+    "updater-download": [
+      "Account.editor.json/account45 shared",
+      "Account.editor.json/account43 shared",
+      "Account.editor.json/account44 shared",
+      "Account.editor.json/account37 shared",
+      "Account.editor.json/account35 shared",
+      "Account.editor.json/note36Body control"
+    ],
+    "updater-effects": [
+      "Account.editor.json/account45 shared",
+      "Account.editor.json/account43 shared",
+      "Account.editor.json/account44 shared",
+      "Account.editor.json/account37 shared",
+      "Account.editor.json/account35 shared",
+      "Account.editor.json/note36Body control"
+    ],
+    "updater-install": [
+      "Account.editor.json/account45 shared",
+      "Account.editor.json/account43 shared",
+      "Account.editor.json/account44 shared",
+      "Account.editor.json/account37 shared",
+      "Account.editor.json/account35 shared",
+      "Account.editor.json/note36Body control"
+    ],
+    "updater-verify": [
+      "Account.editor.json/account45 shared",
+      "Account.editor.json/account43 shared",
+      "Account.editor.json/account44 shared",
+      "Account.editor.json/account37 shared",
+      "Account.editor.json/account35 shared",
+      "Account.editor.json/note36Body control"
+    ],
+    "updater-start": [
+      "Account.editor.json/account45 shared",
+      "Account.editor.json/account43 shared",
+      "Account.editor.json/account44 shared",
+      "Account.editor.json/account37 shared",
+      "Account.editor.json/account35 shared",
+      "Account.editor.json/note36Body control"
+    ],
+    "updater-recommended": [
+      "Account.editor.json/account45 shared",
+      "Account.editor.json/account43 shared",
+      "Account.editor.json/account44 shared",
+      "Account.editor.json/account42 shared",
+      "Account.editor.json/account38 shared",
+      "Account.editor.json/note39Body shared",
+      "Account.editor.json/account40 shared",
+      "Account.editor.json/account41 shared"
+    ],
+    "updater-required": [
+      "Account.editor.json/account45 shared",
+      "Account.editor.json/account43 shared",
+      "Account.editor.json/account44 shared",
+      "Account.editor.json/account42 shared",
+      "Account.editor.json/account38 shared",
+      "Account.editor.json/note39Body shared",
+      "Account.editor.json/account40 shared",
+      "Account.editor.json/account41 shared"
+    ],
+    "session-update": [
+      "AccountPrompts.editor.json/accountSessionEnded shared",
+      "AccountPrompts.editor.json/accountSessionTitle shared",
+      "AccountPrompts.editor.json/accountSessionMessage shared",
+      "AccountPrompts.editor.json/accountSessionOk shared"
+    ],
+    "world-mail-value": [
+      "WorldHud.editor.json/hud_radar control",
+      "WorldHud.editor.json/hud_mail control"
+    ],
+    "world-mail": [
+      "WorldHud.editor.json/hud_radar control",
+      "WorldHud.editor.json/hud_mail control"
+    ],
+    "combat-pet-focus": [
+      "Combat.layout.json/enemy shared",
+      "Combat.layout.json/focus shared",
+      "Combat.layout.json/focusFace factory",
+      "Combat.layout.json/focusName factory",
+      "Combat.layout.json/partyPetSprite factory"
+    ],
+    "updater-packs": [
+      "Account.editor.json/account45 shared",
+      "Account.editor.json/account43 shared",
+      "Account.editor.json/account44 shared",
+      "Account.editor.json/account37 shared",
+      "Account.editor.json/account35 shared",
+      "Account.editor.json/note36Body control"
+    ],
+    "updater-apply": [
+      "Account.editor.json/account45 shared",
+      "Account.editor.json/account43 shared",
+      "Account.editor.json/account44 shared",
+      "Account.editor.json/account37 shared",
+      "Account.editor.json/account35 shared",
+      "Account.editor.json/note36Body control"
+    ],
+    "updater-content": [
+      "Account.editor.json/account45 shared",
+      "Account.editor.json/account43 shared",
+      "Account.editor.json/account44 shared",
+      "Account.editor.json/account103 shared",
+      "Account.editor.json/account99 shared",
+      "Account.editor.json/account100 shared",
+      "Account.editor.json/account101 shared",
+      "Account.editor.json/account102 shared"
+    ],
+    "updater-missing": [
+      "Account.editor.json/account45 shared",
+      "Account.editor.json/account43 shared",
+      "Account.editor.json/account44 shared",
+      "Account.editor.json/account42 shared",
+      "Account.editor.json/account38 shared",
+      "Account.editor.json/note39Body shared",
+      "Account.editor.json/account40 shared",
+      "Account.editor.json/account41 shared"
+    ],
+    "finder-early": [
+      "Finder.editor.json/ui438Body control",
+      "Finder.editor.json/ui439Body shared",
+      "Finder.editor.json/ui440 shared",
+      "Finder.editor.json/finder_startRun shared"
+    ],
+    "finder-offer": [
+      "Finder.editor.json/ui438Body control",
+      "Finder.editor.json/ui439Body shared",
+      "Finder.editor.json/ui440 shared",
+      "Finder.editor.json/finder_acceptRun shared",
+      "Finder.editor.json/finder_declineRun shared"
+    ],
+    "finder-accepted": [
+      "Finder.editor.json/ui438Body control",
+      "Finder.editor.json/ui439Body shared",
+      "Finder.editor.json/ui440 shared",
+      "Finder.editor.json/finder_declineRun shared"
+    ],
+    "finder-treasure": [
+      "WorldHud.editor.json/hud_row_0 shared",
+      "WorldHud.editor.json/hud_art_0 shared",
+      "WorldHud.editor.json/hud_title_0 shared",
+      "WorldHud.editor.json/hud_row_1 shared",
+      "WorldHud.editor.json/hud_art_1 shared",
+      "WorldHud.editor.json/hud_title_1 shared",
+      "WorldHud.editor.json/hud_row_2 shared",
+      "WorldHud.editor.json/hud_art_2 shared",
+      "WorldHud.editor.json/hud_title_2 shared",
+      "WorldHud.editor.json/hud_row_3 shared",
+      "WorldHud.editor.json/hud_art_3 shared",
+      "WorldHud.editor.json/hud_title_3 shared",
+      "WorldHud.editor.json/hud_row_4 shared",
+      "WorldHud.editor.json/hud_art_4 shared",
+      "WorldHud.editor.json/hud_title_4 shared",
+      "WorldHud.editor.json/hud_row_5 shared",
+      "WorldHud.editor.json/hud_art_5 shared",
+      "WorldHud.editor.json/hud_title_5 shared"
+    ],
+    "finder-roll": [
+      "WorldHud.editor.json/hud_row_0 shared",
+      "WorldHud.editor.json/hud_art_0 shared",
+      "WorldHud.editor.json/hud_title_0 shared",
+      "WorldHud.editor.json/hud_row_1 shared",
+      "WorldHud.editor.json/hud_art_1 shared",
+      "WorldHud.editor.json/hud_title_1 shared",
+      "WorldHud.editor.json/hud_row_2 shared",
+      "WorldHud.editor.json/hud_art_2 shared",
+      "WorldHud.editor.json/hud_title_2 shared",
+      "WorldHud.editor.json/hud_row_3 shared",
+      "WorldHud.editor.json/hud_art_3 shared",
+      "WorldHud.editor.json/hud_title_3 shared",
+      "WorldHud.editor.json/hud_row_4 shared",
+      "WorldHud.editor.json/hud_art_4 shared",
+      "WorldHud.editor.json/hud_title_4 shared"
+    ],
+    "finder-explore": [
+      "WorldHud.editor.json/hud_row_0 shared",
+      "WorldHud.editor.json/hud_art_0 shared",
+      "WorldHud.editor.json/hud_title_0 shared",
+      "WorldHud.editor.json/hud_row_1 shared",
+      "WorldHud.editor.json/hud_art_1 shared",
+      "WorldHud.editor.json/hud_title_1 shared",
+      "WorldHud.editor.json/hud_row_2 shared",
+      "WorldHud.editor.json/hud_art_2 shared",
+      "WorldHud.editor.json/hud_title_2 shared",
+      "WorldHud.editor.json/hud_row_3 shared",
+      "WorldHud.editor.json/hud_art_3 shared",
+      "WorldHud.editor.json/hud_title_3 shared",
+      "WorldHud.editor.json/hud_row_4 shared",
+      "WorldHud.editor.json/hud_art_4 shared",
+      "WorldHud.editor.json/hud_title_4 shared"
+    ],
+    "finder-mining": [
+      "WorldHud.editor.json/hud_bar factory"
+    ],
+    "finder-mining-reward": [
+      "WorldHud.editor.json/hud_bar factory"
+    ],
+    "finder-herbalism": [
+      "WorldHud.editor.json/hud_bar factory"
+    ],
+    "finder-herbalism-reward": [
+      "WorldHud.editor.json/hud_bar factory"
+    ],
+    "finder-rescue-collected": [
+      "WorldHud.editor.json/hud_bar factory"
+    ],
+    "finder-harvest-wait": [
+      "WorldHud.editor.json/hud_bar factory"
+    ],
+    "finder-map": [
+      "WorldHud.editor.json/hud_bar factory"
     ]
   },
   "bindings": {
     "WorldHud.editor.json/hud_radar": "hud_radar Panel hud.radar",
     "WorldHud.editor.json/hud_resource": "hud_resource Panel hud.resource",
+    "WorldHud.editor.json/hud_party": "hud_party Panel hud.party",
     "Notices.editor.json/animated7": "animated7 Panel ui.frame",
     "Notices.editor.json/animated5": "animated7 Text ui.headline",
     "Notices.editor.json/animated6": "animated7 Text ui.level",
@@ -11059,6 +11368,14 @@
     "Account.editor.json/account71": "account98 Text account.do.gallery",
     "Account.editor.json/account72": "account98 Text account.do.logout",
     "Account.editor.json/account44": "account98 Text account.version",
+    "Account.editor.json/account53": "account98 Panel ",
+    "Account.editor.json/account46": "account98 Text ",
+    "Account.editor.json/note47Body": "account98 Text ",
+    "Account.editor.json/account48": "account98 Text account.field.lockedEmail",
+    "Account.editor.json/account49": "account98 Text account.field.lockedPassword",
+    "Account.editor.json/account50": "account98 Text account.field.code",
+    "Account.editor.json/account51": "account98 Text account.do.confirm",
+    "Account.editor.json/account52": "account98 Text account.do.back",
     "Account.editor.json/account84": "account98 Panel ",
     "Account.editor.json/account74": "account98 Text account.welcome",
     "Account.editor.json/account75": "account98 Text account.hero",
@@ -11237,6 +11554,10 @@
     "Finder.editor.json/ui431Body": "ui437 Text ui.member2",
     "Finder.editor.json/ui432Body": "ui437 Text ui.start",
     "Finder.editor.json/ui433Body": "ui437 Text ui.leave",
+    "Finder.editor.json/release_frame": "release_frame Panel ui.frame",
+    "Finder.editor.json/release_summary": "release_frame Text ui.summary",
+    "Finder.editor.json/release_stage": "release_frame Text ui.stage",
+    "Finder.editor.json/release_publish": "release_frame Text ui.publish",
     "Finder.editor.json/ui440": "ui440 Panel ui.frame",
     "Finder.editor.json/ui438Body": "ui440 Text ui.summary",
     "Finder.editor.json/ui439Body": "ui440 Text ui.leave",
@@ -12082,6 +12403,28 @@
     "Progress.editor.json/ui70Body": "ui80 Text ui.achievement",
     "Progress.editor.json/ui71Body": "ui80 Text ui.description",
     "Progress.editor.json/ui94Body": "ui101 Text ui.synced",
-    "Progress.editor.json/ui115Body": "ui122 Text ui.synced"
+    "Progress.editor.json/ui115Body": "ui122 Text ui.synced",
+    "Account.editor.json/account103": "account98 Panel ",
+    "Account.editor.json/account99": "account98 Text ",
+    "Account.editor.json/account100": "account98 Text account.contentDetails",
+    "Account.editor.json/account101": "account98 Text account.do.download",
+    "Account.editor.json/account102": "account98 Text account.do.later",
+    "Account.editor.json/account37": "account98 Panel ",
+    "Account.editor.json/account35": "account98 Text ",
+    "Account.editor.json/note36Body": "account98 Text account.progress",
+    "Account.editor.json/account42": "account98 Panel ",
+    "Account.editor.json/account38": "account98 Text ",
+    "Account.editor.json/note39Body": "account98 Text account.error",
+    "Account.editor.json/account40": "account98 Text account.do.retry",
+    "Account.editor.json/account41": "account98 Text account.do.back",
+    "WorldHud.editor.json/hud_mail": "hud_mail Panel hud.mail",
+    "Finder.editor.json/finderType": "ui337 Text ui.type",
+    "Finder.editor.json/finder_startRun": "ui440 Text ui.startRun",
+    "Finder.editor.json/finder_acceptRun": "ui440 Text ui.acceptRun",
+    "Finder.editor.json/finder_declineRun": "ui440 Text ui.declineRun",
+    "Progress.editor.json/ui23AwardIcon": "ui40 Image ui.awardIcon",
+    "Progress.editor.json/ui29AwardIcon": "ui40 Image ui.awardIcon",
+    "Progress.editor.json/ui63AwardIcon": "ui80 Image ui.awardIcon",
+    "Progress.editor.json/ui69AwardIcon": "ui80 Image ui.awardIcon"
   }
 }

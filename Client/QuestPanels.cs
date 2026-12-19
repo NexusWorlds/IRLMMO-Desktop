@@ -132,7 +132,7 @@ public sealed partial class MainWindow
             ?instance!=null&&QuestSnapshot.Key(instance)==questSelectedKey?instance:null
             :quests?.All.FirstOrDefault(q=>QuestSnapshot.Key(q)==questSelectedKey);
         if(questInstanceSelected&&selected==null){questInstanceSelected=false;questSelectedKey=null;}
-        if(selected!=null){RenderQuestDetail(selected);return;}
+        if(selected!=null){RenderQuestDetail(run?.Project(selected)??selected);return;}
         var ui=PanelUi("Quests");ui.Actions["quest.exit"]=()=>ClosePanel("Quests");ui.Actions["quest.tab.0"]=()=>{questCompletedPage=false;RenderQuestLog();};ui.Actions["quest.tab.1"]=()=>{questCompletedPage=true;RenderQuestLog();};ui.Selected.Add(questCompletedPage?"quest.tab.1":"quest.tab.0");
         ui.Values["quest.caption"]=questMessage.Length>0?questMessage:questCompletedPage?"Completed":$"Track {quests?.Tracked.Count??0}/{quests?.MaximumTracked??0}";
         var rows=quests?.Page(questCompletedPage).ToArray()??[];
@@ -168,10 +168,14 @@ public sealed partial class MainWindow
     {
         if (questTracker == null) return;
         var surface = questTracker; surface.Children.Clear();
+        surface.Visibility=run?.Map.Expanded==true?Visibility.Hidden:Visibility.Visible;
+        var dungeonRows=run?.Tracked(quests).ToArray()??[];
+        var tracked=dungeonRows.Length>0?dungeonRows:quests?.Tracked.ToArray()??[];
         var width = Math.Max(1, surface.ActualWidth); var height = Math.Max(1, surface.ActualHeight);
         var design = catalog.Node("WorldHud.editor.json", "hud_tracking");
         var caption = quests == null ? "Quests · loading" : $"Tracked {quests.Tracked.Count}/{quests.MaximumTracked}";
         if (questStale) caption = "Quests · unavailable";
+        if(dungeonRows.Length>0)caption=$"Dungeon quests · {tracked.Length}";
         var button = Button(caption + (trackerCollapsed ? "  ▾" : "  ▴"), () => { trackerCollapsed = !trackerCollapsed; LayoutHud(); RenderTracker(); });
         button.Margin = new Thickness(0); button.Padding = new Thickness(1); button.FontSize = design.Num("font", 12); button.Background = Brushes.Transparent; button.BorderThickness = new Thickness(0);
         Place(button, design, surface, width, height);
@@ -180,17 +184,18 @@ public sealed partial class MainWindow
         var list = new StackPanel();
         var scroll = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         Place(scroll, listDesign, surface, width, height);
-        if (quests?.Tracked.Count > 0)
+        if (tracked.Length > 0)
         {
-            for (var i = 0; i < quests.Tracked.Count; i++)
+            for (var i = 0; i < tracked.Length; i++)
             {
-                var q = quests.Tracked[i]; var key = QuestSnapshot.Key(q); var index = Math.Min(i, 4);
+                var q = tracked[i]; var key = QuestSnapshot.Key(q); var index = Math.Min(i, 4);
                 var row = catalog.Node("WorldHud.editor.json", "hud_quest_" + index);
                 var n = catalog.Node("WorldHud.editor.json", "hud_questName_" + index);
                 var d = catalog.Node("WorldHud.editor.json", "hud_questDetail_" + index);
                 var title = Label(q.Str("title", key), n.Num("font", 13), UiCatalog.Brush(n, "ink", "#FFE099"), true); title.TextTrimming = TextTrimming.CharacterEllipsis; title.TextWrapping = TextWrapping.NoWrap;
-                var detail = Label(QuestSnapshot.Progress(q), d.Num("font", 11), UiCatalog.Brush(d, "ink", "#FFF4DE")); detail.TextTrimming = TextTrimming.CharacterEllipsis; detail.TextWrapping = TextWrapping.NoWrap;
-                var open = Button("", () => { if (!panels.ContainsKey("Quests")) OpenPanel("Quests"); if (panels.TryGetValue("Quests", out var frame)) BringFront(frame); questSelectedKey = key; questInstanceSelected=false; RenderQuestLog(); });
+                var guidance=dungeonRows.Length>0&&q.Bool("canTurnIn")?"Return to quest giver":QuestSnapshot.Progress(q);
+                var detail = Label(guidance, d.Num("font", 11), UiCatalog.Brush(d, "ink", "#FFF4DE")); detail.TextTrimming = TextTrimming.CharacterEllipsis; detail.TextWrapping = TextWrapping.NoWrap;
+                var open = Button("", () => { if (!panels.ContainsKey("Quests")) OpenPanel("Quests"); if (panels.TryGetValue("Quests", out var frame)) BringFront(frame); questSelectedKey = key; questInstanceSelected=q==run?.Journal; RenderQuestLog(); });
                 open.Content = Stack(title, detail); open.HorizontalContentAlignment = HorizontalAlignment.Stretch; open.Padding = new Thickness(6, 3, 3, 3); open.Margin = new Thickness(0, 1, 0, 1); open.Background = UiCatalog.Brush(row, "fill", "#332C23"); open.BorderBrush = UiCatalog.Brush(row, "stroke", "#806039"); open.MinHeight = Math.Max(32, row.Num("h", 45)); open.ToolTip = q.Str("title") + "\n" + QuestSnapshot.Progress(q);
                 list.Children.Add(open);
             }

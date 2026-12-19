@@ -13,6 +13,7 @@ namespace IRLMMO.Desktop;
 internal static class SpineAvatar
 {
     static Process? process;
+    static WindowsPacks? rendererPacks;
     static readonly SemaphoreSlim gate=new(1);
     static string? error;
     public static string? Error => error;
@@ -34,13 +35,13 @@ internal static class SpineAvatar
         return result;
     }
     public static JsonNode PreviewAppearance => JsonNode.Parse("""{"hairStyle":4,"topStyle":3,"bottomStyle":2,"bootsStyle":2,"gearRightStyle":0,"gearLeftStyle":0,"hairColor":"#6A432A"}""")!;
-    static Process Start()
+    static Process Start(WindowsPacks? packs)
     {
-        var content=Path.Combine(AppContext.BaseDirectory,"Content");var runtime=Path.Combine(content,"spine-runtime");
+        var content=Path.Combine(ClientSettings.Installation, "Content");var runtime=Path.Combine(content,"spine-runtime");
         var javaHome=Environment.GetEnvironmentVariable("JAVA_HOME");var exe=javaHome==null?"java.exe":Path.Combine(javaHome,"bin","java.exe");
         if(!File.Exists(exe))exe="java.exe";
         var start=new ProcessStartInfo(exe){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,WorkingDirectory=runtime,StandardInputEncoding=new System.Text.UTF8Encoding(false)};
-        foreach(var arg in new[]{"-Djava.awt.headless=true","-cp",string.Join(Path.PathSeparator,new[]{runtime,Path.Combine(runtime,"spine-libgdx-4.2.12.jar"),Path.Combine(runtime,"gdx-1.14.0.jar")}),"AvatarRenderer",Path.Combine(content,"avatar","layerlab")})start.ArgumentList.Add(arg);
+        foreach(var arg in new[]{"-Djava.awt.headless=true","-cp",string.Join(Path.PathSeparator,new[]{runtime,Path.Combine(runtime,"spine-libgdx-4.2.12.jar"),Path.Combine(runtime,"gdx-1.14.0.jar")}),"AvatarRenderer",packs?.Resolve("avatar.irlpak")??WindowsPacks.Original("avatar.irlpak"),ActorArchive.Pin("avatar",packs)})start.ArgumentList.Add(arg);
         var p=Process.Start(start)??throw new InvalidOperationException("Spine runtime could not start");
         p.ErrorDataReceived+=(_,e)=>{if(e.Data!=null)error=e.Data;};p.BeginErrorReadLine();return p;
     }
@@ -48,7 +49,10 @@ internal static class SpineAvatar
     {
         if(skipIfBusy){if(!gate.Wait(0))return null;}else await gate.WaitAsync().ConfigureAwait(false);
         try{
-            if(process==null||process.HasExited){Stop();process=Start();}
+            var selected=WindowsPacks.Active;
+            if(process==null||process.HasExited||rendererPacks!=selected){
+                Stop();process=Start(selected);rendererPacks=selected;
+            }
             var p=process;bool portrait=mode=="portrait",sheet=mode is "sheet" or "equipment",combat=mode.StartsWith("combat");
             var req=new {key,appearance,animation,actionKey,loop,facing,w,h,scale=portrait||sheet?1:combat?(mode=="combat-compact"?.6475:.77):.385,y=portrait||sheet?0:combat?(mode=="combat-compact"?9:7):15,bx=portrait?-84:sheet?-150:-150,by=portrait?50:-25,bw=portrait?168:300,bh=portrait?168:270};
             using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(12));

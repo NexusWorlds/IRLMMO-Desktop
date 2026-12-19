@@ -83,10 +83,116 @@ if(process.argv.includes('--source')){done();return;}
 const trace=load(at(out,'ui-audit.json'));
 const observed=new Map(), custom=[], unmapped=[];
 const outputUi=process.argv.includes('--published')?at('artifacts/win-x64/Content/ui'):at(out,'Content/ui');
-for(const f of new Set([...inputs,...files(outputUi)])){
-    const built=at(outputUi,f);
-    ensure(inputs.includes(f)&&fs.existsSync(built)&&fs.existsSync(at(dir,f))&&fs.readFileSync(built).equals(fs.readFileSync(at(dir,f))),'Stale or missing built UI '+f);
+// Audit the actual shipped pack and restore only the original image bytes for comparison.
+const crypto=require('node:crypto'),zlib=require('node:zlib');
+const iconPack=fs.readFileSync(at(outputUi,'../packs/inventory.irlpak'));
+const sha256=b=>crypto.createHash('sha256').update(b).digest('hex');
+const catalog=fs.readFileSync(at(outputUi,'../packs/client.irlpak'));
+ensure(catalog.subarray(0,8).toString()==='IRDATA01' && sha256(catalog)===read(at('Client/Content/packs/client.sha256')).trim(),'Incorrect client pack');
+const rawCatalog=zlib.inflateSync(catalog.subarray(12),{maxOutputLength:16*1024*1024});
+ensure(rawCatalog.length===catalog.readUInt32LE(8),'Truncated client catalog');
+const docsByPath=JSON.parse(rawCatalog);
+const packaged=f=>Buffer.from(docsByPath[f],'base64');
+ensure(packaged('test_dungeon/layout.sha256').toString()===sha256(fs.readFileSync(at('Client/Content/test_dungeon/dungeon.json'))),'Staff dungeon hash changed');
+ensure(packaged('client-settings.json').equals(fs.readFileSync(at('Client/client-settings.json'))),'Wrong packaged settings');
+ensure(files(outputUi).length===1 && read(at(outputUi,'Account.editor.json'))==='{}','Unexpected loose editor content');
+ensure(sha256(iconPack)===read(at('../IRLMMO.Android/config/inventory.sha256')).trim(),'Incorrect inventory pack');
+const icons=new Map();
+let offset=12;
+for(let i=0;i<iconPack.readUInt32BE(8);i++){
+    const key=iconPack.subarray(offset,offset+32).toString('hex');
+    const size=iconPack.readUInt32BE(offset+36);
+    icons.set(key,iconPack.subarray(offset+40,offset+40+size));
+    offset+=40+size;
 }
+ensure(icons.size===479&&offset===iconPack.length,'Invalid inventory pack index');
+// Comparing the restored UI alone would also accept an unmodified source copy.
+const rawIcons=new Set(Array.from(icons.values(),bytes=>sha256(zlib.inflateSync(bytes,{maxOutputLength:8388608}))));
+// Every authored item key must reach the same packed image as the Android resolver,
+// including aliases that formerly pointed at a loose resource.
+const resolver=read(at(android,'../../java/com/nexusworlds/irlmmo/InventoryIconResolver.kt'));
+const aliases=read(at(android,'../../res/values-nodpi/drawable_image_aliases.xml'));
+const aliasMap=new Map(Array.from(aliases.matchAll(/<item[^>]*name="(\w+)"[^>]*>\s*@drawable\/(\w+)/g),m=>[m[1],m[2]]));
+const artMap=JSON.parse(packaged('art-index.json').toString().replace(/^\uFEFF/,''));
+let mapped=0;
+for(const [,item,drawable] of resolver.matchAll(/"([^"\r\n]+)"\s+to\s+R\.drawable\.(\w+)/g)){
+    let key=drawable;
+    const seen=new Set();
+    while(aliasMap.has(key)){
+        if(seen.has(key))throw new Error('Cyclic drawable alias '+key);
+        seen.add(key);
+        key=aliasMap.get(key);
+    }
+    ensure(artMap[item]===key && icons.has(sha256('inventory/'+key)), 'Inventory mapping mismatch for '+item);
+    mapped++;
+}
+ensure(mapped>=662,'Missing inventory mappings');
+console.log(mapped+' Android inventory mappings verified.');
+const mediaRoot=at(outputUi,'../packs');
+const mediaEntries=new Map();
+const authoredMedia=new Map();
+const mainRoot=at(android,'../..');
+for(const dir of ['drawable','drawable-nodpi']){
+    const root=at(mainRoot,'res',dir);
+    for(const file of fs.readdirSync(root)){
+        const {name,ext}=path.parse(file);
+        if(icons.has(sha256('inventory/'+name)))continue;
+        authoredMedia.set((ext==='.xml'?'vector/':'art/')+name,at(root,file));
+    }
+}
+for(const folder of ['dungeon_tilesets','test_dungeon/assets']){
+    const root=at(mainRoot,'assets',folder);
+    for(const file of fs.readdirSync(root,{recursive:true}).filter(f=>f.endsWith('.png')))
+        authoredMedia.set(folder+'/'+file.replaceAll('\\','/'),at(root,file));
+}
+const verifiedMedia=new Set();
+const nextOffsets={};
+const archives={};
+for(const row of read(at(mediaRoot,'media.index')).trimEnd().split('\n').slice(1)){
+    const [group,key,start,size,length,digest]=row.split('|');
+    const archive=archives[group]??=fs.readFileSync(at(mediaRoot,group+'.irlpak'));
+    ensure(archive.subarray(0,5).toString()==='IRMM1' && +start===(nextOffsets[group]??5),'Invalid media offset '+key);
+    nextOffsets[group]=+start + +size;
+    const stored=archive.subarray(+start,nextOffsets[group]);
+    ensure(sha256(stored)===digest && !mediaEntries.has(key),'Damaged or duplicate media '+key);
+    mediaEntries.set(key,stored);
+    if(!key.startsWith('audio/')){
+        const raw=zlib.inflateSync(stored,{maxOutputLength:33554432});
+        ensure(raw.length===+length,'Invalid media size '+key);
+        if(key.startsWith('media/'))ensure(key==='media/'+sha256(raw),'Invalid editor image '+key);
+        else {
+            ensure(authoredMedia.has(key) && raw.equals(fs.readFileSync(authoredMedia.get(key))),'Stale or unknown packed art '+key);
+            verifiedMedia.add(key);
+        }
+    }
+}
+for(const [group,data] of Object.entries(archives))ensure(data.length===nextOffsets[group],'Trailing data in '+group);
+for(const key of authoredMedia.keys())ensure(verifiedMedia.has(key),'Missing packed art '+key);
+for(const file of fs.readdirSync(at(mainRoot,'res/raw'))){
+    const name=path.parse(file).name;
+    const key='audio/'+name+(name.startsWith('music_')?'/0':'');
+    ensure(mediaEntries.has(key),'Missing sound '+name);
+}
+console.log(verifiedMedia.size+' Android raster, vector and dungeon sources verified.');
+let packedImages=0;
+function restored(file){
+    const text=packaged('ui/'+file).toString('utf8');
+    for(const [,image] of text.matchAll(/"([A-Za-z0-9+/]{100,}={0,2})"/g))
+        ensure(!rawIcons.has(sha256(Buffer.from(image,'base64'))),'Loose inventory image in '+file);
+    ensure(!/"(?:iVBORw0KGgo|UklGR|\/9j\/)[a-zA-Z0-9+/]+={0,2}"/.test(text),'Unpacked UI image in '+file);
+    return Buffer.from(text.replace(/"@(media\/[a-f0-9]{64})"/g,(_,key)=>{
+        packedImages++;
+        return '"'+zlib.inflateSync(mediaEntries.get(key),{maxOutputLength:33554432}).toString('base64')+'"';
+    }).replace(/"@(inventory\/[a-z0-9_]+)"/g,(_,key)=>{
+        packedImages++;
+        return '"'+zlib.inflateSync(icons.get(sha256(key)),{maxOutputLength:8388608}).toString('base64')+'"';
+    }));
+}
+const builtUi=Object.keys(docsByPath).filter(k=>k.startsWith('ui/')).map(k=>k.slice(3));
+for(const f of new Set([...inputs,...builtUi])){
+    ensure(inputs.includes(f)&&builtUi.includes(f)&&fs.existsSync(at(dir,f))&&restored(f).equals(fs.readFileSync(at(dir,f))),'Stale or missing built UI '+f);
+}
+console.log(packedImages+' packed UI images restored for exact source comparison.');
 for(const capture of trace.captures){
     const name=capture.name.replace(/^smoke-|\.(png)$/g,'');
     for(const [parent,count] of Object.entries(capture.native))custom.push([name,parent,count]);
@@ -144,7 +250,7 @@ const html=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="
 <title>IRLMMO • Windows UI audit</title>
 <style>body{margin:26px;font:15px/1.5 system-ui;background:#101c28;color:#e6edf1}h1{color:#f2cf8b;margin:0}p{max-width:1050px}b{color:#80e3cc}button,input,select{padding:8px;background:#21384e;color:white;border:1px solid #587288;border-radius:6px;margin:3px}button:disabled{opacity:.4}table{border-collapse:collapse;width:100%;font-size:14px}th{background:#25445f;position:sticky;top:0}td,th{text-align:left;padding:8px;vertical-align:top;border-bottom:1px solid #344554;max-width:450px;overflow-wrap:anywhere}tr:nth-child(even){background:#17293a}td:first-child{color:#f3d59d}#nav{margin:12px 0}input{width:min(33vw,400px)}</style>
 <h1>Windows UI audit</h1><p><b>${header}</b></p>
-<p>Source comparison checks every imported JSON byte against the editor, Android where available, and Release output. A screen counts when the offline WPF tree contains an element for its ID. Scrolled children can be off screen. A match does not certify visual or behavioral parity.</p>
+<p>Source comparison checks every imported JSON byte against the editor, Android where available, and Release output after resolving packed image references. A screen counts when the offline WPF tree contains an element for its ID. Scrolled children can be off screen. A match does not certify visual or behavioral parity.</p>
 <p><b>Shared</b> uses the common renderer. <b>Collection</b> repeats a template. <b>Control</b> hosts a platform control. <b>Role</b> uses a scoped editor style on a dynamic row. <b>Factory</b> can replace entire contents. <b>Lookup only</b> means code requested the node without rendered evidence. <b>Unobserved</b> includes conditional and unported elements. Repeated runtime suffixes are grouped with their source ID.</p>
 <p>Native children and source calls are review candidates, including legitimate Android-style drawing. Generated IDs have no exact imported match. Counts exclude standalone data definitions shown in Other data.</p>
 <div id="nav"><select id="tab"></select> <input placeholder="Filter by file, ID, screen or status" id="query"> <button id="back">Previous</button><button id="next">Next</button> <span id="total"></span></div><table id="results"></table>

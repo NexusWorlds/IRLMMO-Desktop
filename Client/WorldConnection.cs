@@ -57,10 +57,7 @@ internal sealed class WorldConnection(GameApi api, string characterId) : IAsyncD
         if(villageSnapshot.At("activeMovement") is JsonObject active)
             ResumedVillage=new VillageWalk(Village??throw new InvalidOperationException("Village map unavailable."),active,characterId);
         }
-        hub = new HubConnectionBuilder().WithUrl(api.Resolve("/realtime/presence"), opts =>
-        {
-            opts.AccessTokenProvider = async () => await api.TokenAsync();
-        }).Build();
+        hub = new HubConnectionBuilder().WithUrl(api.Resolve("/realtime/presence"), api.ConfigureHub).Build();
         foreach(var eventName in new[]{"NearbyStateUpdated","PlayerAppeared","PlayerDisappeared"})
         {
             var name=eventName;

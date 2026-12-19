@@ -1,3 +1,6 @@
+import com.nexusworlds.irlmmo.ActorPack;
+import java.nio.ByteBuffer;
+import java.nio.file.Files;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.Color;
@@ -26,10 +29,26 @@ public final class AvatarRenderer {
         @Override public int getWidth(){return w;} @Override public int getHeight(){return h;} @Override public void dispose(){}
     }
     static SkeletonData load(File atlasFile,File skeletonFile)throws IOException {
-        var handle=new FileHandle(atlasFile);var source=new TextureAtlasData(handle,handle.parent(),false);
+        return load(new FileHandle(atlasFile), new FileHandle(skeletonFile), null);
+    }
+    static FileHandle entry(ActorPack pack,String path) {
+        return new FileHandle(path) {
+            @Override public InputStream read() {
+                try {return pack.open(path);}
+                catch(IOException e){throw new UncheckedIOException(e);}
+            }
+        };
+    }
+    static SkeletonData load(FileHandle handle,FileHandle skeleton,ActorPack pack)throws IOException {
+        var source=new TextureAtlasData(handle,handle.parent(),false);
         var atlas=new TextureAtlas();
         for(var page:source.getPages()){
-            File f=new File(page.textureFile.path());BufferedImage image=ImageIO.read(f.getName().toLowerCase(Locale.ROOT).endsWith(".webp")?new File(f.getPath()+".png"):f);
+            File f=new File(page.textureFile.path());
+            BufferedImage image;
+            String suffix=f.getName().toLowerCase(Locale.ROOT).endsWith(".webp")?".png":"";
+            try(InputStream pageData=pack==null?new FileInputStream(f.getPath()+suffix):pack.open(page.textureFile.path()+suffix)) {
+                image=ImageIO.read(pageData);
+            }
             if(image==null)throw new IOException("Missing decoded atlas page: "+f.getName());
             page.texture=new Pixels(image);
         }
@@ -37,7 +56,7 @@ public final class AvatarRenderer {
             var ar=new AtlasRegion(region.page.texture,region.left,region.top,region.rotate?region.height:region.width,region.rotate?region.width:region.height);
             ar.index=region.index;ar.name=region.name;ar.offsetX=region.offsetX;ar.offsetY=region.offsetY;ar.originalHeight=region.originalHeight;ar.originalWidth=region.originalWidth;ar.rotate=region.rotate;ar.degrees=region.degrees;ar.names=region.names;ar.values=region.values;if(region.flip)ar.flip(false,true);atlas.getRegions().add(ar);
         }
-        return new SkeletonJson(new AtlasAttachmentLoader(atlas)).readSkeletonData(new FileHandle(skeletonFile));
+        return new SkeletonJson(new AtlasAttachmentLoader(atlas)).readSkeletonData(skeleton);
     }
     static final Set<String> SKIN=Set.of("head","body","pelvis","arm_l","arm_r","leg_l","leg_r");
     static final String[] fields={"hairStyle","beardStyle","eyesStyle","browStyle","mouthStyle","eyewearStyle","topStyle","bottomStyle","glovesStyle","bootsStyle","helmetStyle","backStyle","gearRightStyle","gearLeftStyle"};
@@ -101,7 +120,13 @@ public final class AvatarRenderer {
     }
     static float channel(int a,int b,int c,int d,int shift,float x,float y){return (((a>>>shift)&255)*(1-x)+((b>>>shift)&255)*x)*(1-y)+(((c>>>shift)&255)*(1-x)+((d>>>shift)&255)*x)*y;}
     public static void main(String[] args)throws Exception{
-        File root=new File(args[0]);var data=load(new File(root,"fantasy_character.atlas"),new File(root,"fantasy_character.json"));var actors=new LinkedHashMap<String,Actor>(16,.75f,true);var reader=new BufferedReader(new InputStreamReader(System.in,StandardCharsets.UTF_8));var writer=new DataOutputStream(new BufferedOutputStream(System.out));var parser=new JsonReader();
+        ImageIO.setUseCache(false);
+        var path=new File(args[0]).toPath();
+        if(Files.size(path)>33554432L)throw new IOException("Avatar pack too large");
+        var pack=new ActorPack(ByteBuffer.wrap(Files.readAllBytes(path)),args[1],49);
+        String base="avatar/layerlab/fantasy_character";
+        var data=load(entry(pack,base+".atlas"),entry(pack,base+".json"),pack);
+        var actors=new LinkedHashMap<String,Actor>(16,.75f,true);var reader=new BufferedReader(new InputStreamReader(System.in,StandardCharsets.UTF_8));var writer=new DataOutputStream(new BufferedOutputStream(System.out));var parser=new JsonReader();
         for(String line;(line=reader.readLine())!=null;){try{var req=parser.parse(line);int w=req.getInt("w",160),h=req.getInt("h",144);if(w<1||h<1||w>512||h>512)throw new IllegalArgumentException("Frame dimensions");String key=req.getString("key");var actor=actors.computeIfAbsent(key,k->new Actor(data));while(actors.size()>96)actors.remove(actors.keySet().iterator().next());JsonValue appearance=req.get("appearance");if(appearance==null)appearance=new JsonValue(JsonValue.ValueType.object);actor.configure(appearance,req.getString("animation","Idle"),req.getString("actionKey",""),req.getBoolean("loop",true),req.getFloat("scale",.385f),req.getFloat("y",15f));int[] image=render(actor.skeleton,w,h,req.getFloat("bx",-150),req.getFloat("by",-25),req.getFloat("bw",300),req.getFloat("bh",270),req.getBoolean("facing",false));writer.writeInt(w*h*4);byte[] bytes=new byte[w*h*4];int b=0;for(int pixel:image){bytes[b++]=(byte)pixel;bytes[b++]=(byte)(pixel>>>8);bytes[b++]=(byte)(pixel>>>16);bytes[b++]=(byte)(pixel>>>24);}writer.write(bytes);writer.flush();}catch(Throwable ex){System.err.println("Avatar render: "+ex);writer.writeInt(0);writer.flush();}}
     }
 }

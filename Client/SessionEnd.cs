@@ -15,6 +15,7 @@ public sealed partial class MainWindow
     GameApi? watchedApi;
 
     static string SessionEndMessage(string reason)=>reason switch{
+        "client_update_required"=>"Close IRLMMO and reopen it from the launcher to install the required update.",
         "replaced_by_new_login"=>"A new sign-in to this account replaced your session.",
         "replaced_by_login_on_another_device"=>"This account was signed in elsewhere, replacing your session.",
         "session_expired"=>"Your session timed out. Sign in again to continue.",
@@ -58,10 +59,11 @@ public sealed partial class MainWindow
             const string doc="AccountPrompts.editor.json";
             var node=catalog.Node(doc,"accountSessionEnded")!;
             var ui=new SharedUi(catalog,doc,"Phone",node.Str("when"));
-            ui.Values["ui.title"]="Session ended";
+            ui.Values["ui.title"]=reason=="client_update_required"?"Update required":"Session ended";
             ui.Values["ui.message"]=SessionEndMessage(reason);
             ui.Values["ui.positive"]="OK";
-            ui.Actions["ui.positive"]=()=>_=AcknowledgeSessionAsync();
+            if(reason=="client_update_required") { ui.Values["ui.positive"]="Exit"; ui.Actions["ui.positive"]=Close; }
+            else ui.Actions["ui.positive"]=()=>_=AcknowledgeSessionAsync();
             security?.Close();
             heroFlow?.Close();
             sessionOverlay=PromptSurface(ui,node);
@@ -85,7 +87,7 @@ public sealed partial class MainWindow
             frame.Children.Remove(sessionOverlay);
             sessionOverlay=null;
             root.IsEnabled=true;
-            await ShowLoginAsync(reconnect:false);
+            await ReturnToLogin();
         }finally{acknowledging=false;}
     }
 }

@@ -34,13 +34,13 @@ internal sealed partial class CreatureSprites(Action? changed=null) : IDisposabl
         }
         return right<0?Rect.Empty:new Rect((double)left/w,(double)top/h,(double)(right-left+1)/w,(double)(bottom-top+1)/h);
     }
-    static readonly string root=Path.Combine(AppContext.BaseDirectory,"Content");
+    static readonly string root=Path.Combine(ClientSettings.Installation, "Content");
     bool disposed;
     TaskCompletionSource? loading;
     static Dictionary<string,JsonNode> ReadDefinitions(string relative)
     {
         var result=new Dictionary<string,JsonNode>();
-        try {var catalog=JsonNode.Parse(File.ReadAllText(Path.Combine(root,relative)));foreach(var entry in catalog.Rows("entries"))result[entry.Str("visualAssetKey")]=entry;}catch(IOException){}
+        try {var catalog=JsonNode.Parse(ClientData.Text(relative));foreach(var entry in catalog.Rows("entries"))result[entry.Str("visualAssetKey")]=entry;}catch(IOException){}
         return result;
     }
     // Same alias as Android CompanionMapView; retain the API identity/name.
@@ -86,9 +86,9 @@ internal sealed partial class CreatureSprites(Action? changed=null) : IDisposabl
             // Large original sheets can take time to decode; do not do this
             // on the keyboard/render dispatcher as the player approaches.
             var visible=Rect.Empty;
-            bool measure=animation=="idle"&&key.StartsWith("enemy.")&&!bossBounds.ContainsKey(key);
+            bool measure=animation=="idle"&&!bossBounds.ContainsKey(key);
             var crop=await Task.Run(()=>{
-                using var stream=File.OpenRead(path);var image=UiCatalog.Decode(stream);
+                using var stream=ActorArchive.OpenImage(root,path);var image=UiCatalog.Decode(stream);
                 var result=new BitmapSource[count];
                 var converted=new FormatConvertedBitmap(image,PixelFormats.Bgra32,null,0);
                 for(int i=0;i<count;i++){var pixels=new byte[checked(fw*fh*4)];converted.CopyPixels(new Int32Rect(i%columns*fw,i/columns*fh,fw,fh),pixels,fw*4,0);if(measure)visible.Union(VisiblePixels(pixels,fw,fh));var frame=BitmapSource.Create(fw,fh,96,96,PixelFormats.Bgra32,null,pixels,fw*4);frame.Freeze();result[i]=frame;}
@@ -149,7 +149,7 @@ internal sealed partial class CreatureSprites(Action? changed=null) : IDisposabl
         if(!definitions.TryGetValue(key,out var definition))return 900;
         return Math.Max(250,FrameDefinition(key,definition).At("animations").At(name).Int("durationMs",900));
     }
-    public bool DrawBattle(DrawingContext dc,string visualKey,Rect viewport,bool facingRight,string requestedAnimation="idle",long elapsed=0,bool fitBoss=false)
+    public bool DrawBattle(DrawingContext dc,string visualKey,Rect viewport,bool facingRight,string requestedAnimation="idle",long elapsed=0,bool fitBoss=false,bool fitPortrait=false)
     {
         string key=ResolveKey(visualKey);if(!definitions.TryGetValue(key,out var definition))return false;
         var frameDef=FrameDefinition(key,definition);string animation=frameDef.At("animations").At(requestedAnimation)!=null?requestedAnimation:"idle";var anim=frameDef.At("animations").At(animation);if(anim==null)return false;
@@ -162,7 +162,12 @@ internal sealed partial class CreatureSprites(Action? changed=null) : IDisposabl
         bool flip=facingRight!=(definition.Str("defaultFacing")=="right");
         if(flip)dc.PushTransform(new ScaleTransform(-1,1,center.X,center.Y));
         var destination=new Rect(center.X-w/2,center.Y-h/2,w,h);
-        if(fitBoss&&bossBounds.TryGetValue(key,out var bounds)){
+        if(fitPortrait&&bossBounds.TryGetValue(key,out var ink)){
+            // Scale the visible idle silhouette, preserving non-square sheet proportions.
+            var scale=.90*Math.Min(viewport.Width/(ink.Width*frame.PixelWidth),viewport.Height/(ink.Height*frame.PixelHeight));
+            w=frame.PixelWidth*scale;h=frame.PixelHeight*scale;
+            destination=new Rect(center.X-(ink.Left+ink.Width/2)*w,center.Y-(ink.Top+ink.Height/2)*h,w,h);
+        }else if(fitBoss&&bossBounds.TryGetValue(key,out var bounds)){
             double side=Math.Min(252,.93*Math.Min(viewport.Width/bounds.Width,viewport.Height/bounds.Height));
             destination=new Rect(center.X-(bounds.Left+bounds.Right)*side/2,center.Y-(bounds.Top+bounds.Bottom)*side/2,side,side);
         }

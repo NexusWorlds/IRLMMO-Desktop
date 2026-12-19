@@ -70,7 +70,7 @@ internal static class ChatProtocol
     static readonly Regex words=new(@"(?<![\p{L}\p{N}])(?:fuck|shit|bitch|asshole|cunt)(?![\p{L}\p{N}])",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     internal static string Filter(string text,bool enabled)=>enabled?words.Replace(text,m=>new string('•',m.Length)):text;
     internal static async Task<HubConnection> Connect(GameApi api,Action<string,JsonNode> receive,CancellationToken ct){
-        var hub=new HubConnectionBuilder().WithUrl(api.Resolve("/realtime/chat"),o=>o.AccessTokenProvider=async()=>await api.TokenAsync()).Build();
+        var hub=new HubConnectionBuilder().WithUrl(api.Resolve("/realtime/chat"),api.ConfigureHub).Build();
         foreach(var key in new[]{"PartyStateChanged","PartyMessageReceived","PartyChatStateChanged","ChatMessageReceived","ChatMessageStateChanged","TellMessageReceived","TellUnreadChanged","ChatConnected"})
             hub.On<JsonNode>(key,n=>receive(key,n));
         try{await hub.StartAsync(ct);return hub;}catch{await hub.DisposeAsync();throw;}

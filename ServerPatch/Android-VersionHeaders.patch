@@ -1,0 +1,179 @@
+diff --git a/app/src/main/java/com/nexusworlds/irlmmo/AuthApiClient.kt b/app/src/main/java/com/nexusworlds/irlmmo/AuthApiClient.kt
+--- a/app/src/main/java/com/nexusworlds/irlmmo/AuthApiClient.kt
++++ b/app/src/main/java/com/nexusworlds/irlmmo/AuthApiClient.kt
+@@ -2072,7 +2072,9 @@
+         readTimeoutMillis: Int = 18_000
+     ): Response {
+         val connection = try {
+-            (URL(apiBaseUrl + path).openConnection() as HttpURLConnection).apply {
++            (URL(apiBaseUrl + path).openConnection() as HttpURLConnection).apply {
++                setRequestProperty("X-IRLMMO-Platform", "android")
++                setRequestProperty("X-IRLMMO-Version", BuildConfig.VERSION_CODE.toString())
+                 requestMethod = method
+                 connectTimeout = connectTimeoutMillis
+                 readTimeout = readTimeoutMillis
+diff --git a/app/src/main/java/com/nexusworlds/irlmmo/CombatEncounterActivity.kt b/app/src/main/java/com/nexusworlds/irlmmo/CombatEncounterActivity.kt
+--- a/app/src/main/java/com/nexusworlds/irlmmo/CombatEncounterActivity.kt
++++ b/app/src/main/java/com/nexusworlds/irlmmo/CombatEncounterActivity.kt
+@@ -756,7 +756,9 @@
+                 runOnUiThreadIfActive { combatHeader.setConnection("LIVE CONNECTING") }
+                 val base = BuildConfig.IRLMMO_PUBLIC_API_URL.trimEnd('/')
+                 val path = combatTransport.ifBlank { "/realtime/combat" }
+-                val hub = HubConnectionBuilder.create(base + if (path.startsWith('/')) path else "/$path")
++                val hub = HubConnectionBuilder.create(base + if (path.startsWith('/')) path else "/$path")
++                    .withHeader("X-IRLMMO-Platform", "android")
++                    .withHeader("X-IRLMMO-Version", BuildConfig.VERSION_CODE.toString())
+                     .withAccessTokenProvider(Single.defer { Single.just(sessionManager.requireValidAccessToken()) })
+                     .build()
+                 pendingHub = hub
+diff --git a/app/src/main/java/com/nexusworlds/irlmmo/GameplayApiExtensions.kt b/app/src/main/java/com/nexusworlds/irlmmo/GameplayApiExtensions.kt
+--- a/app/src/main/java/com/nexusworlds/irlmmo/GameplayApiExtensions.kt
++++ b/app/src/main/java/com/nexusworlds/irlmmo/GameplayApiExtensions.kt
+@@ -23,7 +23,9 @@
+     val accessToken = sessionManager.requireValidAccessToken()
+     val apiBaseUrl = BuildConfig.IRLMMO_PUBLIC_API_URL.trimEnd('/')
+     val connection = try {
+-        (URL(apiBaseUrl + path).openConnection() as HttpURLConnection).apply {
++        (URL(apiBaseUrl + path).openConnection() as HttpURLConnection).apply {
++            setRequestProperty("X-IRLMMO-Platform", "android")
++            setRequestProperty("X-IRLMMO-Version", BuildConfig.VERSION_CODE.toString())
+             requestMethod = method
+             instanceFollowRedirects = followRedirects
+             connectTimeout = connectTimeoutMillis
+diff --git a/app/src/main/java/com/nexusworlds/irlmmo/HomeLocalChatStream.kt b/app/src/main/java/com/nexusworlds/irlmmo/HomeLocalChatStream.kt
+--- a/app/src/main/java/com/nexusworlds/irlmmo/HomeLocalChatStream.kt
++++ b/app/src/main/java/com/nexusworlds/irlmmo/HomeLocalChatStream.kt
+@@ -24,7 +24,9 @@
+         retryAt = SystemClock.elapsedRealtime() + 15_000L
+         val channels = if (inTavern()) arrayOf(ChatHudChannel.LOCAL.key, ChatHudChannel.TAVERN.key)
+             else arrayOf(ChatHudChannel.LOCAL.key)
+-        val hub = HubConnectionBuilder.create("${BuildConfig.IRLMMO_PUBLIC_API_URL.trimEnd('/')}/realtime/chat")
++        val hub = HubConnectionBuilder.create("${BuildConfig.IRLMMO_PUBLIC_API_URL.trimEnd('/')}/realtime/chat")
++            .withHeader("X-IRLMMO-Platform", "android")
++            .withHeader("X-IRLMMO-Version", BuildConfig.VERSION_CODE.toString())
+             .withAccessTokenProvider(Single.defer { Single.just(session.requireValidAccessToken()) })
+             .build()
+         current = hub
+diff --git a/app/src/main/java/com/nexusworlds/irlmmo/HomeRealtimeClient.kt b/app/src/main/java/com/nexusworlds/irlmmo/HomeRealtimeClient.kt
+--- a/app/src/main/java/com/nexusworlds/irlmmo/HomeRealtimeClient.kt
++++ b/app/src/main/java/com/nexusworlds/irlmmo/HomeRealtimeClient.kt
+@@ -264,7 +264,9 @@
+         var connection: HubConnection? = null
+         try {
+             onStatus("Connecting home…")
+-            connection = HubConnectionBuilder.create("${BuildConfig.IRLMMO_PUBLIC_API_URL.trimEnd('/')}/realtime/home")
++            connection = HubConnectionBuilder.create("${BuildConfig.IRLMMO_PUBLIC_API_URL.trimEnd('/')}/realtime/home")
++                .withHeader("X-IRLMMO-Platform", "android")
++                .withHeader("X-IRLMMO-Version", BuildConfig.VERSION_CODE.toString())
+                 .withAccessTokenProvider(Single.defer { Single.just(sessionManager.requireValidAccessToken()) })
+                 .build()
+             registerHandlers(connection)
+diff --git a/app/src/main/java/com/nexusworlds/irlmmo/LowPowerSocialService.kt b/app/src/main/java/com/nexusworlds/irlmmo/LowPowerSocialService.kt
+--- a/app/src/main/java/com/nexusworlds/irlmmo/LowPowerSocialService.kt
++++ b/app/src/main/java/com/nexusworlds/irlmmo/LowPowerSocialService.kt
+@@ -109,7 +109,9 @@
+             networkExecutor.execute {
+                 if (!running || generation != hubGeneration) return@execute
+                 try {
+-                    val hub = HubConnectionBuilder.create("${BuildConfig.IRLMMO_PUBLIC_API_URL.trimEnd('/')}/realtime/social")
++                    val hub = HubConnectionBuilder.create("${BuildConfig.IRLMMO_PUBLIC_API_URL.trimEnd('/')}/realtime/social")
++                        .withHeader("X-IRLMMO-Platform", "android")
++                        .withHeader("X-IRLMMO-Version", BuildConfig.VERSION_CODE.toString())
+                         .withAccessTokenProvider(Single.defer { Single.just(sessionManager.requireValidAccessToken()) })
+                         .build()
+                     hub.on("SocialNotificationCreated", { _: Any ->
+@@ -185,7 +187,9 @@
+             networkExecutor.execute {
+                 if (!running || generation != chatHubGeneration) return@execute
+                 try {
+-                    val hub = HubConnectionBuilder.create("${BuildConfig.IRLMMO_PUBLIC_API_URL.trimEnd('/')}/realtime/chat?mode=notifications")
++                    val hub = HubConnectionBuilder.create("${BuildConfig.IRLMMO_PUBLIC_API_URL.trimEnd('/')}/realtime/chat?mode=notifications")
++                        .withHeader("X-IRLMMO-Platform", "android")
++                        .withHeader("X-IRLMMO-Version", BuildConfig.VERSION_CODE.toString())
+                         .withAccessTokenProvider(Single.defer { Single.just(sessionManager.requireValidAccessToken()) })
+                         .build()
+                     hub.on("ChatConnected", { connected: LowPowerChatConnected ->
+diff --git a/app/src/main/java/com/nexusworlds/irlmmo/SocialCenterActivity.kt b/app/src/main/java/com/nexusworlds/irlmmo/SocialCenterActivity.kt
+--- a/app/src/main/java/com/nexusworlds/irlmmo/SocialCenterActivity.kt
++++ b/app/src/main/java/com/nexusworlds/irlmmo/SocialCenterActivity.kt
+@@ -73,7 +73,9 @@
+         if (socialHub != null) return
+         Thread {
+             try {
+-                val hub = HubConnectionBuilder.create(BuildConfig.IRLMMO_PUBLIC_API_URL.trimEnd('/') + "/realtime/social")
++                val hub = HubConnectionBuilder.create(BuildConfig.IRLMMO_PUBLIC_API_URL.trimEnd('/') + "/realtime/social")
++                    .withHeader("X-IRLMMO-Platform", "android")
++                    .withHeader("X-IRLMMO-Version", BuildConfig.VERSION_CODE.toString())
+                     .withAccessTokenProvider(Single.defer { Single.just(sessionManager.requireValidAccessToken()) })
+                     .build()
+                 hub.on("SocialStateChanged", { _: Any -> runOnUiThread { load() } }, Any::class.java)
+diff --git a/app/src/main/java/com/nexusworlds/irlmmo/WorldChatController.kt b/app/src/main/java/com/nexusworlds/irlmmo/WorldChatController.kt
+--- a/app/src/main/java/com/nexusworlds/irlmmo/WorldChatController.kt
++++ b/app/src/main/java/com/nexusworlds/irlmmo/WorldChatController.kt
+@@ -56,7 +56,9 @@
+         val generation = ++partyChatHubGeneration
+         thread(name = "irlmmo-party-chat-hub-connect") {
+             try {
+-                val hub = HubConnectionBuilder.create("$apiBaseUrl/realtime/chat")
++                val hub = HubConnectionBuilder.create("$apiBaseUrl/realtime/chat")
++                    .withHeader("X-IRLMMO-Platform", "android")
++                    .withHeader("X-IRLMMO-Version", BuildConfig.VERSION_CODE.toString())
+                     .withAccessTokenProvider(Single.defer { Single.just(authSessionManager.requireValidAccessToken()) })
+                     .build()
+                 hub.on("PartyStateChanged", { _: Any ->
+diff --git a/app/src/main/java/com/nexusworlds/irlmmo/WorldHttpController.kt b/app/src/main/java/com/nexusworlds/irlmmo/WorldHttpController.kt
+--- a/app/src/main/java/com/nexusworlds/irlmmo/WorldHttpController.kt
++++ b/app/src/main/java/com/nexusworlds/irlmmo/WorldHttpController.kt
+@@ -75,7 +75,9 @@
+             throw exception
+         }
+         val url = URL("$apiBaseUrl$path")
+-        val connection = url.openConnection() as HttpURLConnection
++        val connection = url.openConnection() as HttpURLConnection
++        connection.setRequestProperty("X-IRLMMO-Platform", "android")
++        connection.setRequestProperty("X-IRLMMO-Version", BuildConfig.VERSION_CODE.toString())
+         connection.requestMethod = method
+         connection.connectTimeout = 8000
+         connection.readTimeout = 8000
+diff --git a/app/src/main/java/com/nexusworlds/irlmmo/WorldPresenceController.kt b/app/src/main/java/com/nexusworlds/irlmmo/WorldPresenceController.kt
+--- a/app/src/main/java/com/nexusworlds/irlmmo/WorldPresenceController.kt
++++ b/app/src/main/java/com/nexusworlds/irlmmo/WorldPresenceController.kt
+@@ -282,7 +282,9 @@
+         }
+         val hubUrl = "$apiBaseUrl/realtime/presence"
+         signalRConnectionStateText = "connecting"
+-        val hub = HubConnectionBuilder.create(hubUrl)
++        val hub = HubConnectionBuilder.create(hubUrl)
++            .withHeader("X-IRLMMO-Platform", "android")
++            .withHeader("X-IRLMMO-Version", BuildConfig.VERSION_CODE.toString())
+             .withAccessTokenProvider(Single.defer { Single.just(authSessionManager.requireValidAccessToken()) })
+             .build()
+         registerPresenceHubHandlers(hub)
+diff --git a/app/src/main/java/com/nexusworlds/irlmmo/WorldSocialConnectionController.kt b/app/src/main/java/com/nexusworlds/irlmmo/WorldSocialConnectionController.kt
+--- a/app/src/main/java/com/nexusworlds/irlmmo/WorldSocialConnectionController.kt
++++ b/app/src/main/java/com/nexusworlds/irlmmo/WorldSocialConnectionController.kt
+@@ -42,7 +42,9 @@
+         val generation = ++socialHubGeneration
+         thread(name = "irlmmo-social-hub-connect") {
+             try {
+-                val hub = HubConnectionBuilder.create("$apiBaseUrl/realtime/social")
++                val hub = HubConnectionBuilder.create("$apiBaseUrl/realtime/social")
++                    .withHeader("X-IRLMMO-Platform", "android")
++                    .withHeader("X-IRLMMO-Version", BuildConfig.VERSION_CODE.toString())
+                     .withAccessTokenProvider(Single.defer { Single.just(authSessionManager.requireValidAccessToken()) })
+                     .build()
+                 hub.on("SocialStateChanged", { _: Any ->
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -708,8 +708,8 @@
+         // Previous packaged baseline: versionCode = 665, versionName = "Alpha 0.1.132"
+         // Previous packaged baseline: versionCode = 666, versionName = "Alpha 0.1.133"
+         // Previous packaged baseline: versionCode = 667, versionName = "Alpha 0.1.134"
+-        versionCode = 676
+-        versionName = "Alpha 0.1.143"
++        versionCode = 677
++        versionName = "Alpha 0.1.144"
+ 
+         val apiUrl = project.findProperty("IRLMMO_PUBLIC_API_URL")?.toString() ?: "http://10.0.2.2:5080"
+         buildConfigField("String", "IRLMMO_PUBLIC_API_URL", "\"$apiUrl\"")

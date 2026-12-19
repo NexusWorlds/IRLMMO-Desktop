@@ -19,7 +19,7 @@ internal sealed class CueMixer : IDisposable
     [DllImport("winmm.dll")] static extern uint waveOutClose(IntPtr handle);
     internal static short[] Read(string path)
     {
-        using var reader=new BinaryReader(File.OpenRead(path));
+        using var reader=new BinaryReader(MediaArchive.Open("audio/"+path));
         if(reader.ReadUInt32()!=0x46464952)throw new InvalidDataException(path);
         reader.BaseStream.Position=8;
         if(reader.ReadUInt32()!=0x45564157)throw new InvalidDataException(path);
@@ -84,7 +84,7 @@ internal sealed class CueMixer : IDisposable
         if(gain<=0||stopped||volumes[(int)bus]<=0)return;
         // Loading a new sound must never stall the device refill thread.
         if(!samples.TryGetValue(key,out var data)){
-            try{samples[key]=data=Read(AndroidPresentation.Audio(key+".wav"));}
+            try{samples[key]=data=Read(key);}
             catch(Exception ex)when(ex is IOException or InvalidDataException or UnauthorizedAccessException){return;}
         }
         lock(gate){
@@ -105,7 +105,13 @@ internal sealed class CueMixer : IDisposable
             }
             last[key]=start;
             voices.Add(new(data,gain,pitch,priority,bus,Math.Max(delay,0),volumes[(int)bus]));
-            if(!output)return;
+            if(output)Wake();
+        }
+    }
+    internal Func<short[],bool>? StreamSource;
+    internal void Wake(){
+        lock(gate){
+            if(stopped)return;
             if(thread==null){
                 thread=new Thread(Pump){IsBackground=true,Name="IRLMMO game sounds",Priority=ThreadPriority.AboveNormal};
                 thread.Start();
@@ -194,7 +200,7 @@ internal sealed class CueMixer : IDisposable
                 }
                 bool drained=full&&(Marshal.ReadInt32(blocks[(next+BlockCount-1)%BlockCount].Header,flags)&InQueue)==0;
                 full=false;
-                if(!Mix(pcm)){wake.WaitOne();continue;}
+                if(!(StreamSource?.Invoke(pcm) ?? Mix(pcm))){wake.WaitOne();continue;}
                 if(drained)Starvations++;
                 Marshal.Copy(pcm,0,b.Data,pcm.Length);
                 if(waveOutWrite(handle,b.Header,size)!=0)break;

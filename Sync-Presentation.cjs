@@ -9,7 +9,7 @@ for(const m of v.matchAll(/CombatVfxDefinition\((\w+),\s*(EXTENDED_ROOT \+ )?"([
  const [,key,ext,asset,count,fps,size,tail]=m;
  const opts=table(/(\w+) = (\d+)/g,tail);
  const file=(ext?'combat_vfx/magus_extended/':'')+asset;
- if(!fs.existsSync(path.join(out,file))||!sizes[size])throw Error(file);
+ if(!fs.existsSync(path.join(process.argv[4],file))||!sizes[size])throw Error(file);
  sheets[key]={file,count:+count,fps:+fps,size:+sizes[size],offset:+(tail.match(/^,\s*(-?\d+)f/)?.[1]||0),cols:+(opts.columns||5),width:+(opts.frameWidthPx||192),height:+(opts.frameHeightPx||192),start:+(opts.sustainedLoopStartFrame||0),end:+(opts.sustainedLoopEndFrameExclusive||count)};
 }
 for(const m of v.matchAll(/private val (\w+Profiles): Map<String, List<CombatVfxCue>> = mapOf\(([\s\S]*?)\n    \)/g)){

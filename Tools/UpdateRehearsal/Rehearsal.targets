@@ -1,0 +1,6 @@
+<Project>
+  <!-- Inject a test-only entry point into the lower-version launcher copy. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'IRLMMO.Desktop'">
+    <Compile Include="$(MSBuildThisFileDirectory)Rehearsal.cs" />
+  </ItemGroup>
+</Project>

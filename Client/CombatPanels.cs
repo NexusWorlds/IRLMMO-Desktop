@@ -373,7 +373,7 @@ public sealed partial class MainWindow
     private async Task StopCombatAsync()
     {
         training?.Dispose();training=null;
-        if(combatOverlay!=null)audio.Music(map!=null&&worldLifetime!=null&&!closing?(run!=null||InProcedural?"music_necropolis":"music_reborn"):"");combatTimer?.Stop();combatTimer=null;combatLoot=null;combatView?.Dispose();combatView=null;if(combatOverlay!=null)root.Children.Remove(combatOverlay);combatOverlay=null;
+        if(combatOverlay!=null)audio.Music(map!=null&&worldLifetime!=null&&!closing?(run?.Map.Track??(InProcedural?"music_necropolis":"music_reborn")):"");combatTimer?.Stop();combatTimer=null;combatLoot=null;combatView?.Dispose();combatView=null;if(combatOverlay!=null)root.Children.Remove(combatOverlay);combatOverlay=null;
         encounterSource=null;combatSpawn="";combatBagLoading=false;combatSnapshot=combatDefinitions=combatLearned=combatLoadout=null;ClearAllyTargeting();combatRecovered=combatStarting=combatSending=combatPolling=combatConnecting=false;nextCombatRecovery=DateTime.MinValue;var hub=combatHub;combatHub=null;if(hub!=null)await hub.DisposeAsync();
     }
     private void HandleCombatKey(KeyEventArgs e)

@@ -10,7 +10,7 @@ internal sealed class DiscordPresence : IDisposable
 {
     internal static readonly Dictionary<string,string[]> Lines=ReadLines();
     static Dictionary<string,string[]> ReadLines(){
-        var source=File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"Content","DiscordPresenceLines.txt"));
+        var source=ClientData.Text("DiscordPresenceLines.txt");
         return Regex.Matches(source,@"(?ms)^    ([A-Z_]+)\(\s*(.*?)^    \)").ToDictionary(m=>m.Groups[1].Value,
             m=>Regex.Matches(m.Groups[2].Value,"\"([^\"]+)\"").Select(x=>x.Groups[1].Value).ToArray());
     }

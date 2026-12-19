@@ -35,7 +35,7 @@ public sealed partial class MainWindow
                 {"key":"time","name":"Time played","category":"Adventure","value":93720,"unit":"seconds","description":"Time spent playing this adventurer.","displayOrder":1}],
              "accountStatistics":[{"key":"a","name":"Experience earned","value":12456,"unit":"experience","description":"Across all adventurers."}],
              "characterAchievements":[
-               {"key":"trail","name":"Trailblazer","category":"Exploration","currentValue":23,"targetValue":50,"progressPermille":460,"description":"Visit 50 different places."},
+               {"key":"trail","iconKey":"inventory.adamantium.fragment","name":"Trailblazer","category":"Exploration","currentValue":23,"targetValue":50,"progressPermille":460,"description":"Visit 50 different places."},
                {"key":"h","name":"SECRET","category":"SECRET","description":"SECRET","isVisible":false,"displayOrder":3},
                {"key":"first","name":"First steps","category":"Exploration","isCompleted":true,"completedAt":"2026-12-10T18:00:00Z","description":"Visit your first village.","displayOrder":1}],
              "accountAchievements":[{"key":"one","name":"One for all","isCompleted":true,"isVisible":false,"description":"Finish your first adventure."},{"key":"explore","name":"Explorer","currentValue":1,"targetValue":4,"progressPermille":250,"description":"Explore four regions."},{"key":"secret","name":"SECRET","isVisible":false}],

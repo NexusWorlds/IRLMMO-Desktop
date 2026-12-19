@@ -1,0 +1,16 @@
+IRLMMO Dungeon movement 089
+
+Apply once after Dungeon Privacy 088 on the GameServer PC. Extract into a
+separate folder and double-click Install-and-test.cmd. It backs up the
+handler and runs the server tests and API build. If either fails, stop
+and share the output. To undo, restore the .bak over TestDungeonEndpoints.cs
+only after checking for subsequent edits.
+
+After success deploy the API normally between dungeon runs. Neither the
+installer nor the test starts or restarts the game. No data migration or
+editor export is needed. The current Android and Windows clients already
+use continuous movement. Older tile-step commands are retired.
+
+Check staff and Finder entry, walking, diagonal movement, walls, interaction
+range, battle and exit on both clients. The change applies to authored
+dungeons. It leaves procedural dungeons and overworld movement alone.

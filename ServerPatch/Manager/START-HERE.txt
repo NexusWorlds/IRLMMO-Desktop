@@ -1,0 +1,144 @@
+IRLMMO RELEASE MANAGER 1.3.0
+
+UPGRADING FROM 1.2
+
+Extract to a fresh folder on the GameServer PC. Open IRLMMO.ReleaseManager.exe
+and update any old shortcut. The existing server path, public keys, history
+and feeds stay in place. Skip Install & test if 086 is already deployed.
+Use Security > Scan now for a first check. No publication is needed.
+
+AUTOMATIC SECURITY CHECK
+
+After confirmation, each Windows release, version change, content release
+and content restore requires a new scan. Validation and download tests do
+not publish. A manual scan never authorizes a later publication.
+
+The .NET 10 SDK needs access to api.nuget.org. This checkout uses public
+NuGet packages. The scan restores the server projects into a temporary
+build folder and checks direct and transitive dependencies, including tests.
+Low severity advisories are shown. Moderate, high and critical findings
+stop publication. Missing projects, incomplete coverage, restore failures
+and unavailable advisory data also stop publication. The feed stays intact.
+Review Security for package names, versions and advisory IDs. After fixing
+the dependency or connection, retry publication. No automatic package
+upgrade, deployment or service restart takes place.
+
+This check applies to this manager. Retire shortcuts to old versions and
+avoid publishing with the standalone scripts. Check deployed runtimes,
+container images, Windows binaries and Android dependencies separately.
+
+SERVER SECURITY UPDATE 096 R2
+
+Passing the source tests and scan does not replace running images. For
+the separate server deployment, plan a brief service interruption. Back
+up the current deployment and preserve both environment files for Discord.
+From the server deploy folder build fresh images first.
+
+docker compose --env-file .env --env-file ..\..\discord-private.env build --pull irlmmo-api irlmmo-worker irlmmo-admin
+
+Only after a successful build, during the maintenance window, run
+
+docker compose --env-file .env --env-file ..\..\discord-private.env up -d --no-deps irlmmo-api irlmmo-worker irlmmo-admin
+
+Verify the services and runtime versions with
+
+docker compose ps
+docker compose exec -T irlmmo-api dotnet --list-runtimes
+docker compose exec -T irlmmo-worker dotnet --list-runtimes
+docker compose exec -T irlmmo-admin dotnet --list-runtimes
+
+Check Microsoft.NETCore.App and Microsoft.AspNetCore.App where installed
+for 10.0.16 or later on .NET 10. Verify sign-in, Discord and Test download.
+This deployment is separate from updating Release Manager.
+
+GAME CONTENT    Android and Windows
+
+Keep this folder together on the server PC. Extract the manager into a new
+folder. It uses the saved server folder and trusted keys. Skip Server setup
+if 086 is running. No API restart is needed for content.
+
+1. Publish the matching Windows app once using Publish & versions. Desktop
+   0.0.93 adds shared game content. Android build 686 already supports it.
+2. On the build PC run Prepare-Game-Content.cmd in IRLMMO.Desktop.
+   Copy the resulting content ZIP to the server PC. Keep it zipped.
+   For first setup only, bring android-content-public.pem separately.
+   Verify its SHA-256 before trusting it. Never copy private signing folders.
+3. Open Game content. Select and validate ZIP. Check both build targets
+   and files. Publish content, then Test download. Shared pieces go to
+   one folder. Each client verifies its own signature and complete packs.
+4. Windows 0.0.96 and Android 688 refresh content at login. Return to
+   login to pick up a change. Use a newer signed revision to restore.
+   Empty overrides restore all bundled assets for that platform.
+5. Use Publish & versions separately for app requirements. Google Play
+   delivers the Android app. No APK, EXE or code goes through Game content.
+
+WINDOWS DOWNLOADS
+
+Use Test download after publishing. It tests the active feed, even if a
+different Feed folder is selected. It compares the signed local manifest
+with the API on 127.0.0.1 port 5080 and the public game URL, then reads
+the ZIP header from each. Full ZIP integrity is checked at publication
+and by the client. No credentials or player login are needed.
+If both ZIP and version routes are missing locally, deploy the 086 API.
+If the local ZIP alone is missing, check the Docker mount and file.
+If local succeeds and public fails, check the tunnel and API destination.
+Keep the previous minimum until the new version can be downloaded.
+Keep the whole folder together on the server PC. Double-click IRLMMO.ReleaseManager.exe.
+You can create a Windows shortcut to the EXE. Leave the other files beside it.
+Requires the x64 .NET Windows Desktop Runtime 9 or 10. Setup uses Windows PowerShell
+5.1 and the GameServer project's SDK. Normal publishing does not need PowerShell.
+
+FIRST USE
+
+1. Open Server setup. The default parent is D:\IRLMMO. It contains
+   IRLMMO.GameServer and its sibling IRLMMO.DesktopReleases.
+2. If patch 086 is already installed and deployed, skip to step 3.
+   Otherwise back up the checkout, choose Check setup, then Install & test.
+   This applies 086 to the source and runs the server tests and API build.
+   Stop on failure. After success deploy the API once using your usual procedure.
+   The manager never deploys code, edits .env or restarts services.
+   When rebuilding the API from deploy, preserve the Discord setting with
+   docker compose --env-file .env --env-file ..\..\discord-private.env up -d --no-deps --build irlmmo-api
+   Plain docker compose up can leave Discord linking disabled.
+3. A signed Windows build is needed for the next step. Transfer windows-public.pem
+   separately from the trusted signing PC. Choose public key, then compare the
+   displayed SHA-256 with Public-key-fingerprint.txt on the original signing PC.
+   Only confirm a match. Never bring the private key to this machine.
+4. Use Go to publishing. The first release must be a complete signed Windows
+   build. The existing development client needs the matching keyed Client
+   folder as a one-time install.
+
+PUBLISH A RELEASE
+
+Copy the new Feed directory to its own staging folder, outside the active
+IRLMMO.DesktopReleases directory. Use Browse for Feed. Review the selected
+version, size and minimums. Use the Windows buttons to recommend or require the
+selected release.
+Choose Validate, then Publish. Check the old and new levels before confirming.
+Refresh discards edits and returns to the active feed.
+
+CHANGE LEVELS
+
+Use Publish & versions. The saved levels appear below the editable fields.
+A pending label shows which rows will change. Refresh discards the edits.
+The first signed Windows release must be present before saving levels.
+
+Windows and Android have separate Recommend and Require buttons. Recommend
+keeps the saved minimum if possible. Require sets both fields on that row.
+Review all pending changes, then choose Validate and Apply levels.
+
+Android content shows the version code from the active signed catalog.
+A test installation does not establish Google Play availability. If the
+same build is live for your players, click Confirm on Play and verify the
+number. Otherwise type the actual available version code or leave the
+Android row unset. A newer Play build needs its own signed content.
+Publishing or restoring packs never changes app levels.
+Google Play delivers the app. Android recommendations are advisory.
+No service restart is needed for changes after initial deployment.
+
+The tool shows the local feed. Check /content/versions.json on the deployed
+server for effective levels. Environment minimums can raise these values.
+Version checks for missing headers still depend on the server's strict setting.
+Existing realtime connections stay open. Keep old archives. To correct a
+bad release, publish a higher version. To correct a policy, reapply previous
+valid values from History. The Windows floor cannot go below the signed minimum.

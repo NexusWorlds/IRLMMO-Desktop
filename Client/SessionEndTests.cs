@@ -45,6 +45,7 @@ public sealed partial class MainWindow
                 return Task.FromResult(token);
             }
             if(path=="/old")return delayed.Task;
+            if(path=="/api/game/must-update")return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden){Content=new StringContent("""{"error":"client_update_required"}""")});
             var error=new HttpResponseMessage(status){Content=new StringContent("{}")};
             if(reason!="")error.Headers.Add("X-IRLMMO-Session-End",reason);
             return Task.FromResult(error);
@@ -80,6 +81,18 @@ public sealed partial class MainWindow
                 Check(root.IsEnabled&&sessionOverlay==null&&logins==previous&&descendants(root).OfType<Button>().Any(b=>b.Name=="LoginSubmit"),"manual login only");
             }
             render("smoke-session-login.png",1440,900);
+            await client.LoginAsync("test@example.invalid","test");
+            await Request("/api/game/must-update");
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            Check(!client.SignedIn && sessionOverlay != null && !root.IsEnabled, "outdated session blocked");
+            render("smoke-session-update.png",1440,900);
+            var button = descendants(sessionOverlay!).OfType<Button>().Single(b=>Equals(b.Tag,"ui.positive"));
+            Check(descendants(sessionOverlay!).OfType<TextBlock>().Any(t=>t.Text=="Update required")
+                && (Equals(button.Content,"Exit") || descendants(button).OfType<TextBlock>().Any(t=>t.Text=="Exit")), "update exit only");
+            await sessionCleanup;
+            frame.Children.Remove(sessionOverlay!);
+            sessionOverlay=null;
+            root.IsEnabled=true;
         }finally{api=saved;if(saved!=null)WatchSession(saved);}
     }
 }

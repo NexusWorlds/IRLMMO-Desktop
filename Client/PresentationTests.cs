@@ -1,4 +1,5 @@
 using System.IO;
+using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 namespace IRLMMO.Desktop;
 
@@ -12,19 +13,41 @@ internal static class PresentationTests
         for(int i=0;i<250&&mixer.Submitted<240;i++)await Task.Delay(20);
         var log=new List<string>{"waveOut submitted buffers "+mixer.Submitted+", queue starvations "+mixer.Starvations};
         if(mixer.Submitted<240||mixer.Starvations!=0)throw new InvalidOperationException(log[0]);
-        foreach(string file in Directory.EnumerateFiles(AndroidPresentation.Audio(""),"music_*")){
-            var player=new System.Windows.Media.MediaPlayer{Volume=0,IsMuted=true};
-            var opened=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-            player.MediaOpened+=(_,_)=>opened.TrySetResult(player.NaturalDuration.HasTimeSpan?"ready":"no duration");
-            player.MediaFailed+=(_,e)=>opened.TrySetResult(e.ErrorException.Message);
-            try{
-                player.Open(new Uri(file));player.Play();
-                log.Add(Path.GetFileName(file)+" "+await opened.Task.WaitAsync(TimeSpan.FromSeconds(4)));
-            }catch(TimeoutException){log.Add(Path.GetFileName(file)+" timeout");}
-            finally{player.Close();}
+        using var player=new PackedMusic();
+        foreach(string track in Tracks()){
+            int before=player.Submitted;
+            player.Set(track,1e-9);
+            for(int i=0;i<150&&player.Submitted<before+12;i++)await Task.Delay(20);
+            if(player.Submitted<before+12)throw new InvalidOperationException(track+" failed to stream");
+            log.Add(track+" ready");
         }
         return string.Join(Environment.NewLine,log);
     }
+    static string[] Tracks() => MediaArchive.Keys.Where(k=>k.StartsWith("audio/music_")&&k.EndsWith("/0"))
+        .Select(k=>k.Split('/')[1]).ToArray();
+
+    static void TestMusic(Action<bool,string> check){
+        using var player=new PackedMusic();
+        check(Tracks().Length==12,"all Android soundtracks are packaged");
+        foreach(var name in Tracks()){
+            var target=new short[882];
+            player.Set(name,0,false);
+            check(!player.Fill(target),name+" paused");
+            player.Set(name,1,false);
+            int blocks=0;
+            bool audible=false;
+            while(MediaArchive.Has("audio/"+name+"/"+blocks)){
+                var bytes=MediaArchive.Read("audio/"+name+"/"+blocks++);
+                var samples=new short[bytes.Length/2];
+                if(!player.Fill(samples)||!System.Runtime.InteropServices.MemoryMarshal.AsBytes(samples.AsSpan()).SequenceEqual(bytes))
+                    throw new InvalidDataException(name+" stream mismatch");
+                audible|=samples.Any(s=>s!=0);
+            }
+            bool loop=name is not ("music_battle_failure" or "music_battle_victory");
+            check(audible&&player.Fill(target)==loop,name+" streams every frame and respects completion mode");
+        }
+    }
+
     static readonly string[] StressCues=["sfx_fire_impact","sfx_heal","sfx_revive","sfx_shield","sfx_magic_impact",
         "sfx_creature_attack","sfx_debuff","sfx_fire_cast","sfx_melee_swing","sfx_heavy_impact"];
     static void TestMix(Action<bool,string> check){
@@ -35,7 +58,8 @@ internal static class PresentationTests
         levels.Set(0,0);
         check(levels.Volume(CueBus.Combat)==0,"master silence overrides combat volume");
         using var single=new CueMixer();
-        var source=CueMixer.Read(AndroidPresentation.Audio("bard_note_root.wav"));
+        TestMusic(check);
+        var source=CueMixer.Read("bard_note_root");
         var note=new short[source.Length];
         single.Play("bard_note_root",1,CueBus.Combat,output:false);
         single.Mix(note);
@@ -77,9 +101,56 @@ internal static class PresentationTests
         check(peak==CueMixer.Ceiling&&peak<short.MaxValue,"ten loud simultaneous cues trigger stereo limiting below clipping");
         check(block.All(x=>x==0),"overlapping cues drain to silence");
     }
+    static void CheckCombatPack(Action<bool,string> check,JsonNode data)
+    {
+        var pack = CombatEffectPack.Installed;
+        var keys = data["sheets"]!.AsObject().Select(p => p.Value!.Str("file")).Order(StringComparer.Ordinal).ToArray();
+        check(pack.Count == 34 && keys.Distinct().Count() == pack.Count &&
+            CombatFeedback.Sheets.Values.Sum(v => v.Count) == 1023, "34 packed Android sheets cover 1,023 frames");
+        // Hash the original Android WebP files in logical path order, including their RIFF headers.
+        using var rollup = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var key in keys)
+        {
+            using var image = pack.Open(key);
+            using var copy = new MemoryStream();
+            image.CopyTo(copy);
+            rollup.AppendData(copy.GetBuffer(), 0, (int)copy.Length);
+        }
+        check(Convert.ToHexString(rollup.GetHashAndReset()) ==
+            "51CA3C084DEF664ADAC913370354314BD3857535FA6B6D1B3F6F03D623297D64",
+            "all combat sheets reproduce the original reviewed Android bytes");
+        bool Rejected(Action probe)
+        {
+            try { probe(); return false; }
+            catch (InvalidDataException) { return true; }
+        }
+        check(Rejected(() => pack.Open("../combat_vfx/arrow_orange.webp")), "effect lookup never accesses alternate disk paths");
+        using var resource = CombatEffectPack.Resource("combat-vfx.irlpak");
+        var bytes = new byte[checked((int)resource.Length)];
+        resource.ReadExactly(bytes);
+        var hash = SHA256.HashData(bytes);
+        bytes[^1] ^= 1;
+        check(Rejected(() => CombatEffectPack.Read(new MemoryStream(bytes), hash)), "changed pack rejected before decoding");
+        bytes[^1] ^= 1;
+        void RejectInvalid(string label, Action<byte[]> mutate)
+        {
+            var invalid = (byte[])bytes.Clone();
+            mutate(invalid);
+            check(Rejected(() => CombatEffectPack.Read(new MemoryStream(invalid), SHA256.HashData(invalid))),label);
+        }
+        RejectInvalid("unsupported effect pack version rejected", b => b[7] = 2);
+        RejectInvalid("oversized sheet rejected", b => b[44] = 127);
+        RejectInvalid("duplicate sheet ID rejected", b =>
+            Array.Copy(b, 12, b, 48 + System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(b.AsSpan(44)), 32));
+        check(!Directory.Exists(Path.Combine(AndroidPresentation.Root,"combat_vfx")) ||
+            !Directory.EnumerateFiles(Path.Combine(AndroidPresentation.Root,"combat_vfx"),"*", SearchOption.AllDirectories).Any(),
+            "no loose combat sheets in the Windows installation");
+    }
+
     internal static async Task RunAsync(Action<bool,string> check,UiCatalog catalog){
         TestMix(check);
         var data=AndroidPresentation.Data;
+        CheckCombatPack(check,data);
         check(CombatView.CastCountdown(1)=="0.1s"&&CombatView.CastCountdown(1001)=="1.1s"&&CombatView.CastCountdown(0)=="0.0s","cast countdown never displays zero before the deadline");
         foreach(var (key,s) in CombatFeedback.Sheets){
             var frames=(await s.Load()).Frames;
@@ -94,7 +165,7 @@ internal static class PresentationTests
         check(data.At("sets").At("cast_charged") is JsonArray charged&&charged.Any(n=>n?.ToString()=="enemy_arcane_burst"),"Android charged-cast table imported");
         var profiles=data["profiles"]!.AsObject().SelectMany(group=>group.Value!.AsObject()).ToArray();
         check(profiles.Length==164&&profiles.All(k=>k.Value!.AsArray().All(row=>CombatFeedback.Sheets.ContainsKey(row.Str("key")))),"all 164 Android combat mappings have effect sheets");
-        var clips=Directory.EnumerateFiles(AndroidPresentation.Audio(""),"*.wav").Select(path=>Path.GetFileNameWithoutExtension(path)).Where(name=>!name.StartsWith("music_")).ToHashSet();
+        var clips=MediaArchive.Keys.Where(k=>k.StartsWith("audio/")&&!k.StartsWith("audio/music_")).Select(k=>k[6..]).ToHashSet();
         check(clips.Count==54&&data["sounds"]!.AsObject().All(pair=>clips.Contains(pair.Value.Str("key"))),"all Android cue mappings refer to imported samples");
         string[] feedback=["OPEN","SELECT","CLOSE","BAG","EQUIP_WEAPON","EQUIP_ARMOR","EQUIP_JEWELRY","MOVE_ITEM","USE_ITEM"];
         var sounds=data["sounds"]!.AsObject();
@@ -110,7 +181,7 @@ internal static class PresentationTests
             check(click.Any(v=>v!=0)&&click.Skip(44100*3/2).All(v=>v==0),"Button8 plays through the UI mixer and settles within 750 ms");
         }
         foreach(var key in clips){
-            var samples=CueMixer.Read(AndroidPresentation.Audio(key+".wav"));
+            var samples=CueMixer.Read(key);
             check(samples.Length>0&&samples.Length%2==0&&samples.Any(v=>v!=0),"decoded stereo sample "+key);
         }
         foreach(string id in new[]{"warrior_measured_cut","hunter_loose_arrow","mage_draw_cinder","paladin_smite","priest_smite","bard_loose_strum",

@@ -1,0 +1,256 @@
+<Window x:Class="ReleaseManager.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="IRLMMO  •  Release Manager" Width="980" Height="744" MinWidth="848" MinHeight="530" WindowStartupLocation="CenterScreen"
+ FontFamily="Segoe UI" FontSize="14" Foreground="#1B3040" Background="#F2F5F7" UseLayoutRounding="True">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Padding" Value="15,8"/><Setter Property="Margin" Value="4,0,0,0"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Background" Value="White"/><Setter Property="Foreground" Value="#124E56"/>
+   <Setter Property="BorderBrush" Value="#B9CCD0"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}">
+     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#0E9183"/><Setter TargetName="Box" Property="Opacity" Value=".8"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#DC9322"/></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter TargetName="Box" Property="Opacity" Value=".62"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Box" Property="Opacity" Value=".45"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="Button" x:Key="Main" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="#076E67"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#076E67"/>
+  </Style>
+  <Style TargetType="TextBox">
+   <Setter Property="Margin" Value="0,3,12,0"/><Setter Property="Padding" Value="8,6"/><Setter Property="FontSize" Value="15"/>
+   <Setter Property="BorderBrush" Value="#ACBFC7"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style x:Key="Title" TargetType="TextBlock"><Setter Property="FontSize" Value="18"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+  <Style x:Key="Hint" TargetType="TextBlock"><Setter Property="Foreground" Value="#526576"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="FontSize" Value="13"/></Style>
+  <Style x:Key="Card" TargetType="Border"><Setter Property="Padding" Value="20,15"/><Setter Property="Margin" Value="0,0,0,14"/>
+   <Setter Property="CornerRadius" Value="9"/><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#D7E0E5"/><Setter Property="BorderThickness" Value="1"/></Style>
+  <Style TargetType="TabItem">
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem">
+    <Border x:Name="Line" Padding="12,10" Margin="0,0,14,0" BorderThickness="0,0,0,3" Background="Transparent" Cursor="Hand">
+     <ContentPresenter x:Name="HeaderText" ContentSource="Header" TextElement.FontWeight="SemiBold"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsSelected" Value="True"><Setter TargetName="Line" Property="BorderBrush" Value="#09746D"/><Setter TargetName="HeaderText" Property="TextElement.Foreground" Value="#08665F"/></Trigger>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Line" Property="Background" Value="#E4EDEF"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+ </Window.Resources>
+ <DockPanel Background="#F2F5F7">
+  <Border DockPanel.Dock="Top" Background="#112D3D" Padding="28,16">
+   <DockPanel>
+    <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+     <TextBlock Text="CURRENT WINDOWS RELEASE" Foreground="#ACC6D0" FontSize="11" FontWeight="SemiBold"/>
+     <TextBlock x:Name="Live" Foreground="White" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+    </StackPanel>
+    <Path DockPanel.Dock="Left" Width="38" Height="44" Margin="0,0,16,0" Stretch="Uniform" Fill="#F2C474" Data="M18 0 L35 10 35 30 18 40 1 30 1 10 Z M18 6 L6 13 6 27 18 34 30 27 30 13 Z M18 10 L27 22 21 20 21 28 15 28 15 20 9 22 Z"/>
+    <StackPanel><TextBlock FontWeight="Bold" Foreground="#F2C474" Text="I R L M M O" FontSize="12"/><TextBlock Text="Release Manager" FontSize="24" Foreground="White" FontWeight="SemiBold"/></StackPanel>
+   </DockPanel>
+  </Border>
+  <Border DockPanel.Dock="Bottom" Background="White" BorderThickness="0,1,0,0" BorderBrush="#D3DFE4" Padding="26,14">
+   <DockPanel>
+    <StackPanel DockPanel.Dock="Right" x:Name="Actions" Orientation="Horizontal" VerticalAlignment="Center">
+     <Button x:Name="Validate" Click="ValidateClick" Content="Validate"/>
+     <Button x:Name="Publish" Click="PublishClick" Style="{StaticResource Main}" Content="Publish…" IsEnabled="False"/>
+    </StackPanel>
+    <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+     <TextBlock x:Name="AuditBadge" Foreground="#526576" FontSize="12" Margin="0,0,0,3" Text="Server packages are scanned before every publication."/>
+     <TextBlock x:Name="Status" TextWrapping="Wrap" FontWeight="SemiBold" MaxHeight="78" TextTrimming="CharacterEllipsis"/>
+     <ProgressBar x:Name="Progress" IsIndeterminate="True" Height="4" Margin="0,6,0,0" Visibility="Collapsed"/>
+    </StackPanel>
+   </DockPanel>
+  </Border>
+  <TabControl x:Name="Tabs" Margin="24,4,24,0" Background="Transparent" BorderThickness="0" Padding="0,14,0,0" SelectionChanged="TabChanged">
+   <TabItem Header="Publish &amp; versions">
+    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,6,0">
+     <Border Style="{StaticResource Card}">
+      <StackPanel>
+       <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+         <Button x:Name="TestDownload" Click="TestDownloadClick" Content="Test download" ToolTip="Read the published manifest and ZIP header on localhost and the public update server."/>
+         <Button x:Name="Reset" Click="ResetClick" Content="Refresh" ToolTip="Discard edits and reload the published settings"/>
+         <Button x:Name="Browse" Click="BrowseClick" Content="Browse for Feed…" Style="{StaticResource Main}"/>
+        </StackPanel>
+        <StackPanel><TextBlock x:Name="ReleaseTitle" Style="{StaticResource Title}"/>
+         <TextBlock x:Name="Info" Style="{StaticResource Hint}"/>
+        </StackPanel>
+       </DockPanel>
+       <TextBlock x:Name="SourceLine" Foreground="#116860" TextTrimming="CharacterEllipsis" Margin="0,10,0,0"/>
+      </StackPanel>
+     </Border>
+     <Border Style="{StaticResource Card}">
+      <StackPanel>
+       <DockPanel>
+        <TextBlock x:Name="DraftState" DockPanel.Dock="Right" Foreground="#9C4D0A" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <TextBlock Style="{StaticResource Title}" Text="Version requirements"/>
+       </DockPanel>
+       <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,11" Text="The server blocks app versions below the minimum. Android recommendations are advisory."/>
+       <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="1.04*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="1.12*"/><ColumnDefinition Width="1.18*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <TextBlock Grid.Column="1" Text="Minimum" FontWeight="SemiBold"/>
+        <TextBlock Grid.Column="2" Text="Recommended" FontWeight="SemiBold"/>
+        <TextBlock Grid.Column="3" Text="Available build" FontWeight="SemiBold"/>
+        <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Windows" FontWeight="SemiBold"/>
+        <TextBox x:Name="WinMin" Grid.Row="1" Grid.Column="1" AutomationProperties.Name="Windows minimum"/>
+        <TextBox x:Name="WinRec" Grid.Row="1" Grid.Column="2" AutomationProperties.Name="Windows recommended"/>
+        <TextBlock x:Name="Offered" Grid.Row="1" Grid.Column="3" VerticalAlignment="Center" Margin="8,0" FontWeight="SemiBold"/>
+        <StackPanel Orientation="Horizontal" Grid.Column="4" Grid.Row="1" Margin="0,3,0,0">
+         <Button x:Name="Optional" Click="OfferClick" Content="Recommend" Padding="11,6" AutomationProperties.Name="Recommend Windows" ToolTip="Recommend this Windows release and keep the saved minimum where allowed"/>
+         <Button x:Name="Required" Click="RequireClick" Content="Require" Padding="11,6" AutomationProperties.Name="Require Windows" ToolTip="Set both Windows levels to the available release"/>
+        </StackPanel>
+        <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="Android" FontWeight="SemiBold"/>
+        <Grid Grid.Row="2" Grid.Column="1">
+          <TextBox x:Name="AndMin" AutomationProperties.Name="Android minimum"/>
+          <TextBlock IsHitTestVisible="False" Text="Unset" Foreground="#687887" Margin="10,3,12,0" FontSize="13" VerticalAlignment="Center">
+           <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
+            <DataTrigger Binding="{Binding Text,ElementName=AndMin}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+           </Style.Triggers></Style></TextBlock.Style>
+          </TextBlock>
+         </Grid>
+        <Grid Grid.Row="2" Grid.Column="2">
+          <TextBox x:Name="AndRec" AutomationProperties.Name="Android recommended"/>
+          <TextBlock IsHitTestVisible="False" Text="Unset" Foreground="#687887" Margin="10,3,12,0" FontSize="13" VerticalAlignment="Center">
+           <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
+            <DataTrigger Binding="{Binding Text,ElementName=AndRec}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+           </Style.Triggers></Style></TextBlock.Style>
+          </TextBlock>
+         </Grid>
+        <Grid Grid.Row="2" Grid.Column="3">
+          <TextBox x:Name="Play" AutomationProperties.Name="Confirmed Google Play build"/>
+          <TextBlock IsHitTestVisible="False" Text="Play code" Foreground="#687887" Margin="10,3,12,0" FontSize="13" VerticalAlignment="Center">
+           <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
+            <DataTrigger Binding="{Binding Text,ElementName=Play}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+           </Style.Triggers></Style></TextBlock.Style>
+          </TextBlock>
+         </Grid>
+        <StackPanel Orientation="Horizontal" Grid.Column="4" Grid.Row="2" Margin="0,3,0,0">
+         <Button x:Name="AndOptional" Click="RecommendAndroid" Content="Recommend" Padding="11,6" AutomationProperties.Name="Recommend Android" ToolTip="Recommend the confirmed Play build and keep the saved Android minimum"/>
+         <Button x:Name="AndRequired" Click="RequireAndroid" Content="Require" Padding="11,6" AutomationProperties.Name="Require Android" ToolTip="Set both Android levels to the confirmed Play build"/>
+        </StackPanel>
+       </Grid>
+       <TextBlock x:Name="SignedMin" Style="{StaticResource Hint}" Margin="0,9,0,3"/>
+       <TextBlock x:Name="AndroidHint" Style="{StaticResource Hint}"/>
+       <Border Background="#EDF6F5" CornerRadius="6" Padding="12,9" Margin="0,12,0,0">
+        <DockPanel>
+         <Button x:Name="UseTarget" Click="ConfirmTargetClick" DockPanel.Dock="Right" VerticalAlignment="Center" Content="Confirm Play build"/>
+         <StackPanel>
+          <TextBlock x:Name="PackTarget" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#115C58"/>
+          <TextBlock x:Name="PackNote" Style="{StaticResource Hint}" Margin="0,2,8,0"/>
+         </StackPanel>
+        </DockPanel>
+       </Border>
+      </StackPanel>
+     </Border>
+     <TextBlock x:Name="Saved" Margin="4,0,0,4" TextWrapping="Wrap" FontWeight="SemiBold"/>
+     <TextBlock Style="{StaticResource Hint}" Margin="4,0,0,8" Text="Showing local feed settings. Server environment minimums can override these values. Existing sessions stay connected."/>
+    </StackPanel></ScrollViewer>
+   </TabItem>
+   <TabItem Header="History">
+    <DockPanel Margin="0,0,0,12">
+     <TextBlock DockPanel.Dock="Top" Style="{StaticResource Title}" Text="Previous releases and settings"/>
+     <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="0,4,0,14" Text="Local time when replaced. Each platform shows minimum / recommended. Publish a higher build to replace a faulty release."/>
+     <ListView x:Name="History" BorderBrush="#D7E0E5" Padding="4"><ListView.View><GridView AllowsColumnReorder="False">
+      <GridViewColumn Header="Replaced" Width="176" DisplayMemberBinding="{Binding Date}"/>
+      <GridViewColumn Header="Windows" Width="104" DisplayMemberBinding="{Binding Version}"/>
+      <GridViewColumn Header="Download" Width="100" DisplayMemberBinding="{Binding Size}"/>
+      <GridViewColumn Header="Windows levels" Width="164" DisplayMemberBinding="{Binding Windows}"/>
+      <GridViewColumn Header="Android levels" Width="138" DisplayMemberBinding="{Binding Android}"/>
+      <GridViewColumn Header="Play" Width="70" DisplayMemberBinding="{Binding Play}"/>
+     </GridView></ListView.View></ListView>
+    </DockPanel>
+   </TabItem>
+   <TabItem Header="Server setup">
+    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,6,0">
+     <Border Style="{StaticResource Card}"><DockPanel>
+      <Button DockPanel.Dock="Right" VerticalAlignment="Center" Click="LocateClick" Content="Change folder…"/>
+      <StackPanel><TextBlock Style="{StaticResource Title}" Text="1    Server folder"/>
+       <TextBlock x:Name="Location" TextWrapping="Wrap" Margin="0,4"/>
+       <TextBlock Style="{StaticResource Hint}" Text="Select the folder containing IRLMMO.GameServer. Releases live beside it in IRLMMO.DesktopReleases."/>
+      </StackPanel>
+     </DockPanel></Border>
+     <Border Style="{StaticResource Card}"><StackPanel>
+      <DockPanel>
+       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button x:Name="Check" Click="CheckClick" Content="Check setup"/>
+        <Button x:Name="Install" Click="InstallClick" Content="Install &amp; test…"/>
+       </StackPanel>
+       <StackPanel><TextBlock Style="{StaticResource Title}" Text="2    Server patch 086"/>
+        <TextBlock x:Name="Patch" Style="{StaticResource Hint}" Margin="0,4,8,0"/></StackPanel>
+      </DockPanel>
+      <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" Text="Skip installation if 086 is already installed. After the first successful test, deploy the API once using your normal process. This tool never restarts services."/>
+      <TextBox x:Name="Log" FontFamily="Consolas" FontSize="12" Visibility="Collapsed" IsReadOnly="True" MaxHeight="110" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,10,0,0"/>
+     </StackPanel></Border>
+     <Border Style="{StaticResource Card}"><StackPanel>
+      <DockPanel>
+       <Button x:Name="Pin" DockPanel.Dock="Right" VerticalAlignment="Center" Click="PinClick" Content="Choose public key…"/>
+       <StackPanel><TextBlock Style="{StaticResource Title}" Text="3    Trusted Windows public key"/>
+        <TextBlock x:Name="KeyState" Margin="0,4,10,0" TextWrapping="Wrap" Style="{StaticResource Hint}"/></StackPanel>
+      </DockPanel>
+      <TextBlock Margin="0,8,0,0" Style="{StaticResource Hint}" Text="Copy windows-public.pem separately from the signing PC. Compare its SHA-256 before trusting it. Keep the private signing key on the build PC."/>
+     </StackPanel></Border>
+     <Button HorizontalAlignment="Left" Style="{StaticResource Main}" Click="ContinueClick" Content="Go to publishing"/>
+    </StackPanel></ScrollViewer>
+   </TabItem>
+   <TabItem Header="Game content">
+    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,6,0">
+     <Border Style="{StaticResource Card}"><StackPanel>
+      <DockPanel>
+       <Button DockPanel.Dock="Right" x:Name="AndroidTest" Click="AndroidTestClick" Content="Test download"/>
+       <TextBlock Style="{StaticResource Title}" VerticalAlignment="Center" Text="Published game packs"/>
+      </DockPanel>
+      <TextBlock x:Name="AndroidLive" TextWrapping="Wrap" Margin="0,8,0,6" FontWeight="SemiBold"/>
+      <DockPanel>
+       <Button DockPanel.Dock="Right" Click="ViewRequirements" Content="Version requirements"/>
+       <TextBlock x:Name="AndroidSaved" Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+      </DockPanel>
+     </StackPanel></Border>
+     <Expander x:Name="KeyInfo" Header="Trusted Android key" Margin="6,0,0,10">
+      <StackPanel Margin="4,6">
+       <Button HorizontalAlignment="Left" x:Name="AndroidPin" Click="AndroidPinClick" Content="Choose Android public key"/>
+       <TextBlock x:Name="AndroidKey" Style="{StaticResource Hint}" Margin="0,7,0,0"/>
+      </StackPanel>
+     </Expander>
+     <Border Style="{StaticResource Card}"><StackPanel>
+      <TextBlock Style="{StaticResource Title}" Text="Publish a signed content update"/>
+      <TextBlock Style="{StaticResource Hint}" Margin="0,5,0,8" Text="Run Prepare-Game-Content.cmd on the build PC. Select the ZIP here without extracting it. Matching files are shared by both clients."/>
+      <TextBlock x:Name="AndroidStage" TextWrapping="Wrap" Margin="0,0,0,12" FontWeight="SemiBold"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+       <Button x:Name="AndroidChoose" Click="AndroidChooseClick" Content="Select and validate ZIP"/>
+       <Button x:Name="AndroidApply" Click="AndroidApplyClick" Content="Publish content" Style="{StaticResource Main}"/>
+      </StackPanel>
+     </StackPanel></Border>
+    </StackPanel></ScrollViewer>
+   </TabItem>
+   <TabItem x:Name="Security" Header="Security">
+    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,6,0">
+     <Border Style="{StaticResource Card}"><StackPanel>
+      <DockPanel>
+       <Button x:Name="ScanNow" DockPanel.Dock="Right" Content="Scan now" Style="{StaticResource Main}" Click="ScanClick"/>
+       <TextBlock Style="{StaticResource Title}" VerticalAlignment="Center" Text="Server package scan"/>
+      </DockPanel>
+      <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" Text="Release Manager runs a fresh NuGet scan after you confirm a Windows release, a version change or a game content update. A manual scan lets you check ahead of time."/>
+      <TextBlock x:Name="AuditPath" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,10,0,0"/>
+     </StackPanel></Border>
+     <Border Style="{StaticResource Card}"><StackPanel>
+      <DockPanel>
+       <TextBlock x:Name="AuditTime" DockPanel.Dock="Right" Style="{StaticResource Hint}" VerticalAlignment="Center"/>
+       <TextBlock x:Name="AuditTitle" Style="{StaticResource Title}"/>
+      </DockPanel>
+      <TextBox x:Name="AuditDetails" IsReadOnly="True" Margin="0,12,0,0" FontSize="14" Padding="12" Background="#F5F8FA" TextWrapping="Wrap" MaxHeight="215" VerticalScrollBarVisibility="Auto"/>
+     </StackPanel></Border>
+     <Border Style="{StaticResource Card}"><StackPanel>
+      <TextBlock Text="Publication rules" FontWeight="SemiBold"/>
+      <TextBlock Text="Moderate, high and critical advisories block publication. Low severity findings appear as warnings. If NuGet is unavailable or a project cannot be checked, publication stops." TextWrapping="Wrap" Margin="0,6,0,0"/>
+      <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" Text="The scan covers GameServer source dependencies. Check deployed runtimes, container images and client builds separately. No packages are upgraded automatically."/>
+     </StackPanel></Border>
+    </StackPanel></ScrollViewer>
+   </TabItem>
+  </TabControl>
+ </DockPanel>
+</Window>

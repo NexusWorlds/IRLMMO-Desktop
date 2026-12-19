@@ -36,7 +36,7 @@ public sealed partial class MainWindow
             }
             if(voice!=null)await LeaveVoice();
             token.ThrowIfCancellationRequested();
-            var data=await client.PostAsync(DungeonRun.TestPath,new{action="enter",layoutSha256=DungeonMap.BundledHash()},token);
+            var data=await client.PostAsync(DungeonRun.TestPath,new{action="enter",downloadTestDungeon=true,layoutSha256=DungeonMap.BundledHash()},token);
             if(string.IsNullOrWhiteSpace(data.Str("runId")))throw new InvalidOperationException("Install the Test Dungeon server patch before entering.");
             JsonNode? party=null;
             try{party=SocialApi.Snapshot(await client.GetAsync("/api/game/party",token));}
@@ -70,12 +70,40 @@ public sealed partial class MainWindow
         }finally{if(!token.IsCancellationRequested)changingRoom=false;}
     }
 
-    sealed class DungeonRun
+    sealed partial class DungeonRun
     {
         internal const string Path="/api/game/dungeon-finder/run";
         internal const string TestPath="/api/game/staff/test-dungeon";
         readonly bool test;
         bool dialogueOpen;
+        bool harvesting;
+        bool InHarvest=>harvesting||host.gathering?.Surface!=null;
+        void GatherResponse(JsonObject body,JsonNode response){
+            if(host.gathering is not {} gather || response.At("gather") is not {} data)
+                throw new InvalidOperationException("Gathering is unavailable. Refresh the dungeon.");
+            bool mine=data.Str("profession")=="mining";
+            if(body.Str("action")=="finishHarvest"){
+                if(data.At("reward") is not {} reward || reward.At("interactionScore")==null)
+                    throw new InvalidOperationException("Missing gathering receipt.");
+                gather.DungeonReward(mine,reward,data.Bool("isReplay"));
+                return;
+            }
+            if(host.tradePrompt!=null || host.panels.Count>0)return;
+            string profile=mine?"mining_pickaxe_strike_v1":"herbalism_sickle_sweep_v1";
+            if(data.Str("interactionType")!=profile || data.Str("interactionSessionId")=="" ||
+                data.Int("requiredStrokeCount")!=3 || data.Int("harvestIndex",-1)<0)
+                throw new InvalidOperationException("Unsupported gathering interaction.");
+            gather.Work(mine,evidence=>{
+                if(!Current||waiting||fighting||leaving||host.CombatOwnsInput)return;
+                moves.Clear();
+                var finish=body.DeepClone().AsObject();
+                finish["action"]="finishHarvest";
+                finish["interactionEvidence"]=evidence.DeepClone();
+                finish["interactionSessionId"]=data.Str("interactionSessionId");
+                finish["harvestIndex"]=data.Int("harvestIndex");
+                priority=finish;harvesting=true;Dispatch();
+            });
+        }
         readonly MainWindow host;
         readonly GameApi client;
         readonly JsonNode initial;
@@ -91,7 +119,9 @@ public sealed partial class MainWindow
         internal DungeonRun(MainWindow host,GameApi client,JsonNode data,string character,bool test=false){
             this.test=test;
             this.host=host;this.client=client;initial=data;
-            Map=new(data.At("package"));
+            Map=new(data.At("package")??throw new InvalidOperationException("This server did not supply a dungeon. Update the server and re-enter."));
+            if((test||data.Str("layoutSha256")!="")&&!string.Equals(Map.Hash,data.Str("layoutSha256"),StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Test Dungeon layout mismatch. Please re-enter.");
             Instance=new JsonObject{["instanceId"]=data.Str("runId"),["characterId"]=character,["role"]="tester",
                 ["activeFloorPlanDefinitionKey"]=DungeonMap.Plan,["zoneKey"]="interior",["floorId"]="test_dungeon",
                 ["zoneRevision"]=1,["stateVersion"]=1};
@@ -111,7 +141,7 @@ public sealed partial class MainWindow
                 var center=foot-new Vector(0,144*.2);
                 host.audio.Play("TELEPORT");host.worldFeedback?.Show("ASTRAL",center,false);host.worldFeedback?.Show("HEALING",center,false,delay:180);
             }),System.Windows.Threading.DispatcherPriority.Loaded);
-            ApplyRoster(initial);waiting=initial.Bool("encounterInProgress");
+            ApplyMap(initial);ApplyRoster(initial);waiting=initial.Bool("encounterInProgress");
             stepAt=Environment.TickCount64;
             observeAt=stepAt+(initial.At("combat")!=null||initial.Bool("completed")?0:650);
         }
@@ -121,6 +151,31 @@ public sealed partial class MainWindow
         internal bool ShowPartyMember(JsonNode member)=>test||!member.Str("memberKind").Equals("party_assistant",StringComparison.OrdinalIgnoreCase)||
             visibleAssistants.Contains(member.Str("characterId"));
         internal JsonNode? Journal {get;private set;}
+        internal JsonNode? WorldTasks {get;private set;}
+        internal static string Steps(JsonNode? quest)=>string.Join("\n",quest.Rows("steps").Select(s=>
+            $"{s.Int("progress")}/{s.Int("required")}  {s.Str("label")}"));
+        internal JsonNode Project(JsonNode q){
+            if(q==Journal||q.Str("status")=="claimed"||WorldTasks is not JsonArray rows)return q;
+            var detail=rows.FirstOrDefault(t=>t.Str("id")==QuestSnapshot.Key(q));
+            if(detail==null||detail.Int("progress")<q.Int("progressCurrent"))return q;
+            var copy=q.DeepClone();
+            copy["progressCurrent"]=detail.Int("progress");
+            copy["progressRequired"]=detail.Int("required");
+            copy["progressText"]=Steps(detail);
+            copy["target"]=new JsonObject{["kind"]="dungeon_tasks"};
+            copy["status"]=detail.Bool("ready")?"completed":"active";
+            copy["canTurnIn"]=detail.Bool("ready");
+            return copy;
+        }
+        internal IEnumerable<JsonNode> Tracked(QuestSnapshot? world){
+            if(Journal is {} page && QuestSnapshot.IsOpen(page))yield return page;
+            if(WorldTasks is JsonArray rows)
+            foreach(var task in rows.OfType<JsonNode>()){
+                var current=world?.All.FirstOrDefault(q=>QuestSnapshot.Key(q)==task.Str("id"));
+                if(!(current?.Bool("isTracked")??task.Bool("tracked",true)))continue;
+                yield return Project(current??new JsonObject{["objectiveDefinitionKey"]=task.Str("id"),["title"]=task.Str("name")});
+            }
+        }
         JsonNode? Objective(JsonNode state){
             var q=state.At("quest");
             if(!state.Bool("questAccepted")||q==null||string.IsNullOrWhiteSpace(q.Str("id")))return null;
@@ -130,7 +185,8 @@ public sealed partial class MainWindow
                 ["objectiveDefinitionKey"]=q.Str("id"),["title"]=q.Str("name"),["description"]=q.Str("description"),["category"]="dungeon_quest",
                 ["status"]=done?"claimed":ready?"completed":"active",["canTurnIn"]=ready,["canClaim"]=false,["isTracked"]=false,
                 ["progressCurrent"]=q.Int("progress"),["progressRequired"]=q.Int("required"),
-                ["target"]=new JsonObject{["kind"]="enemy",["displayName"]=q.Str("targetName","Bob")},
+                ["progressText"]=Steps(q) is {Length:>0} lines?lines:$"{q.Int("progress")} / {q.Int("required")}",
+                ["target"]=new JsonObject{["kind"]="dungeon_tasks"},
                 ["npcTurnIn"]=new JsonObject{["grantDisplayName"]=npc.Str("name"),["turnInDisplayName"]=npc.Str("name")}
             };
         }
@@ -142,9 +198,26 @@ public sealed partial class MainWindow
                 m.Str("memberKind")=="party_assistant"&&m.Str("assistantSummonerCharacterId").Equals(view.Local.Character,StringComparison.OrdinalIgnoreCase));
             view.ApplyDungeon(new JsonObject{["assistants"]=new JsonArray(roster.Select(m=>m.DeepClone()).ToArray())});
         }
+        bool ApplyMap(JsonNode data){
+            UpdateRelease(data.At("release"));
+            var prior=Map.Survey.At("reward");
+            var reward=data.At("exploration").At("reward");
+            if(reward.At("notice") is JsonObject notice && notice.Str("id")!=prior.At("notice").Str("id"))
+                host.ShowInteractionNotice(notice.Str("text"));
+            if(reward.At("offer") is JsonObject offer && offer.Str("id")!=prior.At("offer").Str("id"))
+                host.ShowInteractionNotice($"Location · Roll or pass on {offer.Str("itemName")} ({offer.Int("seconds")}s)");
+            var warped=Map.ApplySurvey(data.At("exploration"),s=>host.audio.Play(s));
+            if(warped){moves.Clear();view.ResetTrails();host.audio.Play("TELEPORT");}
+            if(!host.CombatOwnsInput)host.audio.Music(Map.Track);
+            return warped;
+        }
         void ApplyRoster(JsonNode data){
             var quest=Objective(data);
-            if(!JsonNode.DeepEquals(Journal,quest)){Journal=quest;host.RenderQuestLog();}
+            var missions=data.At("dungeonQuests");
+            if(!JsonNode.DeepEquals(Journal,quest)||!JsonNode.DeepEquals(WorldTasks,missions)){
+                Journal=quest;WorldTasks=missions?.DeepClone();
+                host.RenderTracker();host.RenderQuestLog();
+            }
             if(test){
                 view.ApplyDungeon(data,partyFromRun:false);
                 SyncTestParty(host.partyState);
@@ -161,7 +234,7 @@ public sealed partial class MainWindow
         }
         internal void RefreshGroup()=>observeAt=0;
         internal void Tick(Vector direction){
-            if(!Current||host.CombatOwnsInput||fighting||failed||host.panels.ContainsKey("NPC")||leaving||host.changingRoom)return;
+            if(!Current||InHarvest||host.CombatOwnsInput||fighting||failed||host.panels.ContainsKey("NPC")||leaving||host.changingRoom)return;
             if(dialogueOpen){
                 dialogueOpen=false;waiting=true;Command("state");return;
             }
@@ -182,16 +255,20 @@ public sealed partial class MainWindow
                     moves.Enqueue(move);
                 }
             }
-            if((!test||waiting)&&!busy&&moves.Count==0&&priority==null&&now>=observeAt){
-                priority=Body("state");if(!test)priority["observe"]=true;observeAt=now+650;
+            if((!test||initial.At("exploration")!=null||initial.At("release")!=null||waiting)&&!busy&&moves.Count==0&&priority==null&&now>=observeAt){
+                priority=Body("state");if(!test||initial.At("exploration")!=null||initial.At("release")!=null)priority["observe"]=true;observeAt=now+650;
             }
             Dispatch();view.InvalidateVisual();
         }
         internal void Command(string action,string? id=null){
-            if(!Current||host.CombatOwnsInput||fighting||leaving)return;
+            if(!Current||InHarvest||host.CombatOwnsInput||fighting||leaving)return;
             if(!host.panels.ContainsKey("NPC"))dialogueOpen=false;
             leaving=action=="leave";
             moves.Clear();priority=Body(action);
+            if(action=="beginHarvest"){
+                harvesting=true;
+                priority["clientActionId"]=Guid.NewGuid().ToString();
+            }
             if(id!=null)priority["targetId"]=id;
             view.Local.Walking=false;
             Dispatch();
@@ -205,25 +282,32 @@ public sealed partial class MainWindow
             busy=true;
             string action=body.Str("action");
             try{
-                var data=await client.PostAsync(test?TestPath:Path,body,ct);
+                JsonNode data;
+                try { data=await client.PostAsync(test?TestPath:Path,body,ct); }
+                catch(System.Net.Http.HttpRequestException) when(action=="finishHarvest"&&Current&&!ct.IsCancellationRequested){
+                    data=await client.PostAsync(test?TestPath:Path,body,ct);
+                }
+                if(action is "beginHarvest" or "finishHarvest")harvesting=false;
                 if(!Current)return;
                 if(action=="leave"){await host.EnterWorldAsync(host.preview);return;}
                 if(leaving)return;
                 if(data.Str("runId",view.Local.Id)!=view.Local.Id)throw new InvalidOperationException("Dungeon run changed.");
                 failed=false;waiting=data.Bool("encounterInProgress");
-                ApplyRoster(data);
-                if(!body.Bool("observe")||data.At("combat")!=null){
+                bool warped=ApplyMap(data);ApplyRoster(data);
+                if(warped||!body.Bool("observe")||data.At("combat")!=null){
                     CopyPosition(data);
                     Instance["stateVersion"]=view.Local.Version+1;
-                    if(!view.Local.Accept(Instance,action!="move"||body.Int("elapsedMs")==0||data.At("combat")!=null))
+                    if(!view.Local.Accept(Instance,warped||action!="move"||body.Int("elapsedMs")==0||data.At("combat")!=null))
                         throw new InvalidOperationException("Dungeon position is out of date. Refresh the run.");
                 }
                 if(waiting){moves.Clear();view.Local.Walking=false;}
                 if(data.Bool("completed"))Command("leave");
                 else if(data.At("combat") is {} combat)await Launch(combat,ct);
+                else if(!waiting && action is ("beginHarvest" or "finishHarvest"))GatherResponse(body,data);
                 else if(action is "talk" or "acceptQuest" or "turnInQuest")Dialogue(data,body.Str("targetId"),landing);
             }catch(Exception ex){
                 if(!Current)return;
+                if(action is "beginHarvest" or "finishHarvest")harvesting=false;
                 if(leaving&&action!="leave")return;
                 leaving=false;moves.Clear();
                 if(action is "state" or "move"||failed){
@@ -307,6 +391,7 @@ public sealed partial class MainWindow
             string greeting=record.Str("greeting");
             var response=new JsonObject{["isLanding"]=first,["speakerText"]=first?(string.IsNullOrWhiteSpace(greeting)?"Greetings, traveller.":greeting):done?"Quest complete.":q.Str("description")};
             if(q!=null&&q.Str("offerNpcId")==record.Str("id")){
+                if(!first&&!done&&Steps(q) is {Length:>0} lines)response["speakerText"]=q.Str("description")+"\n"+lines;
                 host.npcObjective=first?null:q.Str("id");
                 var summary=new JsonObject{["objectiveKey"]=q.Str("id"),["title"]=q.Str("name"),["progressCurrent"]=q.Int("progress"),["progressRequired"]=q.Int("required"),
                     ["ready"]=ready,["status"]=done?"claimed":ready?"completed":accepted?"active":"available"};

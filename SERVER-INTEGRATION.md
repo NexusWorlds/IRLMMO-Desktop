@@ -45,13 +45,7 @@ Water collision is not yet defined. Map rendering alone is not sufficient to aut
 
 ## Desktop distribution
 
-Proposed endpoint (not implemented on server): GET /desktop/manifest.json.
-
-The current foundation reads only a `version` field and never executes a remote payload. A release update service should use an independently installed bootstrapper with a pinned release verification key. The signed manifest should include release version, channel, minimum supported client, architecture, package URL, byte length, SHA-256 digest, and a signature over a canonical payload. The launcher verifies the signature before downloading and verifies the package hash and bounds before extraction. Install to a separate version directory, switch a local current-version pointer only after validation, retain rollback, and show actionable errors or retry progress.
-
-No signing key, package URL, update service, desktop server capability, or deployment path has been created yet. These need to be integrated with the GameServer repository before public distribution.
-
-
+Use [Windows-Updates-086.md](ServerPatch/Windows-Updates-086.md) for the one-time server deployment and signed full Windows builds. Version levels can be changed on the server PC using Publish-Update.ps1. Check /content/versions.json for effective levels including environment floors. The legacy DLL and Aurora data routes remain separate. Android receives only data through the content feed and uses Google Play for application updates.
 
 ## 0.0.16 NPC and inventory/skill mutations
 

@@ -77,7 +77,7 @@ public sealed partial class MainWindow
     }
     async Task JoinRoom(IndoorView view,CancellationToken ct){
         if(ct.IsCancellationRequested||indoor!=view||homeHub!=null)return;
-        var hub=new HubConnectionBuilder().WithUrl(api!.Resolve("/realtime/home"),o=>o.AccessTokenProvider=async()=>await api.TokenAsync()).Build();
+        var hub=new HubConnectionBuilder().WithUrl(api!.Resolve("/realtime/home"),api.ConfigureHub).Build();
         homeHub=hub;roomDeadline=Environment.TickCount64+20000;
         bool Current()=>!ct.IsCancellationRequested&&indoor==view&&homeHub==hub;
         void Listen(string name,Action<JsonNode> apply)=>hub.On<JsonNode>(name,payload=>{

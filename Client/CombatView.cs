@@ -207,18 +207,46 @@ internal sealed partial class CombatView : Canvas, IDisposable
                     focus["children"]!.AsArray().Remove(caption);
                     template["children"]!.AsArray().Add(caption);
                     double captionWidth=dense?44:caption.Num("w",58);
-                    Absolute(caption,center-captionWidth/2,height-(dense?37:42)-caption.Num("h",14),captionWidth,caption.Num("h",14));
+                    Absolute(caption,center-captionWidth/2,focus.Num("y")-caption.Num("h",14)+1,captionWidth,caption.Num("h",14));
                     var face=new Grid { IsHitTestVisible=false };string lastFocus="";
-                    ui.Factories["focusFace"]=(w,h)=>face;
-                    DynamicText(ui,"focusName",()=>CombatApi.Focus(snapshot,P()).Str("displayName"),actorChanges);
+                    ui.Factories["focusFace"]=(w,h)=>{
+                        face.Clip=new EllipseGeometry(new Point(w/2,h/2),w/2,h/2);
+                        return face;
+                    };
+                    // Match CombatFocusPortraitView. A committed recipient wins over ordinary aggro.
+                    JsonNode? Recipient(){
+                        if(P() is not {} actor||!CombatApi.Living(actor))return null;
+                        var target=ActorCast(id)?.Action.Str("targetParticipantId")??"";
+                        if(target!=""&&(ById(target)??snapshot.Rows("raidFocusTargets").FirstOrDefault(
+                            t=>t.Str("participantId").Equals(target,StringComparison.OrdinalIgnoreCase))) is {} castTarget)return castTarget;
+                        return CombatApi.Focus(snapshot,actor);
+                    }
+                    DynamicText(ui,"focusName",()=>Recipient().Str("displayName"),actorChanges);
                     actorChanges.Add(()=>{
-                        var person=P() is {} actor&&CombatApi.Living(actor)?CombatApi.Focus(snapshot,actor):null;
+                        var person=Recipient();
                         if(ui.Elements.TryGetValue("focus",out var frame))frame.Visibility=ui.Elements["focusName"].Visibility=person==null?Visibility.Hidden:Visibility.Visible;
-                        string key=person.Str("participantId")+person.Str("visualAssetKey")+person.At("effectiveAppearance")?.ToJsonString();
+                        string key=person==null?"":string.Join("|",person.Str("participantId"),person.Str("participantKind"),
+                            person.Str("visualAssetKey"),person.At("effectiveAppearance")?.ToJsonString(),person.Str("state"));
                         if(lastFocus==key)return;
-                        lastFocus=key;face.Children.Clear();
+                        lastFocus=key;
+                        foreach(var old in face.Children.OfType<CreatureBattleSprite>())actors.Remove(old);
+                        face.Children.Clear();
                         if(person==null)return;
-                        face.Children.Add(UsesHumanoid(person)?new AnimatedAvatar(person.At("effectiveAppearance")??(person.Str("characterId")==owner?fallbackAppearance():new JsonObject()),"portrait"):new CreatureBattleSprite(sprites,()=>person,true));
+                        if(person.Str("participantKind") is "class_pet" or "companion"&&person.Str("visualAssetKey")!=""){
+                            var portrait=new CreatureBattleSprite(sprites,()=>person,true,
+                                ()=>person.Str("state") is "incapacitated" or "downed"?"dead":"idle",fitPortrait:true)
+                                {Tag="focus.pet."+person.Str("participantId")};
+                            // Loading packed frames is asynchronous. Invalidate the child itself on each
+                            // animation tick, including when another actor was decoding at first render.
+                            actors.Add(portrait);face.Children.Add(portrait);
+                        }else if(UsesHumanoid(person)||person.At("effectiveAppearance")!=null){
+                            face.Children.Add(new AnimatedAvatar(person.At("effectiveAppearance")??
+                                (person.Str("characterId")==owner?fallbackAppearance():new JsonObject()),"portrait"));
+                        }else{
+                            string name=person.Str("displayName").Trim();
+                            face.Children.Add(new TextBlock{Text=name.Length==0?"?":name[..Math.Min(2,name.Length)].ToUpperInvariant(),
+                                FontSize=13,Foreground=Brushes.White,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center});
+                        }
                     });
                     ui.Hidden.Remove("target");var target=parts["target"];target["when"]="Always";Absolute(target,dense?7:0,dense?0:height/2-15,30,30);ui.Factories["target"]=(w,h)=>new CombatReticle();}
                 var body=ui.Build(template,rowWidth,height);RememberPractice(ui);var border=new Border{Child=body,Background=Brushes.Transparent,CornerRadius=new CornerRadius(8),BorderBrush=Brushes.Transparent,BorderThickness=new Thickness(1)};
@@ -477,13 +505,14 @@ internal sealed partial class CombatView : Canvas, IDisposable
     }
     public void Dispose(){CloseStats();CloseInspection();ClosePetCommands();CloseBag();ClosePhrasebook();animation.Stop();feedback.Stop();sprites.Dispose();}
 }
-internal sealed class CreatureBattleSprite(CreatureSprites sprites,Func<JsonNode?> source,bool right,Func<string>? pose=null,bool fitBoss=false):FrameworkElement
+internal sealed class CreatureBattleSprite(CreatureSprites sprites,Func<JsonNode?> source,bool right,Func<string>? pose=null,bool fitBoss=false,bool fitPortrait=false):FrameworkElement
 {
     string lastPose="";long poseStart;
+    internal bool HasFrame {get;private set;}
     protected override void OnRender(DrawingContext dc){
         var p=source();if(p==null||ActualWidth<=0||ActualHeight<=0)return;
         var name=pose?.Invoke()??"idle";if(name!=lastPose){lastPose=name;poseStart=Environment.TickCount64;}
-        sprites.DrawBattle(dc,p.Str("visualAssetKey"),new Rect(0,0,ActualWidth,ActualHeight),right,name,Environment.TickCount64-poseStart,fitBoss);
+        HasFrame=sprites.DrawBattle(dc,p.Str("visualAssetKey"),new Rect(0,0,ActualWidth,ActualHeight),right,name,Environment.TickCount64-poseStart,fitBoss,fitPortrait);
     }
 }
 internal sealed class CombatReticle:FrameworkElement

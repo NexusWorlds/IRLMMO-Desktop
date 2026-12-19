@@ -4,6 +4,8 @@ using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace IRLMMO.Desktop;
 
@@ -12,14 +14,65 @@ public sealed partial class MainWindow
     async Task CheckFinder(Action<string,int,int> render,Func<DependencyObject,IEnumerable<AnimatedAvatar>> avatars,Func<DependencyObject,IEnumerable<DependencyObject>> descendants){
         static void Check(bool ok,string why){if(!ok)throw new InvalidOperationException("Finder / "+why);}
         Check(preview,"offline only");
+        // Render a real downloaded map with both jambs and the live marker on top.
+        using(var data=typeof(DungeonGateArt).Assembly.GetManifestResourceStream("dungeon_details.png")!){
+            using var bytes=new System.IO.MemoryStream();
+            data.CopyTo(bytes);
+            var tiles=from y in Enumerable.Range(0,2) from x in Enumerable.Range(0,3)
+                select new {cell=new{x,y},layer=1,assetId="stone",index=151+16*y+x};
+            var test=new DungeonMap(JsonSerializer.SerializeToNode(new{
+                assets=new{sheet=Convert.ToBase64String(bytes.ToArray())},linkedContentJson="{\"definitions\":[]}",
+                dungeonJson=JsonSerializer.Serialize(new{
+                    assets=new[]{new{id="stone",file="sheet",tileWidth=64,tileHeight=64,columns=16}},
+                    dungeon=new{width=3,height=2,metersPerTile=1,tiles,objects=Array.Empty<object>()}
+                })
+            }));
+            Check(test.StoneOpening(1,1,0)==0 && test.StoneOpening(1,1,3)<0 && test.StoneOpening(0,0,0)<0,"stone frame and trapdoor exclusion");
+            Check(DungeonGateArt.Opening(2,(x,y,i)=>y==0&&i==216+x?"stone":null)==2,"south stone frame");
+            byte[] RenderGate(string style,bool open){
+                test.ApplySurvey(JsonSerializer.SerializeToNode(new{markers=new[]{new{id="door",kind=4,cell=new{x=1,y=1},style,opening=open,amount=open?1:0,blocked=!open}}}),_=>{});
+                var visual=new DrawingVisual();
+                using(var dc=visual.RenderOpen())test.Draw(dc,new IndoorScene.Projection(new Point(150,-100),1.5,450,300));
+                var target=new RenderTargetBitmap(450,300,96,96,PixelFormats.Pbgra32);
+                target.Render(visual);
+                var pixels=new byte[450*300*4];target.CopyPixels(pixels,450*4,0);
+                return pixels;
+            }
+            byte[] RenderRescue(double amount){
+                test.ApplySurvey(JsonSerializer.SerializeToNode(new{markers=new[]{
+                    new{id="scout",kind=11,cell=new{x=1,y=1},assetId="stone",spriteIndex=168,scale=.85,
+                        visual=new{transition=6,hideWhenOpen=true},opening=amount>0,amount,remaining=1000000}}}),_=>{});
+                var visual=new DrawingVisual();
+                using(var dc=visual.RenderOpen())test.Draw(dc,new IndoorScene.Projection(new Point(150,-100),1.5,450,300));
+                var target=new RenderTargetBitmap(450,300,96,96,PixelFormats.Pbgra32);
+                target.Render(visual);
+                var pixels=new byte[450*300*4];target.CopyPixels(pixels,450*4,0);
+                return pixels;
+            }
+            var visible=RenderRescue(0);
+            var half=RenderRescue(.5);
+            var gone=RenderRescue(1);
+            int changed=0;
+            for(int i=0;i<visible.Length;i++){
+                if(Math.Abs(visible[i]-gone[i])<50)continue;
+                changed++;
+                Check(Math.Abs(half[i]-(visible[i]+gone[i])*.5)<5,"half opacity without sliding");
+            }
+            Check(changed>100&&visible.SequenceEqual(RenderRescue(0)),"rescue sprite restored after cooldown");
+            var wood=RenderGate("Wooden",false);
+            var light=RenderGate("Wooden",true);
+            int edge=(450*160+140)*4;
+            Check(wood[edge]<125 && light[edge]>210,"leaf covers sloped light outside its cell only while closed");
+            Check(!wood.SequenceEqual(RenderGate("Portcullis",false))&&!wood.SequenceEqual(RenderGate("Rock",false)),"independent gate materials");
+        }
         await TravelRoom(true);
         var oldApi=api;var access=assistantAccess;var oldSession=assistantSession;
         var posts=new List<JsonNode>();
         const string endpoint="/api/game/dungeon-finder";
         var catalogue=JsonNode.Parse("""
             {"canQueue":true,"roles":["tank","damage","support"],"preferredRole":"damage",
-            "dungeons":[{"id":"halls","name":"Sunken Halls","minimumRecommendedLevel":45,"maximumRecommendedLevel":50,"targetMinutes":52,"description":"Follow the flooded passages to the keeper."},
-            {"id":"vault","name":"Vault of Ash","minimumRecommendedLevel":48,"maximumRecommendedLevel":50}],
+            "dungeons":[{"id":"halls","dungeonType":"Casual","partySummary":"Casual • 3–5 seats • 1 tank • 1 healer/support","name":"Sunken Halls","minimumRecommendedLevel":45,"maximumRecommendedLevel":50,"targetMinutes":52,"description":"Follow the flooded passages to the keeper."},
+            {"id":"vault","dungeonType":"Hard","name":"Vault of Ash","minimumRecommendedLevel":48,"maximumRecommendedLevel":50}],
             "rituals":[{"questTitle":"Light the beacon","itemName":"Ember","ingredients":[{"quantity":2,"name":"Ash","source":"Vault of Ash"}]}]}
             """)!;
         var now=DateTimeOffset.UtcNow;
@@ -46,16 +99,15 @@ public sealed partial class MainWindow
         var arrival=JsonSerializer.SerializeToNode(new{runId="run-1",positionXCm=10300,positionYCm=-7500,facingDegrees=90,movementSequence=8,open=Array.Empty<string>(),defeated=Array.Empty<string>(),
             members=new[]{Member("Casey",10900)},activeHires=new[]{"hire","remote"},assistants=new[]{Hire("hire","[ai] Sage",MyCharacterId,1),Hire("bot","AI Tank",MyCharacterId,2),Hire("remote","[ai] Flint","Casey",1)}})!;
         var runState=arrival.DeepClone();runState.AsObject().Remove("assistants");
-        var files=System.IO.Path.Combine(AppContext.BaseDirectory,"Content","test_dungeon");
-        var layout=System.IO.File.ReadAllText(System.IO.Path.Combine(files,"dungeon.json")).Replace("\r\n","\n");
+        var layout=ClientData.Text("test_dungeon/dungeon.json").Replace("\r\n","\n");
         var assets=new JsonObject();
-        foreach(var path in System.IO.Directory.GetFiles(System.IO.Path.Combine(files,"assets")))
-            assets[System.IO.Path.GetFileName(path)]=Convert.ToBase64String(System.IO.File.ReadAllBytes(path));
-        arrival["package"]=new JsonObject{["dungeonJson"]=layout,["linkedContentJson"]=System.IO.File.ReadAllText(System.IO.Path.Combine(files,"linked-content.json")),["assets"]=assets};
+        foreach(var path in MediaArchive.Keys.Where(key=>key.StartsWith("test_dungeon/assets/")))
+            assets[System.IO.Path.GetFileName(path)]=Convert.ToBase64String(MediaArchive.Read(path));
+        arrival["package"]=new JsonObject{["dungeonJson"]=layout,["linkedContentJson"]=ClientData.Text("test_dungeon/linked-content.json"),["assets"]=assets};
         var expected=Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(layout.Replace("\n","\r\n"))));
         var late=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         bool delay=false,failedRun=false,unlockApproved=false;
-        var unlocked=JsonNode.Parse("""{"id":"vault-unlock","name":"The Sealed Vault","minimumRecommendedLevel":17,"maximumRecommendedLevel":20,"targetMinutes":45}""")!;
+        var unlocked=JsonNode.Parse("""{"id":"vault-unlock","name":"The Sealed Vault","stage":"Pre-Release","minimumRecommendedLevel":17,"maximumRecommendedLevel":20,"targetMinutes":45}""")!;
         int reads=0,combatReads=0;
         var fight=DemoData.CombatHunterSession;
         fight["combatSessionId"]="8aefed61-57aa-4dea-a0de-66663a7ab803";
@@ -66,6 +118,8 @@ public sealed partial class MainWindow
         var seat=hero.DeepClone();seat["participantId"]="ally";seat["characterId"]="hire";seat["displayName"]="Sage";
         seat["participantKind"]="party_assistant";seat.AsObject().Remove("activeCompanion");
         fight["participants"]!.AsArray().Add(seat);
+        string harvestBody="";
+        bool oreRound=false,invalidSession=false;
         string bootstrap="direct";bool failAnswer=false;
         using var client=new GameApi("https://test.invalid",new SelfTest.FakeHandler{Handle=async request=>{
             string path=request.RequestUri!.AbsolutePath;
@@ -102,6 +156,22 @@ public sealed partial class MainWindow
                 var choice=offer.Rows("choices").Single();
                 if(body.Bool("roll"))choice["score"]=77;
                 choice["respondedAt"]=DateTimeOffset.UtcNow;
+            }
+            if(path==DungeonRun.Path && body.Str("action") is "beginHarvest" or "finishHarvest"){
+                var result=runState.DeepClone();
+                if(body.Str("action")=="beginHarvest")
+                    result["gather"]=JsonSerializer.SerializeToNode(new{profession=oreRound?"mining":"herbalism",interactionSessionId="session",
+                        harvestIndex=2,requiredStrokeCount=invalidSession?4:3,interactionType=oreRound?"mining_pickaxe_strike_v1":"herbalism_sickle_sweep_v1"});
+                else{
+                    if(oreRound&&harvestBody==""){harvestBody=body!.ToJsonString();throw new HttpRequestException("dropped receipt");}
+                    result["gather"]=JsonSerializer.SerializeToNode(new{profession=oreRound?"mining":"herbalism",success=true,isReplay=oreRound,
+                        reward=new{interactionScore=new{score=87,band="excellent"},yieldItems=new[]{
+                            new{itemDefinitionId=oreRound?"iron_ore":"wild_herb",quantityAwarded=4},
+                            new{itemDefinitionId=oreRound?"gemstone":"starbloom",quantityAwarded=1}},
+                            professionProgression=new{professionName=oreRound?"Mining":"Herbalism",previousLevel=41,newLevel=41,
+                            experienceAwarded=60,bonusExperienceAwarded=30}}});
+                }
+                return SelfTest.Json(result.ToJsonString());
             }
             var reply=path switch{
                 "/api/game/combat/sessions/8aefed61-57aa-4dea-a0de-66663a7ab803"=>bootstrap=="direct"?fight:empty,
@@ -148,6 +218,24 @@ public sealed partial class MainWindow
             Check(posts.Last().Str("action")=="leave"&&Find("leave")==null,"late poll restored queue");
             await Board();await Press("queue");
             Check(posts.Last().Str("role")=="damage"&&posts.Last().AsObject().ContainsKey("dungeonId")&&posts.Last().At("dungeonId")==null,"random selection");
+            await Board();await Press("type");
+            Check(Find("dungeon",1)==null,"filter suppresses Hard");
+            status=JsonNode.Parse("""{"queue":{"canStart":true,"maximum":4,"partySize":3,"dungeonType":"Casual","startSummary":"3/4 ready • Keep recruiting"}}""")!;
+            await Press("queue");Capture("early");
+            VerifyTrackerClear();
+            void VerifyTrackerClear(){
+                var button=Find("startRun")!;
+                if(DesktopHudFrame(catalog,"hud_tracker",root.ActualWidth,root.ActualHeight) is {} tracker)
+                    Check(!button.TransformToAncestor(root).TransformBounds(new Rect(button.RenderSize)).IntersectsWith(tracker),"queue tracker clearance");
+            }
+            Check(posts.Last().Str("dungeonType")=="Casual"&&posts.Last().At("dungeonId")==null,"filtered random");
+            status=empty;await Press("startRun");Check(posts.Last().Str("action")=="start","early start");
+            status=JsonNode.Parse("""{"queue":{"offer":{"offerId":"token","dungeon":"Sunken Halls","players":3,"maximum":5,"progress":"2/8 enemies defeated"}}}""")!;
+            session.Poll();await session.Pending;Capture("offer");
+            status["queue"]!["offer"]!["accepted"]=true;
+            await Press("acceptRun");Capture("accepted");
+            Check(posts.Last().Str("offerId")=="token"&&posts.Last().Str("action")=="accept"&&Find("acceptRun")==null,"consent once");
+            status=empty;await Press("declineRun");Check(posts.Last().Str("action")=="decline","withdraw consent");
             catalogue["canQueue"]=false;await Board();Capture("member");await Press("role");await Press("preference");
             Check(posts.Last().Str("action")=="role"&&posts.Last().Str("role")=="tank","member preference");
             catalogue["dungeons"]=new JsonArray();await Board();Capture("locked");Check(Find("queue")==null,"locked list");
@@ -183,10 +271,9 @@ public sealed partial class MainWindow
             session=finder=new(this,client,MyCharacterId,worldLifetime!.Token);
             // Mimic the actual server catalogue entry for the imported Test Dungeon.
             // The staff shortcut and the ordinary finder have independent access rules.
-            var test=JsonNode.Parse(layout)!.At("dungeon")!;
-            var listing=new JsonObject();
-            foreach(string key in new[]{"id","name","minimumRecommendedLevel","maximumRecommendedLevel","targetMinutes","description"})
-                listing[key]=test.At(key)?.DeepClone();
+            // Admission metadata arrives with the server listing, independently of the local map.
+            var listing=new JsonObject{["id"]="22b80187df0b45a3be5b26e6b01b8cbf",["name"]="Test Dungeon",["stage"]="Test",
+                ["minimumRecommendedLevel"]=10,["maximumRecommendedLevel"]=15,["targetMinutes"]=50,["description"]=null};
             catalogue["canQueue"]=true;catalogue["dungeons"]=new JsonArray(listing);
             indoor!.Local.Location=indoor.Local.Server=new Point(-1230,1650);
             int beforeUnlock=reads;
@@ -197,13 +284,13 @@ public sealed partial class MainWindow
             await Board();Check(Find("dungeon",1)==null,"rejected claim cannot unlock a dungeon");await Press("close");
             unlockApproved=true;await journal.ClaimAsync("key-to-vault",worldLifetime.Token);
             await Board();await Press("dungeon",1);Capture("quest-unlock");
-            Check(reads==beforeUnlock+3&&Find("dungeon",1)?.Content is TextBlock unlockedName&&unlockedName.Text.Contains("The Sealed Vault"),"newly unlocked dungeon from fresh catalogue");
+            Check(reads==beforeUnlock+3&&Find("dungeon",1)?.Content is TextBlock unlockedName&&unlockedName.Text.Contains("[Pre-Release] The Sealed Vault"),"newly unlocked dungeon from fresh catalogue");
             await Press("queue");Check(posts.Last().Str("dungeonId")=="vault-unlock","quest-unlocked id");
             await Board();await Press("dungeon");Capture("test-selection");
-            Check(Find("dungeon")?.Content is TextBlock line&&line.Text.Contains("Test Dungeon")&&line.Text.Contains("~50 min"),"Test Dungeon listed for nonstaff");
-            status=waiting.DeepClone();status["queue"]!["dungeon"]=test.Str("name");
+            Check(Find("dungeon")?.Content is TextBlock line&&line.Text.Contains("[Test] Test Dungeon")&&line.Text.Contains("~50 min"),"Test Dungeon listing for approved staff");
+            status=waiting.DeepClone();status["queue"]!["dungeon"]=listing.Str("name");
             await Press("queue");Capture("test-queue");
-            Check(posts.Last().Str("dungeonId")==test.Str("id")&&posts.Last().Str("action")=="queue","Test Dungeon catalogue id");
+            Check(posts.Last().Str("dungeonId")==listing.Str("id")&&posts.Last().Str("action")=="queue","Test Dungeon catalogue id");
             status=JsonNode.Parse("""{"queue":null,"travel":{"runId":"run-1"}}""")!;
             session.Poll();await session.Pending;
             Check(run!=null&&indoor!=null&&homeHub==null&&world==null&&posts.Last().Str("action")=="enter"&&posts.Last().Str("layoutSha256")=="","assignment");
@@ -222,6 +309,123 @@ public sealed partial class MainWindow
             Check(!room.OnFloor("hire"),"delta reactivated hire");
             Check(PartyHudMembers.Single().Str("characterId")=="bot","stale party snapshot cannot restore parked cards");
             await room.PrimeAsync();room.InvalidateVisual();Capture("human");
+            var survey=JsonNode.Parse("""{"fog":true,"here":{"x":51,"y":37},"area":"The Crossing","music":"BONE_RISING","checkpoint":true,"warp":0,"seen":[[35,47,55],[36,46,56],[37,46,56],[38,46,56],[39,47,55]],"markers":[{"kind":4,"id":"gate","name":"Portcullis","cell":{"x":52,"y":37},"use":true,"blocked":true,"amount":0,"style":"Portcullis"},{"kind":7,"id":"travel","name":"Cavern","use":true,"cell":{"x":51,"y":38}},{"kind":6,"id":"camp","name":"Camp","cell":{"x":50,"y":37}}]}""")!;
+            var contacts=survey["markers"]!.AsArray();
+            contacts.Add(JsonNode.Parse("""{"kind":10,"cell":{"x":47,"y":35},"id":"ore","radar":{"resourceDefinitionId":"copper_ore_vein","objectiveTarget":true}}"""));
+            contacts.Add(JsonNode.Parse("""{"kind":10,"cell":{"x":55,"y":39},"id":"herb","radar":{"resourceDefinitionId":"wild_herb_patch"}}"""));
+            contacts.Add(JsonNode.Parse("""{"kind":10,"cell":{"x":54,"y":36},"id":"not-learned"}"""));
+            contacts.Add(JsonNode.Parse("""{"kind":10,"cell":{"x":52,"y":31},"id":"fog","radar":{"resourceDefinitionId":"wild_herb_patch"}}"""));
+            contacts.Add(JsonNode.Parse("""{"kind":10,"cell":{"x":54,"y":37},"id":"locked","locked":true,"radar":{"resourceDefinitionId":"wild_herb_patch"}}"""));
+            runState["exploration"]=survey;
+            run.Command("state");await run.Pending;
+            Check(run.Map.Seen(51,37)&&!run.Map.Seen(51,30)&&!run.Map.Allowed(new Point(10500,-7500))&&run.Map.Track=="music_mausoleum","fog, music and closed door");
+            var radarItems=run.Map.HarvestContacts().ToList();
+            Check(radarItems.Count==2&&radarItems[0].Focus&&radarItems[0].Icon=="fantasy_rocks_tall_01"&&
+                radarItems[1].Icon=="hud_gui_resource_leaf","radar uses only visible unlocked professions");
+            var oreNode=contacts[3]!;
+            var oreContact=oreNode["radar"]!.DeepClone();
+            oreNode.AsObject().Remove("radar");oreNode["opening"]=true;oreNode["remaining"]=600000;
+            run.Command("state");await run.Pending;
+            Check(run.Map.HarvestContacts().Single().Icon=="hud_gui_resource_leaf","hide depleted node without countdown");
+            room.InvalidateVisual();Capture("harvest-wait");
+            oreNode["opening"]=false;
+            run.Command("state");await run.Pending;
+            Check(run.Map.HarvestContacts().Count()==1,"client cannot restore a missing contact");
+            oreNode["radar"]=oreContact;oreNode["remaining"]=0;
+            run.Command("state");await run.Pending;
+            Check(run.Map.HarvestContacts().Count()==2,"server respawn restores the rock");
+            ActivateHudButton("location");room.InvalidateVisual();Capture("explore");
+            void LocationClick(string name){
+                LayoutMerc();
+                var button=MercButtons(hudMenu!).Single(b=>b.Tag?.ToString()==name);
+                button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            }
+            LocationClick("Map · The Crossing");
+            Check(run.Map.Expanded,"expanded map");room.InvalidateVisual();Capture("map");
+            ActivateHudButton("location");LocationClick("Minimap");
+            ActivateHudButton("location");LocationClick("Use · Portcullis");await run.Pending;
+            Check(posts.Last().Str("action")=="use"&&posts.Last().Str("targetId")=="gate","use gate");
+            var moving=survey["markers"]![0]!;
+            moving["amount"]=.45;moving["opening"]=true;moving["remaining"]=550;
+            Check(Math.Abs(DungeonMap.Amount(moving,275)-.725)<.001,"interpolate from server time");
+            moving["blocked"]=false;survey["warp"]=1;
+            ActivateHudButton("location");LocationClick("Travel · Cavern");await run.Pending;
+            Check(posts.Last().Str("targetId")=="travel"&&run.Map.Survey.Int("warp")==1,"warp acknowledged");
+            ActivateHudButton("location");LocationClick("Return to checkpoint");await run.Pending;
+            Check(posts.Last().Str("action")=="checkpoint","checkpoint");
+            survey["markers"]=JsonNode.Parse("""[{"kind":9,"id":"cache","name":"Chest","cell":{"x":52,"y":37},"use":true},{"kind":10,"id":"fern","name":"Fern","cell":{"x":50,"y":37},"use":true},{"kind":11,"id":"captive","name":"Scout","cell":{"x":51,"y":38},"use":true}]""");
+            survey["reward"]=JsonNode.Parse("""{"done":1,"total":3}""");
+            run.Command("state");await run.Pending;
+            ActivateHudButton("location");room.InvalidateVisual();Capture("treasure");
+            LocationClick("Open · Chest");await run.Pending;
+            Check(posts.Last().Str("targetId")=="cache"&&posts.Last().Str("action")=="use","open by placement");
+            survey["markers"]![0]!["use"]=false;
+            survey["markers"]![0]!["opening"]=true;
+            survey["reward"]!["offer"]=JsonNode.Parse("""{"id":"offer1","itemName":"Ruby","quantity":2,"seconds":10}""");
+            run.Command("state");await run.Pending;
+            ActivateHudButton("location");room.InvalidateVisual();Capture("roll");
+            LocationClick("Roll · Ruby ×2");await run.Pending;
+            Check(posts.Last().Str("action")=="roll"&&posts.Last().Str("targetId")=="offer1","answer current roll");
+            survey["reward"]!["offer"]!["id"]="offer2";
+            run.Command("state");await run.Pending;
+            ActivateHudButton("location");LocationClick("Pass");await run.Pending;
+            Check(posts.Last().Str("action")=="pass"&&posts.Last().Str("targetId")=="offer2","pass next offer");
+            survey["reward"]!.AsObject().Remove("offer");
+            run.Command("state");await run.Pending;
+            ActivateHudButton("location");LocationClick("Gather · Fern");await run.Pending;
+            Check(posts.Last().Str("targetId")=="fern"&&posts.Last().Str("action")=="beginHarvest","gather by placement");
+            void HarvestClick(string text){
+                LayoutMerc();
+                var b=MercButtons(tradePrompt!).Single(b=>Equals(b.Content,text));
+                b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent,b));
+            }
+            Check(gathering?.Surface!=null,"dungeon sickle opens");
+            HarvestClick("×");
+            Check(gathering!.Surface==null && posts.Last().Str("action")=="beginHarvest","cancel without claiming");
+            invalidSession=true;
+            ActivateHudButton("location");LocationClick("Gather · Fern");await run.Pending;
+            Check(gathering.Surface==null && tradePrompt==null,"unsupported session is closed");
+            invalidSession=false;
+            foreach(bool mine in new[]{false,true}){
+                oreRound=mine;
+                string label=mine?"Vein":"Fern";
+                survey["markers"]![1]!["name"]=label;
+                survey["markers"]![1]!["id"]=mine?"ore":"fern";
+                run.Command("state");await run.Pending;
+                ActivateHudButton("location");LocationClick("Gather · "+label);await run.Pending;
+                var begin=posts.Last();
+                var work=gathering.Surface!;
+                Check(work!=null&&begin.Str("action")=="beginHarvest"&&Guid.TryParse(begin.Str("clientActionId"),out _),"signed-in gathering start");
+                Capture(mine?"mining":"herbalism");
+                work!.TestStroke(mine);work.TestStroke(mine,!mine);work.TestStroke(mine);
+                work.TestElapsed(849);
+                Check(posts.Last()==begin,"no early finish");
+                work.TestElapsed(850);await run.Pending;
+                var end=posts.Last();
+                Check(end.Str("action")=="finishHarvest" && end.Str("clientActionId")==begin.Str("clientActionId") &&
+                    end.Str("targetId")==begin.Str("targetId")&&end.Str("runId")=="run-1"&&end.Str("interactionSessionId")=="session"&&
+                    end.Int("harvestIndex")==2&&end.At("score")==null&&end.At("interactionEvidence").Rows("strokes").Select(n=>n.Str("direction"))
+                    .SequenceEqual(mine?Enumerable.Repeat("raise_then_strike",3):new[]{"left_to_right","right_to_left","left_to_right"}),"run-bound outdoor strokes");
+                Check(!mine||harvestBody==end.ToJsonString(),"retry same evidence on lost reply");
+                Capture(mine?"mining-reward":"herbalism-reward");
+                HarvestClick("Done");
+            }
+            ActivateHudButton("location");LocationClick("Rescue · Scout");await run.Pending;
+            Check(posts.Last().Str("targetId")=="captive","rescue by placement");
+            var rescued=survey["markers"]![2]!;
+            rescued["visual"]=new JsonObject{["transition"]=6,["hideWhenOpen"]=true};
+            rescued["opening"]=true;rescued["amount"]=.25;rescued["remaining"]=375;rescued["use"]=false;
+            run.Command("state");await run.Pending;
+            Check(Math.Abs(DungeonMap.Amount(rescued,125)-.5)<.001,"rescue timing from partial snapshot");
+            rescued["amount"]=1;rescued["remaining"]=0;
+            run.Command("state");await run.Pending;
+            room.InvalidateVisual();Capture("rescue-collected");
+            rescued["opening"]=false;rescued["amount"]=0;rescued["use"]=true;
+            survey["markers"]![2]!["style"]="Pickup";
+            run.Command("state");await run.Pending;
+            ActivateHudButton("location");LocationClick("Collect · Scout");await run.Pending;
+            Check(posts.Last().Str("targetId")=="captive","pickup reuses scoped use action");
+            runState.AsObject().Remove("exploration");run.Command("state");await run.Pending;
             var npc=run.Map.Objects.Single(n=>n.Int("kind")==1);
             runState["quest"]=JsonNode.Parse("""{"id":"hunt","name":"Find Bob","description":"Defeat Bob in the dungeon.","offerNpcId":"phil_hartman","required":1,"progress":0}""");
             room.SelectDungeon!(npc);await run.Pending;
@@ -237,6 +441,15 @@ public sealed partial class MainWindow
                 room.InvalidateVisual();Capture("marker-"+name);
             }
             Marker("active","quest_active");
+            var savedQuest=runState["quest"]!.DeepClone();
+            runState["quest"]=JsonNode.Parse("""{"id":"hunt","name":"Recover the records","description":"Help the archivist.","offerNpcId":"phil_hartman","required":7,"progress":3,"steps":[{"label":"Collect Journal","progress":1,"required":2},{"label":"Rescue Miner","progress":1,"required":1},{"label":"Open Cache","progress":1,"required":1},{"label":"Activate Lever","progress":0,"required":1},{"label":"Reach Camp","progress":0,"required":1},{"label":"Complete Archive","progress":0,"required":1}]}""");
+            runState["dungeonQuests"]=JsonNode.Parse("""[{"id":"outside","name":"The Archive","tracked":true,"progress":0,"required":1,"steps":[{"label":"Complete Archive","progress":0,"required":1}]}]""");
+            run.Command("state");await run.Pending;
+            Check(run.Tracked(quests).Count()==2&&QuestSnapshot.Progress(run.Journal!).Contains("1/2  Collect Journal"),"party quest counters");
+            Check(run.Project(new JsonObject{["objectiveDefinitionKey"]="outside"}).Str("progressText").Contains("Complete Archive"),"world quest projection");
+            OpenPanel("Quests");LayoutMerc();questSelectedKey="hunt";questInstanceSelected=true;RenderQuestLog();
+            DungeonCapture("tasks");ClosePanel("Quests");
+            runState["quest"]=savedQuest;runState.AsObject().Remove("dungeonQuests");run.Command("state");await run.Pending;
             var originalQuests=quests;
             quests=new QuestSnapshot(JsonNode.Parse("""{"objectives":[{"objectiveDefinitionKey":"hunt","title":"A separate quest","status":"active"}]}""")!);
             OpenPanel("Quests");LayoutMerc();

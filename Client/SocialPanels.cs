@@ -16,6 +16,7 @@ public sealed partial class MainWindow
     private void BuildPartyHud(){
         partyHud=new StackPanel{Width=180};
         var host=new Viewbox{Child=partyHud,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,VerticalAlignment=VerticalAlignment.Top};
+        UiAudit.Mark(host,"WorldHud.editor.json",catalog.Node("WorldHud.editor.json","hud_party")!,"control");
         hudElements[host]="hud_party";hud!.Children.Add(host);
     }
     private static double Ratio(JsonNode? p,string current,string max)=>p.Num(max)>0?Math.Clamp(p.Num(current)/p.Num(max),0,1):0;

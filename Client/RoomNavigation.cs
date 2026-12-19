@@ -16,7 +16,35 @@ public sealed partial class MainWindow
             (housing==null||housing.Bool("isUnlocked")&&progress.Int("level")>=housing.Int("unlockLevel"));
     }
     (string,string,Action)[] RoomMenu(IndoorView view){
-        if(run!=null)return [("Leave Dungeon","hud_gui_location",()=>run?.Command("leave"))];
+        if(run is {} current){
+            var exploreRows=new List<(string,string,Action)>();
+            const string icon="hud_gui_location";
+            var dungeon=current.Map;
+            if(dungeon.Survey is {} survey){
+                var reward=survey.At("reward");
+                var goals=reward.Int("total")>0?$" · {reward.Int("done")}/{reward.Int("total")} goals":"";
+                var offer=reward.At("offer") as JsonObject;
+                if(offer!=null){
+                    exploreRows.Add(($"Roll · {offer.Str("itemName")} ×{offer.Int("quantity")}",icon,()=>current.Command("roll",offer.Str("id"))));
+                    exploreRows.Add(("Pass",icon,()=>current.Command("pass",offer.Str("id"))));
+                }
+                var nearby=dungeon.Markers.Where(n=>n.Bool("use")).ToArray();
+                int slots=survey.Bool("checkpoint")?3:4;
+                var page=nearby.Length>slots?slots-1:slots;
+                if(dungeon.ActionOffset>=nearby.Length)dungeon.ActionOffset=0;
+                foreach(var marker in nearby.Skip(dungeon.ActionOffset).Take(offer==null?page:0)){
+                    string title=marker.Bool("locked")?"Locked":marker.Int("kind") switch{7 or 8=>"Travel",9=>"Open",10=>"Gather",11=>marker.Str("style")=="Pickup"?"Collect":"Rescue",_=>"Use"};
+                    exploreRows.Add((title+" · "+marker.Str("name"),icon,()=>current.Command(marker.Int("kind")==10?"beginHarvest":"use",marker.Str("id"))));
+                }
+                if(offer==null&&nearby.Length>slots)exploreRows.Add(("More nearby",icon,()=>{
+                    dungeon.ActionOffset=dungeon.ActionOffset+page>=nearby.Length?0:dungeon.ActionOffset+page;
+                    ActivateHudButton("location");
+                }));
+                exploreRows.Add((dungeon.Expanded?"Minimap":"Map · "+survey.Str("area")+goals,icon,()=>{dungeon.Expanded=!dungeon.Expanded;RenderTracker();view.InvalidateVisual();}));
+                if(survey.Bool("checkpoint"))exploreRows.Add(("Return to checkpoint",icon,()=>current.Command("checkpoint")));
+            }
+            exploreRows.Add(("Leave Dungeon",icon,()=>current.Command("leave")));return exploreRows.ToArray();
+        }
         if(!view.Ready)return [("Leave "+view.Place,"hud_gui_location",()=>_=TravelRoom(false))];
         if(view.Cottage)return CottageMenu(view);
         var door=view.Scene!.Nearest(view.Local.Location);

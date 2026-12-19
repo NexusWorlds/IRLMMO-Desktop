@@ -14,10 +14,50 @@ public sealed partial class MainWindow
         // are explicitly desktop-only, after the original authored card.
         foreach(var x in extras)Detach(x);
         AccountBackground();var surface=new Canvas{Width=PhoneW,Height=PhoneH};var rows=catalog.Node(doc,"account98").Rows("children").Where(n=>n.Str("when","Always")=="Always"||n.Str("when")==scene);
-        double y=0;foreach(var n in rows){if(ui.Box(n,PhoneW,PhoneH) is not {} b)continue;b.Y+=y;if(n.Str("id")=="account44") {ui.Values["account.version"]="Desktop 0.0.76  •  "+catalog.Baseline;continue;}SharedUi.Put(surface,ui.Build(n,b.Width,b.Height),b);y=b.Bottom;}
-        var card=rows.FirstOrDefault(n=>n.Str("when")==scene);var cardbox=card==null?new Rect(20,0,400,400):ui.Box(card,PhoneW,PhoneH)??new Rect(20,0,400,400);
-        var extraPanel=new StackPanel{Width=cardbox.Width,Margin=new Thickness(0,4,0,0)};foreach(var x in extras)extraPanel.Children.Add(x);var footer=Label("Desktop 0.0.76  •  "+catalog.Baseline,11,muted);footer.TextAlignment=TextAlignment.Center;extraPanel.Children.Add(footer);extraPanel.Measure(new Size(cardbox.Width,double.PositiveInfinity));Canvas.SetLeft(extraPanel,cardbox.X);Canvas.SetTop(extraPanel,y+8);surface.Children.Add(extraPanel);surface.Height=y+extraPanel.DesiredSize.Height+18;
-        root.Children.Add(new ScrollViewer{Content=surface,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
+        double y=0;
+        foreach(var n in rows)
+        {
+            if(n.Str("id")=="account44" || ui.Box(n,PhoneW,PhoneH) is not {} b) continue;
+            b.Y+=y;
+            SharedUi.Put(surface,ui.Build(n,b.Width,b.Height),b);
+            y=b.Bottom;
+        }
+        surface.Height=y;
+        var card=rows.FirstOrDefault(n=>n.Str("when")==scene);
+        var cardbox=card==null?new Rect(20,0,400,400):ui.Box(card,PhoneW,PhoneH)??new Rect(20,0,400,400);
+        // Only the authored artwork and card have fixed coordinates. Let WPF
+        // remeasure the scroll extent when an async reply adds another line.
+        var page=new StackPanel { Width=PhoneW };
+        page.Children.Add(surface);
+        var extraPanel=new StackPanel { Width=cardbox.Width, HorizontalAlignment=HorizontalAlignment.Left,
+            Margin=new Thickness(cardbox.X,12,0,0) };
+        foreach(var x in extras)
+        {
+            if(x is TextBlock text)
+            {
+                var style=new Style(typeof(TextBlock));
+                var empty=new Trigger { Property=TextBlock.TextProperty, Value="" };
+                empty.Setters.Add(new Setter(VisibilityProperty,Visibility.Collapsed));
+                style.Triggers.Add(empty);
+                text.Style=style;
+                text.SizeChanged+=(_,_)=> { if(text.IsVisible && text.ActualHeight>0) text.BringIntoView(); };
+                text.Background=UiCatalog.Brush(catalog.Node(doc,"account44")!,"fill","#DD0B1526");
+                text.Padding=new Thickness(10,4,10,4);
+                text.TextAlignment=TextAlignment.Center;
+            }
+            extraPanel.Children.Add(x);
+        }
+        page.Children.Add(extraPanel);
+        var version=catalog.Node(doc,"account44")!;
+        if(ui.Box(version,PhoneW,PhoneH) is {} footer)
+        {
+            ui.Values["account.version"]=$"Desktop {UpdateCheck.Current}";
+            var badge=ui.Build(version,footer.Width,footer.Height);
+            badge.HorizontalAlignment=HorizontalAlignment.Center;
+            badge.Margin=new Thickness(0,footer.Y,0,8);
+            page.Children.Add(badge);
+        }
+        root.Children.Add(new ScrollViewer{Content=page,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
     }
     private static void Detach(UIElement item){if(LogicalTreeHelper.GetParent(item) is Panel p)p.Children.Remove(item);else if(LogicalTreeHelper.GetParent(item) is ContentControl c)c.Content=null;else if(LogicalTreeHelper.GetParent(item) is Decorator d)d.Child=null;}
     private void RenderRoster(JsonNode roster,JsonNode account,List<(JsonNode Character,Button Select)> entries,TextBlock status,Action back)

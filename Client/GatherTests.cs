@@ -46,7 +46,7 @@ public sealed partial class MainWindow
         foreach(var name in new[]{"herbalism_sickle","herbalism_leaf_particle","mining_pickaxe_first_person","fantasy_rocks_tall_01","hud_gui_resource_leaf"})
             check(catalog.Art(name)!=null,name+" Android art");
         foreach(var key in new[]{"gather_reward","gather_herb_swipe","gather_pickaxe_strike"})
-            check(File.Exists(AndroidPresentation.Audio(key+".wav")),key+" sound");
+            check(MediaArchive.Has("audio/"+key),key+" sound");
         foreach(var item in new[]{"wild_herb","wild_fiber","brightroot","moonleaf","starbloom","copper_ore","gemstone","iron_ore","coal","manganite_ore","chromite_ore","graveiron_ore"})
             check(catalog.Art(Gathering.Icon(item))!=null,"Gather reward icon "+item);
     }

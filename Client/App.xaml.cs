@@ -23,15 +23,46 @@ public partial class App : Application
             catch (Exception ex) { File.WriteAllText(report, ex.ToString()); Shutdown(1); }
             return;
         }
+        if (e.Args.Contains("--update-boot-probe"))
+        {
+            // No window, credential vault or live requests. Exercise the staged app host and login layout.
+            try
+            {
+                using var api = new GameApi("https://test.invalid", new SelfTest.FakeHandler(), "boot-probe");
+                if (e.Args.Contains("--verify-bundle")) {
+                    if (UpdateCheck.PublicKey().Length==0) throw new InvalidDataException();
+                    WindowsBundle.ValidatePacks(AppContext.BaseDirectory,typeof(App).Assembly);
+                }
+                var probe = new MainWindow(api);
+                CombatEffectPack.Installed.ValidateSheets();
+                await probe.ShowLoginAsync();
+                UpdateCheck.LoginReady();
+                Shutdown(0);
+            }
+            catch { Shutdown(1); }
+            return;
+        }
         if (e.Args.Contains("--self-test"))
         {
             try { await SelfTest.RunAsync(); Shutdown(0); }
             catch (Exception ex) { File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "self-test.txt"), ex.ToString()); Shutdown(1); }
             return;
         }
+        if(!e.Args.Contains("--preview")&&!e.Args.Contains("--update-preview"))
+            await Task.Run(WindowsPacks.Activate);
+        // A damaged data pack cannot render even the shared account scene.
+        try { _ = ClientData.Text("client-settings.json"); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            MessageBox.Show("Windows game data is missing or damaged. Reinstall the complete signed client in a new folder.",
+                "IRLMMO • Game data unavailable",MessageBoxButton.OK,MessageBoxImage.Error);
+            Shutdown(1);
+            return;
+        }
         var window = new MainWindow();
         MainWindow = window;
         window.Show();
+        if (e.Args.Contains("--update-preview")) { await window.UpdatePreview(); return; }
         await window.StartAsync(e.Args.Contains("--preview"));
     }
 }

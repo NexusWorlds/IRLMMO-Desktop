@@ -13,12 +13,17 @@ public sealed partial class MainWindow
         FrameworkElement? panel,leave;
         TextBlock? summary;
         bool dragging;
+        string queueMode="";
         internal static string Summary(JsonNode q,DateTimeOffset now){
             var elapsed=DateTimeOffset.TryParse(q.Str("queuedAt"),out var start)?Math.Max(0,(long)(now-start).TotalSeconds):0;
             var clock=elapsed<3600?$"{elapsed/60}:{elapsed%60:00}":$"{elapsed/3600}:{elapsed/60%60:00}:{elapsed%60:00}";
+            if(q.At("offer") is {} offer)
+                return $"{offer.Str("dungeon")}\nIn progress • {offer.Int("players")}/{offer.Int("maximum")}\n{offer.Str("progress")}"+
+                    (offer.Bool("accepted")?"\nWaiting for party":"");
             var reason=q.Str("waitingReason");
-            return $"{q.Str("dungeon","Random Dungeon")}\n{q.Int("partySize",1)}/5 in your party  ·  {clock}"+
-                (string.IsNullOrWhiteSpace(reason)||reason=="null"?"":"\n"+reason);
+            var type=q.Str("dungeonType");
+            return $"{q.Str("dungeon","Random Dungeon")}\n{(type==""?"":type+"\n")}{q.Int("partySize",1)}/{q.Int("maximum",5)} in your party  ·  {clock}"+
+                (string.IsNullOrWhiteSpace(reason)||reason=="null"?"":"\n"+reason)+(q.Bool("canStart")?"\n"+q.Str("startSummary"):"");
         }
         void EnableLeave(bool enabled){if(leave!=null)leave.IsEnabled=enabled;}
         internal void ClearQueue(){
@@ -29,7 +34,10 @@ public sealed partial class MainWindow
             if(queue==null){ClearQueue();return;}
             if(dragging)return;
             var text=Summary(queue,DateTimeOffset.UtcNow);
-            if(summary?.Text==text)return;
+            var offer=queue.At("offer");
+            bool canStart=offer==null&&queue.Bool("canStart"), accept=offer!=null&&!offer.Bool("accepted");
+            var mode=$"{canStart}:{accept}:{offer!=null}";
+            if(summary?.Text==text&&queueMode==mode)return;
             var frame=host.catalog.Node(Doc,"ui440")!.DeepClone();
             var ui=new SharedUi(host.catalog,Doc,"Landscape",frame.Str("when"));
             var box=ui.Box(frame,host.root.ActualWidth,host.root.ActualHeight)!.Value;
@@ -39,14 +47,26 @@ public sealed partial class MainWindow
             var label=SharedUi.Text(caption,text);
             label.Measure(new Size(area.Width,double.PositiveInfinity));
             double extra=Math.Max(0,Math.Ceiling(label.DesiredSize.Height)-area.Height);
-            if(summary!=null&&panel?.Height==box.Height+extra){summary.Text=text;summary.ToolTip=null;return;}
+            var shift=extra;
+            void Toggle(string key,string title,string command,bool show){
+                var node=frame.Rows("children").Single(n=>n.Str("binding")=="ui."+key);
+                if(!show){ui.Hidden.Add("ui."+key);shift-=node.Num("h")+6;return;}
+                node["y"]=node.Num("y")+shift;
+                ui.Values["ui."+key]=title;ui.Actions["ui."+key]=()=>Change(command);
+            }
+            Toggle("startRun","Start now","start",canStart);
+            Toggle("acceptRun","Join run","accept",accept);
+            Toggle("declineRun","Decline","decline",offer!=null);
+            if(summary!=null&&queueMode==mode&&panel?.Height==box.Height+shift){summary.Text=text;summary.ToolTip=null;return;}
             ClearQueue();
-            summary=label;label.ToolTip=null;
-            caption["h"]=area.Height+extra;action["y"]=action.Num("y")+extra;
+            queueMode=mode;summary=label;label.ToolTip=null;
+            caption["h"]=area.Height+extra;action["y"]=action.Num("y")+shift;
             ui.Controls["ui.summary"]=label;
             ui.Values["ui.leave"]="Leave Queue";
             ui.Actions["ui.leave"]=()=>Change("leave");
-            panel=ui.Build(frame,box.Width,box.Height+extra);
+            frame["h"]=box.Height+shift;
+            if(frame["rules"]?["Landscape"] is {} sizing)sizing["h"]=box.Height+shift;
+            panel=ui.Build(frame,box.Width,box.Height+shift);
             leave=ui.Elements[action.Str("id")];EnableLeave(!changing);
             host.hud!.Children.Add(panel);Panel.SetZIndex(panel,101);
             var handle=ui.Elements[caption.Str("id")];
@@ -72,6 +92,9 @@ public sealed partial class MainWindow
             // Keep the editor's top-right anchor clear of the wider desktop radar and tracker.
             if(host.indoor==null&&DesktopHudFrame(host.catalog,"hud_radar",w,h) is {} radar&&x+panel.Width>radar.Left)
                 x=radar.Left-panel.Width-8;
+            if(DesktopHudFrame(host.catalog,"hud_tracker",w,h) is {} tracker &&
+                new Rect(x,y,panel.Width,panel.Height).IntersectsWith(tracker))
+                x=tracker.Left-panel.Width-8;
             if(host.positions.TryGetValue(PositionKey,out var p)){
                 x=8+Math.Clamp(p.X,0,1)*Math.Max(0,w-panel.Width-16);
                 y=8+Math.Clamp(p.Y,0,1)*Math.Max(0,h-panel.Height-16);

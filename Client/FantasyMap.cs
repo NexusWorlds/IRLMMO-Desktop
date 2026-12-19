@@ -94,7 +94,7 @@ internal sealed class FantasyMap : IDisposable
     }));
     public FantasyMap(UiCatalog catalog,Action changed)
     {
-        this.changed=changed;http.DefaultRequestHeaders.UserAgent.ParseAdd("IRLMMO.Desktop/0.0.76");
+        this.changed=changed;http.DefaultRequestHeaders.UserAgent.ParseAdd($"IRLMMO.Desktop/{UpdateCheck.Current}");
         // Decode each original material once. UiCatalog freezes every bitmap,
         // making it safe to use from either the UI or rasterizer thread.
         foreach(var key in new[]{"fantasy_meadow_pattern","fantasy_lush_meadow_pattern","fantasy_forest_floor_pattern","fantasy_earth_pattern","fantasy_water_pattern","fantasy_road_cobble_warm","fantasy_road_dirt_path"})textures[key]=catalog.Art(key);

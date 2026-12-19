@@ -71,7 +71,7 @@ public sealed partial class MainWindow
         if(error!="")ui.Values["ui.message"]=error;
         ui.Values["ui.statisticsNote"]="Character totals belong to one adventurer. Account totals include all your adventurers. Refreshing never counts an event twice.";
         ui.Values["ui.timeNote"]="Time Played counts while you're signed in with a selected character and the game is visible. Idle lock-screen/background messaging time is excluded.";
-        ui.Values["ui.awardsNote"]="Achievements are recognition-only. They do not mint Gold, XP, or items.";
+        ui.Values["ui.awardsNote"]="Some achievements are recognition-only and do not mint Gold, XP, or items. Others send rewards to Mail. Account rewards go to the adventurer who unlocks them.";
         var rows=new List<JsonNode>();
         if(data!=null&&state==null){
             var visible=awards.Count(n=>!LifetimeProgress.Hidden(n));var earned=awards.Count(n=>n.Bool("isCompleted"));
@@ -86,6 +86,11 @@ public sealed partial class MainWindow
                 if(text.Length>0){
                     scope=PanelUi("Progress",scene);ui.RowScopes[row]=scope;
                     foreach(var (k,v) in text)scope.Values["ui."+k]=v;
+                    if(role is "completed" or "achievements"){
+                        var key=scope.Values["ui.awardIcon"];
+                        scope.Images["ui.awardIcon"]=(key.StartsWith("achievement.") || key==""?null:catalog.Graphic("Inventory.editor.json",key))
+                            ??catalog.Graphic("WorldHud.editor.json","ic_achievement_unlock")??catalog.Art("ic_achievement_unlock");
+                    }
                 }
                 if(fill!=null){
                     var bar=row.Rows("children").SelectMany(n=>n.Rows("children")).First(n=>n.Str("binding") is "ui.overallFill" or "ui.progressFill");
@@ -114,7 +119,7 @@ public sealed partial class MainWindow
                             if(LifetimeProgress.Hidden(n)){Add("hidden",null,("achievement","Hidden achievement"),("description","Discover this achievement by playing."));continue;}
                             bool done=n.Bool("isCompleted");
                             Add(done?"completed":"achievements",done?1:n.Int("progressPermille")/1000d,
-                                ("achievement",LifetimeProgress.FieldText(n,"name","Achievement")),("description",n.Str("description").Trim()),("caption",LifetimeProgress.Caption(n)));
+                                ("achievement",LifetimeProgress.FieldText(n,"name","Achievement")),("description",n.Str("description").Trim()),("caption",LifetimeProgress.Caption(n)),("awardIcon",n.Str("iconKey")));
                         }
                     }break;
                 case "synced" when ui.Values["ui.synced"]=="":break;

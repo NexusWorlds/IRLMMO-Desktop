@@ -1,0 +1,2 @@
+# The release fingerprint covers the exact PEM bytes, including line endings.
+ReleaseTool/WindowsRelease.public.pem -text

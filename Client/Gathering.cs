@@ -188,6 +188,12 @@ public sealed partial class MainWindow
                 map.GatherBusy=false;nextRead=0;map.InvalidateVisual();if(Current)ShowDetails();
             }
         }
+        internal void DungeonReward(bool mine,JsonNode reward,bool replay){
+            nextSkills=0;
+            if(host.tradePrompt==null)Receipt(mine,reward,replay);
+            else host.ShowInteractionNotice("Gather confirmed. Check your inventory.");
+            if(!host.preview)_=RefreshAfterReward();
+        }
         async Task RefreshAfterReward(){
             _=host.RefreshQuestsAsync(true);
             try{

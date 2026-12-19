@@ -46,6 +46,12 @@ public sealed partial class MainWindow
         var fight=DemoData.CombatHunterSession;
         var player=fight.Rows("participants").First();player["characterId"]=MyCharacterId;player["effectiveAppearance"]=SpineAvatar.PreviewAppearance.DeepClone();
         var enemy=fight.Rows("participants").First(p=>p.Str("team")=="enemies");
+        var oldLayout=ClientData.Text("test_dungeon/dungeon.json").Replace("\r\n","\n");
+        var oldSheets=new JsonObject();
+        foreach(var path in MediaArchive.Keys.Where(key=>key.StartsWith("test_dungeon/assets/")))
+            oldSheets[System.IO.Path.GetFileName(path)]=Convert.ToBase64String(MediaArchive.Read(path));
+        state["package"]=new JsonObject{["dungeonJson"]=oldLayout,["linkedContentJson"]=ClientData.Text("test_dungeon/linked-content.json"),["assets"]=oldSheets};
+        state["layoutSha256"]=Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(oldLayout.Replace("\n","\r\n"))));
         var calls=new List<JsonNode>();var mutations=new List<(string Path,JsonNode Body)>();
         bool rejectRelease=false;
         using var client=new GameApi("https://test.invalid",new SelfTest.FakeHandler{Handle=async request=>{
@@ -54,7 +60,14 @@ public sealed partial class MainWindow
             var body=request.Method==HttpMethod.Post?JsonNode.Parse(await request.Content!.ReadAsStringAsync())!:null;
             if(path==DungeonRun.TestPath){
                 calls.Add(body!);
-                return SelfTest.Json(state.ToJsonString());
+                if(body!.Str("action")=="release"){
+                    var parts=body.Str("targetId").Split('|');
+                    Check(state.At("release").Bool("canManage")&&parts[0]=="d206ef38"&&parts[1]==state.At("release").Str("stage"),"permission and release identity");
+                    state["release"]!["stage"]=parts[2];
+                }
+                var response=state.DeepClone().AsObject();
+                if(body!.Str("action")!="enter")response.Remove("package");
+                return SelfTest.Json(response.ToJsonString());
             }
             if(body!=null&&(path.EndsWith("/retreat")||path.EndsWith("/release"))){
                 mutations.Add((path,body!));
@@ -90,7 +103,7 @@ public sealed partial class MainWindow
             Click(hudMenu!,"Enter Test Dungeon");await testEntry;movementTimer.Stop();
             Check(run!=null&&indoor!=null&&world==null&&homeHub==null&&!ShowTestDungeon,"staff entry "+interactionNotice);
             var current=run!;var room=indoor!;var mapData=current.Map;
-            Check(calls.Count==1&&calls[0].Str("action")=="enter"&&calls[0].At("runId")==null&&calls[0].Str("layoutSha256")==mapData.Hash,"bundled SHA and no finder run id");
+            Check(calls.Count==1&&calls[0].Str("action")=="enter"&&calls[0].At("runId")==null&&calls[0].Str("layoutSha256")==DungeonMap.BundledHash()&&state.Str("layoutSha256")==mapData.Hash,"bundled SHA and no finder run id");
             Check(mapData.Name=="Test Dungeon"&&room.OnFloor("sage")&&!room.OnFloor("other"),"own assistants only");
             await room.PrimeAsync();room.InvalidateVisual();Capture("arrival");
             Check(room.DungeonQuestIndicator("phil_hartman")=="quest","initial quest marker");
@@ -98,6 +111,7 @@ public sealed partial class MainWindow
             current.RefreshGroup();current.Tick(default);Check(calls.Count==1,"no finder observe");
             var gate=mapData.Objects.Single(n=>n.Str("name")=="Gate");
             var boss=mapData.Objects.Single(n=>n.Str("name")=="Bob");
+            Check(boss.Int("startsAs")==2 && boss.Int("level")==16,"packed boss hostility and level retained");
             enemy["displayName"]=boss.Str("name");
             enemy["effectiveLevel"]=boss.Int("level");
             enemy["visualAssetKey"]=mapData.Content[boss.Str("contentId")].Str("visualAssetKey");
@@ -167,6 +181,54 @@ public sealed partial class MainWindow
             await Enter();
             Check(run!=null&&run!=current&&indoor!.Local.Id=="second-run"&&!run.Map.Allowed(run.Map.Anchor(gate)),"re-entry honors reset gate and new run");
             var next=run!;next.Command("leave");await next.Pending;
+
+            // Exercise the package path even when the private editor export is unavailable.
+            var fixture=Environment.GetEnvironmentVariable("IRLMMO_TEST_DUNGEON");
+            if(!string.IsNullOrEmpty(fixture)){
+                var revision=JsonNode.Parse(System.IO.File.ReadAllText(fixture))!;
+                foreach(var field in new[]{"package","layoutSha256","exploration"})state[field]=revision.At(field)!.DeepClone();
+            }else{
+                var assets=new JsonObject();
+                foreach(var path in MediaArchive.Keys.Where(key=>key.StartsWith("test_dungeon/assets/")))
+                    assets[System.IO.Path.GetFileName(path)]=Convert.ToBase64String(MediaArchive.Read(path));
+                var document=JsonNode.Parse(ClientData.Text("test_dungeon/dungeon.json"))!;
+                var sheet=document.Rows("assets").First().DeepClone();
+                sheet["id"]="marker-only";
+                document.At("assets")!.AsArray().Add(sheet);
+                var layout=document.ToJsonString();
+                state["package"]=new JsonObject{["dungeonJson"]=layout,["linkedContentJson"]=ClientData.Text("test_dungeon/linked-content.json"),["assets"]=assets};
+                state["layoutSha256"]=Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(layout.Replace("\n","\r\n"))));
+                var marker=JsonNode.Parse("""{"id":"first-crop","cell":{"x":55,"y":36},"kind":11,"assetId":"marker-only","spriteIndex":0}""");
+                state["exploration"]=new JsonObject{["fog"]=false,["markers"]=new JsonArray(marker)};
+            }
+            state["runId"]="revision";
+            state["release"]=new JsonObject{["stage"]="Test",["revision"]="d206ef38",["canManage"]=false};
+            await client.LoginAsync("fixture@example.invalid","fixture");await Enter();
+            Check(run!=null&&calls.Last().Bool("downloadTestDungeon")&&run.Map.Hash!=mapData.Hash&&
+                run.Map.Hash==state.Str("layoutSha256"),"staff revision "+interactionNotice);
+            var revised=run!;
+            await indoor!.PrimeAsync();indoor.InvalidateVisual();
+            if(!string.IsNullOrEmpty(fixture))Check(revised.Map.Survey.Bool("fog")&&revised.Map.Survey.Rows("markers").Any(),"revision fog and markers");
+            revised.RefreshGroup();revised.Tick(default);await revised.Pending;
+            Check(calls.Last().Bool("observe")&&calls.Last().Str("runId")=="revision"&&calls.Last().Str("layoutSha256")==revised.Map.Hash,"observe revision");
+            Capture("revision");
+            Check(revised.ReleasePanel!=null&&!MercButtons(revised.ReleasePanel).Any(),"tester sees read-only status");
+            state["release"]!["canManage"]=true;
+            revised.Command("state");await revised.Pending;
+            Capture("manager");
+            Click(revised.ReleasePanel!,"ui.stage");await revised.Pending;
+            Check(calls.Last().Str("targetId")=="d206ef38|Test|Pre-Release","pre-release");
+            Capture("prerelease");
+            int before=calls.Count;
+            Click(revised.ReleasePanel!,"ui.publish");Capture("confirm");
+            Click(revised.ReleasePanel!,"ui.stage");Check(before==calls.Count,"cancel publish");
+            Click(revised.ReleasePanel!,"ui.stage");await revised.Pending;
+            Check(calls.Last().Str("targetId")=="d206ef38|Pre-Release|Test","return to test");
+            Click(revised.ReleasePanel!,"ui.publish");Click(revised.ReleasePanel!,"ui.publish");await revised.Pending;
+            Check(calls.Last().Str("targetId")=="d206ef38|Test|Published"&&revised.ReleasePanel==null,"publication removes panel");
+            Capture("published");
+            revised.Command("leave");await revised.Pending;
+            Check(run==null&&calls.Last().Str("action")=="leave","leave revision");
         }finally{api=original;dungeonStaffSession=saved;}
     }
 }

@@ -15,7 +15,7 @@ internal sealed partial class IndoorScene
     internal readonly Point Spawn;
     internal readonly Door[] Doors=[];
     internal readonly List<Furnishing> Furniture=[];
-    static readonly JsonNode homeArt=JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"Content","HomeArt.json")))!;
+    static readonly JsonNode homeArt=JsonNode.Parse(ClientData.Text("HomeArt.json"))!;
     internal static JsonNode? ServiceArt(string key)=>homeArt.At(key);
     internal static string GuildAsset(string zone)=>zone switch{
         "front_yard"=>"guild_hall_courtyard_v1","interior"=>"guild_hall_great_hall_v1",

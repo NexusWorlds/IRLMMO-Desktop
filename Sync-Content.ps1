@@ -1,6 +1,7 @@
 param(
     [string]$AndroidRoot = (Join-Path $PSScriptRoot '..\IRLMMO.Android'),
     [string]$EditorRoot = (Join-Path $PSScriptRoot '..\IRLMMO.GameEditor'),
+    [switch]$EffectsOnly,
     [switch]$InstancesOnly,
     [switch]$UiOnly,
     [switch]$EventsOnly,
@@ -10,6 +11,15 @@ param(
     [switch]$HudVectorsOnly
 )
 $ErrorActionPreference = 'Stop'
+if (!$EffectsOnly -and !$UiOnly -and !$EventsOnly -and !$GatheringOnly -and !$CraftingOnly -and !$ArtIndexOnly -and !$HudVectorsOnly) {
+    foreach ($name in @('dungeon_gates.png','dungeon_details.png')){
+        Copy-Item -LiteralPath (Join-Path $AndroidRoot "app/src/main/res/drawable-nodpi/$name") -Destination (Join-Path $PSScriptRoot "Client/$name") -Force
+    }
+}
+if ($EffectsOnly) {
+    & (Join-Path $PSScriptRoot 'Sync-Presentation.ps1') -AndroidRoot $AndroidRoot -EffectsOnly
+    return
+}
 $content = Join-Path $PSScriptRoot 'Client\Content'
 $ui = Join-Path $content 'ui'
 $art = Join-Path $content 'art'
@@ -64,7 +74,7 @@ if ($CraftingOnly -or (!$GatheringOnly -and !$EventsOnly -and !$HudVectorsOnly -
         'leatherworking_knife','leatherworking_work_surface','tailoring_needle','tailoring_work_surface')) {
         [IO.File]::Copy((Join-Path $drawables "$name.webp"),(Join-Path $art "$name.webp"),$true)
     }
-    if ($CraftingOnly) { return }
+    if ($CraftingOnly) { & (Join-Path $PSScriptRoot 'Sync-Presentation.ps1') -AndroidRoot $AndroidRoot; return }
 }
 if ($GatheringOnly -or (!$EventsOnly -and !$HudVectorsOnly -and !$UiOnly -and !$InstancesOnly)) {
     $drawables = Join-Path $AndroidRoot 'app/src/main/res/drawable-nodpi'
@@ -79,7 +89,7 @@ if ($GatheringOnly -or (!$EventsOnly -and !$HudVectorsOnly -and !$UiOnly -and !$
     if ($herb -and $herb.InnerText -match '^@drawable/(\w+)$') {
         [IO.File]::Copy((Join-Path $drawables ($Matches[1]+'.webp')),(Join-Path $art 'icon_inventory_wild_herb.webp'),$true)
     }
-    if ($GatheringOnly) { return }
+    if ($GatheringOnly) { & (Join-Path $PSScriptRoot 'Sync-Presentation.ps1') -AndroidRoot $AndroidRoot; return }
 }
 if ($EventsOnly -or (!$HudVectorsOnly -and !$UiOnly -and !$InstancesOnly)) {
     $drawables = Join-Path $AndroidRoot 'app/src/main/res/drawable-nodpi'
@@ -90,7 +100,7 @@ if ($EventsOnly -or (!$HudVectorsOnly -and !$UiOnly -and !$InstancesOnly)) {
     foreach ($file in @('world_event_bone_rising_grave.png','world_buff_alpha_madness.webp')) {
         [IO.File]::Copy((Join-Path $drawables $file),(Join-Path $art $file),$true)
     }
-    if ($EventsOnly) { return }
+    if ($EventsOnly) { & (Join-Path $PSScriptRoot 'Sync-Presentation.ps1') -AndroidRoot $AndroidRoot; return }
 }
 if (!$HudVectorsOnly -and !$UiOnly) {
     $instances = Join-Path $AndroidRoot 'app\src\main\res\drawable-nodpi'
@@ -132,12 +142,12 @@ if (!$HudVectorsOnly -and !$UiOnly) {
     }
     if (!$furniture.Count) {throw 'Missing home furnishing catalogue'}
     [IO.File]::WriteAllText((Join-Path $content 'HomeArt.json'),($furniture | ConvertTo-Json -Depth 4))
-    if ($InstancesOnly) { return }
+    if ($InstancesOnly) { & (Join-Path $PSScriptRoot 'Sync-Presentation.ps1') -AndroidRoot $AndroidRoot; return }
 }
 foreach ($pattern in @('hud_*.xml','ic_achievement_unlock.xml','ic_boss_victory_trophy.xml')) {
     foreach ($file in [IO.Directory]::GetFiles($vector,$pattern)) { [IO.File]::Copy($file,(Join-Path $art ([IO.Path]::GetFileName($file))),$true) }
 }
-if ($HudVectorsOnly) { return }
+if ($HudVectorsOnly) { & (Join-Path $PSScriptRoot 'Sync-Presentation.ps1') -AndroidRoot $AndroidRoot; return }
 Copy-Item -LiteralPath (Join-Path $AndroidRoot "app/src/main/java/com/nexusworlds/irlmmo/DiscordPresenceLines.kt") -Destination (Join-Path $content "DiscordPresenceLines.txt") -Force
 $source = Join-Path $EditorRoot 'Source'
 $layouts = [IO.Directory]::GetFiles($source, '*.json') | Where-Object {
@@ -150,6 +160,16 @@ $runtimeUi = Join-Path $AndroidRoot 'app\src\main\assets\ui'
 foreach ($file in [IO.Directory]::GetFiles($runtimeUi, '*.editor.json')) { [IO.File]::Copy($file, (Join-Path $ui ([IO.Path]::GetFileName($file))), $true) }
 $tutorial = Join-Path $AndroidRoot 'app\src\main\assets\ui\Tutorials.json'
 if ([IO.File]::Exists($tutorial)) { [IO.File]::Copy($tutorial, (Join-Path $ui 'Tutorials.json'), $true) }
+# Both clients consume the same two packs. Process the larger Windows UI set
+# separately so that its embedded icon copies also reference the packed artwork.
+$packerJava=if($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME 'bin\java.exe'))){Join-Path $env:JAVA_HOME 'bin\java.exe'}else{'java'}
+$visualOutput=Join-Path $content 'packs'
+& $packerJava (Join-Path $AndroidRoot 'tools\ActorPacks.java') (Join-Path $AndroidRoot 'app\src\main\assets') $visualOutput (Join-Path $AndroidRoot 'config') $ui
+if ($LASTEXITCODE -ne 0) {throw 'Enemy and inventory pack verification failed.'}
+foreach($name in 'enemies','inventory'){
+    Copy-Item -LiteralPath (Join-Path $AndroidRoot "config\$name.sha256") -Destination (Join-Path $visualOutput "$name.sha256") -Force
+}
+& (Join-Path $PSScriptRoot 'Sync-Presentation.ps1') -AndroidRoot $AndroidRoot
 if ($UiOnly) { return }
 $images = @(foreach ($dir in @($drawable,$catalogue)) { if (Test-Path $dir) { [IO.Directory]::GetFiles($dir) | Where-Object {
     [IO.Path]::GetFileName($_) -match '^(icon_|ability_|talent_|hud_|avatar_|portrait_|pack_|fantasy_|village_building_|bramble_guide_|combat_battleback|character_backdrop|discard_item\.)'
@@ -157,7 +177,6 @@ $images = @(foreach ($dir in @($drawable,$catalogue)) { if (Test-Path $dir) { [I
 foreach ($file in $images) { [IO.File]::Copy($file, (Join-Path $art ([IO.Path]::GetFileName($file))), $true) }
 Sync-AndroidArtIndex
 & (Join-Path $PSScriptRoot 'Sync-SkillContent.ps1') -AndroidRoot $AndroidRoot
-& (Join-Path $PSScriptRoot 'Sync-Presentation.ps1') -AndroidRoot $AndroidRoot
 $gradle = [IO.File]::ReadAllText((Join-Path $AndroidRoot 'app\build.gradle.kts'))
 $version = [regex]::Match($gradle, '(?m)^\s*versionName\s*=\s*"([^"]+)"').Groups[1].Value
 $code = [regex]::Match($gradle, '(?m)^\s*versionCode\s*=\s*(\d+)').Groups[1].Value
@@ -199,7 +218,7 @@ foreach($dependency in @(
     $spineJars+=$dest
 }
 $javac=if($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME 'bin\javac.exe'))){Join-Path $env:JAVA_HOME 'bin\javac.exe'}else{'javac'}
-& $javac -encoding UTF-8 -cp ($spineJars -join ';') -d $runtime (Join-Path $PSScriptRoot 'Renderer\AvatarRenderer.java') (Join-Path $PSScriptRoot 'Renderer\CreatureFrameBaker.java')
+& $javac -encoding UTF-8 -cp ($spineJars -join ';') -d $runtime (Join-Path $PSScriptRoot 'Renderer\AvatarRenderer.java') (Join-Path $PSScriptRoot 'Renderer\CreatureFrameBaker.java') (Join-Path $AndroidRoot 'app\src\main\java\com\nexusworlds\irlmmo\ActorPack.java')
 if ($LASTEXITCODE -ne 0) {throw 'Android Spine rendering adapter did not compile.'}
 Write-Host 'Imported the original Android animated character atlas and Spine rendering runtime.'
 # Creature graphics are also authoritative Android content, including the metadata
@@ -234,6 +253,8 @@ foreach($definition in $catalog.entries | Where-Object renderer -eq 'spine'){
 $java=if($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME 'bin\java.exe'))){Join-Path $env:JAVA_HOME 'bin\java.exe'}else{'java'}
 & $java '-Djava.awt.headless=true' -cp ((@($runtime)+$spineJars) -join ';') CreatureFrameBaker $content
 if($LASTEXITCODE -ne 0){throw 'Android Spine creature frame generation failed.'}
+& $java (Join-Path $AndroidRoot 'tools\ActorPacks.java') $content (Join-Path $content 'packs') windows
+if($LASTEXITCODE -ne 0){throw 'Actor pack generation failed.'}
 $licenseRoot=Join-Path $AndroidRoot 'app\src\main\assets\licenses'
 if(Test-Path -LiteralPath $licenseRoot){
     $licenses=Join-Path $content 'licenses'

@@ -6,19 +6,69 @@
     <PlatformTarget>x64</PlatformTarget>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.0.76</Version>
+    <Version>0.0.106</Version>
     <AssemblyName>IRLMMO.Desktop</AssemblyName>
     <RootNamespace>IRLMMO.Desktop</RootNamespace>
+    <!-- Local builds verify the same signed feed without access to the signing directory. -->
+    <DesktopVerificationKey>$(MSBuildProjectDirectory)/../ReleaseTool/WindowsRelease.public.pem</DesktopVerificationKey>
+    <DesktopVerificationKey Condition="'$(DesktopReleaseKey)' != ''">$(DesktopReleaseKey)</DesktopVerificationKey>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="dungeon_gates.png;dungeon_details.png" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(DesktopVerificationKey)" LogicalName="DesktopRelease.pem" />
+    <None Include="../ReleaseTool/manifest-0.0.93.test.json" Link="manifest-0.0.93.test.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="8.0.0" />
-    <Content Include="Content\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Content\packs\combat-vfx.irlpak" LogicalName="combat-vfx.irlpak" />
+    <EmbeddedResource Include="Content\packs\combat-vfx.sha256" LogicalName="combat-vfx.sha256" />
+    <Content Include="Content\**\*" Exclude="Content/**/*.json;Content/DiscordPresenceLines.txt;Content\combat_vfx\**\*;Content\packs\**\*;Content\avatar\**\*;Content\creatures\pets\**\*;Content\creature-spine-frames\**\*;Content\creatures\enemies\**\*;Content\ui\**\*.json;Content/art/**/*;Content/audio/**/*;Content/dungeon_tilesets/**/*.png;Content/test_dungeon/assets/**/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Content/packs/enemies.sha256" LogicalName="enemies.sha256" />
+    <EmbeddedResource Include="Content/packs/inventory.sha256" LogicalName="inventory.sha256" />
+    <EmbeddedResource Include="Content/packs/media/media.sha256" LogicalName="media.sha256" />
+    <Content Include="Content/packs/media/packs/*.irlpak;Content/packs/media/packs/media.index" Link="Content/packs/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Content/packs/client.sha256" LogicalName="client.sha256" />
+    <Content Include="Content/packs/client.irlpak" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Empty compatibility entries required by the first signed 0.0.86 launcher. -->
+    <Content Include="Content/packs/empty-account" Link="Content/ui/Account.editor.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Content/packs/avatar.sha256" LogicalName="avatar.sha256" />
+    <EmbeddedResource Include="Content/packs/pets.sha256" LogicalName="pets.sha256" />
+    <Content Include="Content/packs/avatar.irlpak;Content/packs/pets.irlpak;Content/packs/enemies.irlpak;Content/packs/inventory.irlpak;Content/avatar/layerlab/ASSET_NOTICE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="DiscordSdk/*.dll;DiscordSdk/License-Notices.txt" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\UiContract.json" Link="UiContract.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
-    <Content Include="client-settings.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Content/packs/empty-settings" Link="client-settings.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="CheckEditorUi" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+    <GetFileHash Files="$(DesktopVerificationKey)" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="DesktopVerificationHash" />
+    </GetFileHash>
+    <ReadLinesFromFile File="$(MSBuildProjectDirectory)/../ReleaseTool/WindowsRelease.sha256">
+      <Output TaskParameter="Lines" ItemName="TrustedDesktopHash" />
+    </ReadLinesFromFile>
+    <Error Condition="'$(DesktopVerificationHash)' != '@(TrustedDesktopHash)'" Text="The Windows public verification key does not match the approved release fingerprint." />
+    <Error Condition="'$([System.IO.File]::ReadAllText($(DesktopVerificationKey)).Contains(`PRIVATE KEY`))' == 'True'" Text="A signing key must never be embedded in a Windows build." />
     <Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="node &quot;../Audit-UI.cjs&quot; --source" />
+    <Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="node &quot;../Pack-ClientData.cjs&quot;" />
+  </Target>
+  <!-- Protect the actual signed build and offline Release checks. Normal local
+       development and Debug builds compile the original source directly. -->
+  <Target Name="ProtectPrivateMethods" BeforeTargets="CoreCompile"
+          Condition="'$(Configuration)' == 'Release' and '$(DesignTimeBuild)' != 'true' and ('$(DesktopReleaseKey)' != '' or '$(ProtectDesktop)' == 'true')">
+    <PropertyGroup>
+      <NamesDir>$(IntermediateOutputPath)release-names</NamesDir>
+      <NamesTool>$(MSBuildProjectDirectory)/../ReleaseNames/bin/Release/net9.0/ReleaseNames.dll</NamesTool>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(NamesTool)')" Text="Build ReleaseNames before creating a protected client." />
+    <MakeDir Directories="$(NamesDir)" />
+    <WriteLinesToFile File="$(NamesDir)/sources.txt" Lines="@(Compile->'%(FullPath)')" Overwrite="true" />
+    <WriteLinesToFile File="$(NamesDir)/references.txt" Lines="@(ReferencePathWithRefAssemblies->'%(FullPath)')" Overwrite="true" />
+    <WriteLinesToFile File="$(NamesDir)/defines.txt" Lines="$(DefineConstants)" Overwrite="true" />
+    <Exec Command="dotnet &quot;$(NamesTool)&quot; &quot;$(NamesDir)&quot; &quot;$(MSBuildProjectDirectory)&quot; &quot;$(Version)&quot;" />
+    <ReadLinesFromFile File="$(NamesDir)/outputs.txt">
+      <Output TaskParameter="Lines" ItemName="ProtectedSources" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <Compile Remove="*.cs" />
+      <Compile Include="@(ProtectedSources)" />
+    </ItemGroup>
   </Target>
 </Project>
 

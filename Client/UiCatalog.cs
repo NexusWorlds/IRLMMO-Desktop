@@ -8,13 +8,13 @@ namespace IRLMMO.Desktop;
 
 internal sealed class UiCatalog
 {
-    private readonly string _root = Path.Combine(AppContext.BaseDirectory, "Content");
+    internal static WindowsPacks.Resource<UiCatalog> ForLogin() => new(_ => new UiCatalog());
     private readonly Dictionary<string, JsonNode> docs = new();
     private readonly Dictionary<string, BitmapSource?> images = new();
     private ImageSource? discardIcon;
     private JsonNode? artIndex;
     internal string CastLabel(string id,string label)=>Skills.At("buttonLabels").Str(id,label);
-    private JsonNode Skills=>skillIndex??=JsonNode.Parse(File.ReadAllText(Path.Combine(_root,"skill-presentation.json")))!;
+    private JsonNode Skills=>skillIndex??=JsonNode.Parse(ClientData.Text("skill-presentation.json"))!;
     private JsonNode? skillIndex;
     public ImageSource? AbilityGraphic(string? iconKey,string? abilityId=null)
     {
@@ -34,7 +34,7 @@ internal sealed class UiCatalog
     public JsonNode Document(string file)
     {
         if (!docs.TryGetValue(file, out var result))
-            docs[file] = result = JsonNode.Parse(File.ReadAllText(Path.Combine(_root, "ui", file))) ?? throw new InvalidDataException(file);
+            docs[file] = result = JsonNode.Parse(ClientData.Text("ui/"+file)) ?? throw new InvalidDataException(file);
         return result;
     }
     public JsonNode? Node(string file, string id) => UiAudit.Lookup(file,id,Find(Document(file).Rows("nodes"), id));
@@ -47,7 +47,7 @@ internal sealed class UiCatalog
         }
         return null;
     }
-    public string Baseline => JsonNode.Parse(File.ReadAllText(Path.Combine(_root, "baseline.json"))).Str("androidVersion", "Unknown");
+    public string Baseline => JsonNode.Parse(ClientData.Text("baseline.json")).Str("androidVersion", "Unknown");
     public BitmapSource? Image(string file, string key)
     {
         var cache = file + "/" + key;
@@ -57,7 +57,10 @@ internal sealed class UiCatalog
         try
         {
             if (encoded.StartsWith("data:", StringComparison.OrdinalIgnoreCase)) encoded = encoded[(encoded.IndexOf(',') + 1)..];
-            using var stream = new MemoryStream(Convert.FromBase64String(encoded));
+            using var stream = encoded.StartsWith("@inventory/", StringComparison.Ordinal)
+                    ? ActorArchive.Icon(encoded["@inventory/".Length..]) ?? throw new InvalidDataException("Unknown icon")
+                    : encoded.StartsWith("@media/", StringComparison.Ordinal) ? MediaArchive.Open(encoded[1..])
+                    : new MemoryStream(Convert.FromBase64String(encoded));
             return images[cache] = Decode(stream);
         }
         catch (Exception) { return images[cache] = null; }
@@ -66,17 +69,16 @@ internal sealed class UiCatalog
     {
         if (string.IsNullOrWhiteSpace(key) || key.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || key.Contains('/') || key.Contains('\\')) return null;
         if (images.TryGetValue("art/" + key, out var old)) return old;
-        var indexPath = Path.Combine(_root, "art-index.json");
-        if (artIndex == null && File.Exists(indexPath)) artIndex = JsonNode.Parse(File.ReadAllText(indexPath));
+        artIndex ??= JsonNode.Parse(ClientData.Text("art-index.json"));
         var mapped = artIndex.Str(key, key);
         foreach (var candidate in new[] { mapped, key, key.StartsWith("inv_") ? "icon_inventory_" + key[4..] : key, key.Replace("inventory.", "icon_inventory_").Replace('.', '_'), "icon_" + key.Replace('.', '_') }.Distinct())
         {
-            foreach (var ext in new[] { ".png", ".webp", ".jpg" })
+            using var packed = ActorArchive.Icon(candidate);
+            if (packed != null) return images["art/" + key] = Decode(packed);
+            if (MediaArchive.Has("art/" + candidate))
             {
-                var path = Path.Combine(_root, "art", candidate + ext);
-                if (!File.Exists(path)) continue;
-                try { using var stream = File.OpenRead(path); return images["art/" + key] = Decode(stream); }
-                catch (Exception) { }
+                using var stream = MediaArchive.Open("art/" + candidate);
+                return images["art/" + key] = Decode(stream);
             }
         }
         return images["art/" + key] = null;
@@ -92,11 +94,11 @@ internal sealed class UiCatalog
         if (alias != key && Image(file,alias) is { } aliased) return aliased;
         if (alias.StartsWith("icon_inventory_") && Image(file,"inv_"+alias[15..]) is { } legacy) return legacy;
         if (key.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || key.Contains('/') || key.Contains('\\')) return null;
-        var path = Path.Combine(_root,"art",key + ".xml");
-        if (!File.Exists(path)) return null;
+        if (!MediaArchive.Has("vector/" + key)) return null;
         try
         {
-            var xml = System.Xml.Linq.XDocument.Load(path).Root!;
+            using var stream = MediaArchive.Open("vector/" + key);
+            var xml = System.Xml.Linq.XDocument.Load(stream).Root!;
             System.Xml.Linq.XNamespace a = "http://schemas.android.com/apk/res/android";
             var group = new DrawingGroup();
             foreach (var p in xml.Elements("path"))

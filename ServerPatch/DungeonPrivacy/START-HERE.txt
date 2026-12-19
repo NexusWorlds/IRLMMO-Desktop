@@ -1,0 +1,24 @@
+IRLMMO • Dungeon Finder data filter 088
+
+Extract into a separate folder on the GameServer PC. Keep all three program files together.
+The target is D:\IRLMMO\IRLMMO.GameServer. Back up your working tree first.
+
+1. Double-click Install-and-test.cmd. It checks the existing endpoint and package contract,
+   adds DungeonPresentation.cs, backs up the original endpoint next to this file, updates
+   TestDungeonEndpoints.cs, then runs server tests and builds the API.
+2. Stop if checks fail. The installer never restarts services. If source edits need to be
+   undone, restore the backed-up handler and remove the added helper only after checking
+   for later edits. No database, release feed or editor changes are involved.
+3. After a successful test, deploy the API through your normal process between dungeon
+   runs. An active published run using the old layout hash may require re-entry.
+4. Verify a staff Test Dungeon, the bundled Finder entry and a separate published dungeon.
+   Check the entrance, art, NPC conversation, movement, quest actions, battle and exit.
+   Check an authorized test response contains the scene and actors only. Confirm map
+   reward rules and linked enemy stats, loot and mechanics are absent.
+
+Keep exporting full dungeon ZIPs for the server. The Dungeon Finder filters assigned
+packages as it sends them. No re-export is needed for this change. The editor source,
+authored exports and server packages must remain private. The filter does not change
+gameplay or perform a full audit of server authorization. It does not filter other APIs.
+The same filter covers new dungeons using this route. For a new display field, update
+the presentation allowlist and clients together. Future delivery routes must opt in.

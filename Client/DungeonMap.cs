@@ -9,7 +9,7 @@ using System.Windows.Media.Imaging;
 namespace IRLMMO.Desktop;
 
 // AuthoredDungeonMap. Published packages stay in memory. Only bundled files are read from disk.
-internal sealed class DungeonMap
+internal sealed partial class DungeonMap
 {
     internal const string Plan="staff_test_dungeon";
     internal readonly string Hash,Name;
@@ -20,35 +20,39 @@ internal sealed class DungeonMap
     readonly Dictionary<(int,int),List<string>> blockers=[];
     readonly HashSet<(int,int)> floor=[];
     readonly List<Sprite> sprites=[];
+    readonly Dictionary<(int,int,int),string> doorwayTiles=[];
+    internal int StoneOpening(int x,int y,int index)=>DungeonGateArt.Opening(index,
+        (dx,dy,sprite)=>doorwayTiles.GetValueOrDefault((x+dx,y+dy,sprite)));
     readonly long start=Environment.TickCount64;
     internal HashSet<string> Open=[],Defeated=[];
     sealed record Sprite(double X,double Y,BitmapSource[] Frames,int Period);
     internal Point Anchor(JsonNode n)=>new((n.At("cell").Int("x")+.5)*Tile,-(n.At("cell").Int("y")+.5+n.Num("verticalOffsetTiles"))*Tile);
     static (int X,int Y) Cell(JsonNode n)=>(n.At("cell").Int("x"),n.At("cell").Int("y"));
-    internal static string BundledHash()=>Convert.ToHexStringLower(SHA256.HashData(
-        File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,"Content","test_dungeon","dungeon.json"))));
+    internal static string BundledHash()=>ClientData.Text("test_dungeon/layout.sha256");
     internal DungeonMap(JsonNode? package){
-        string root=Path.Combine(AppContext.BaseDirectory,"Content","test_dungeon");
-        var bytes=package==null?File.ReadAllBytes(Path.Combine(root,"dungeon.json")):
+        var bytes=package==null?ClientData.Bytes("test_dungeon/dungeon.json"):
             Encoding.UTF8.GetBytes(package.Str("dungeonJson").Replace("\r\n","\n").Replace("\n","\r\n"));
-        Hash=Convert.ToHexStringLower(SHA256.HashData(bytes));
+        Hash=package==null?BundledHash():Convert.ToHexStringLower(SHA256.HashData(bytes));
         var definition=JsonNode.Parse(bytes)!;
         var map=definition.At("dungeon")??throw new InvalidDataException("No dungeon layout.");
-        var linked=package==null?File.ReadAllText(Path.Combine(root,"linked-content.json")):package.Str("linkedContentJson");
+        var linked=package==null?ClientData.Text("test_dungeon/linked-content.json"):package.Str("linkedContentJson");
         Content=JsonNode.Parse(linked).Rows("definitions").ToDictionary(n=>n.Str("id"),n=>n.At("record")!);
         Name=map.Str("name","Dungeon");
         Tile=checked((int)Math.Round(map.Num("metersPerTile")*100,MidpointRounding.AwayFromZero));
         if(Tile<=0||map.Int("width")<=0||map.Int("height")<=0)throw new InvalidDataException("Invalid dungeon geometry.");
         Bounds=new(0,-(double)map.Int("height")*Tile,(double)map.Int("width")*Tile,(double)map.Int("height")*Tile);
-        var atlases=new Dictionary<string,(BitmapSource Image,int Width,int Height,int Columns)>();
+        
         foreach(var a in definition.Rows("assets")){
             string file=a.Str("file");
-            using var stream=new MemoryStream(package==null?File.ReadAllBytes(Path.Combine(root,"assets",Path.GetFileName(file))):Convert.FromBase64String(package.At("assets").Str(file)));
-            var image=BitmapFrame.Create(stream,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad);
+            using var stream=new MemoryStream(package==null?MediaArchive.Read("test_dungeon/assets/"+Path.GetFileName(file)):Convert.FromBase64String(package.At("assets").Str(file)));
+            // Dynamic markers can first crop this sheet on the UI thread. A frozen
+            // BitmapFrame still retains the background thread's decoder.
+            var decoded=BitmapFrame.Create(stream,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad);
+            var image=new WriteableBitmap(decoded);
             image.Freeze();
             atlases[a.Str("id")]=(image,a.Int("tileWidth"),a.Int("tileHeight"),a.Int("columns"));
         }
-        Dictionary<(string,int),BitmapSource> cache=[];
+        
         void Add(JsonNode n,string asset,string key,double x,double y){
             if(!atlases.TryGetValue(asset,out var a))return;
             BitmapSource Frame(int index){
@@ -61,7 +65,14 @@ internal sealed class DungeonMap
             sprites.Add(new(x,y,frames,Math.Max(1,animation.Int("frameMilliseconds"))));
         }
         var tiles=map.Rows("tiles").OrderBy(n=>n.Int("layer") switch{0=>0,3=>1,4=>n.Bool("shadowOverWalls")?4:2,1=>3,_=>5}).ToArray();
-        foreach(var n in tiles){var (x,y)=Cell(n);Add(n,n.Str("assetId"),"index",x,y);}
+        foreach(var n in tiles){
+            var (x,y)=Cell(n);
+            int index=n.Int("index");
+            string asset=n.Str("assetId");
+            if(n.Int("layer")!=4 && index is 152 or 167 or 168 or 169 or 215 or 216 or 217 or 232 && atlases.ContainsKey(asset))
+                doorwayTiles[(x,y,index)]=asset;
+            Add(n,asset,"index",x,y);
+        }
         static bool Blocks(JsonNode n)=>n.Bool("collisionOverride",n.Bool("impassableTerrain")||n.Int("layer") is 1 or 2);
         foreach(var group in tiles.GroupBy(Cell)){
             var ground=group.FirstOrDefault(t=>t.Int("layer")==0);
@@ -85,7 +96,7 @@ internal sealed class DungeonMap
     }
     bool Clear(double x,double y){
         var cell=((int)Math.Floor(x/Tile),(int)Math.Floor(-y/Tile));
-        return floor.Contains(cell)&&(!blockers.TryGetValue(cell,out var ids)||ids.All(Open.Contains));
+        return !closed.Contains(cell)&&floor.Contains(cell)&&(!blockers.TryGetValue(cell,out var ids)||ids.All(Open.Contains));
     }
     internal bool Allowed(Point p)=>Clear(p.X-30,p.Y-30)&&Clear(p.X-30,p.Y+30)&&Clear(p.X+30,p.Y-30)&&Clear(p.X+30,p.Y+30);
     internal void Draw(DrawingContext dc,IndoorScene.Projection camera){
@@ -93,9 +104,10 @@ internal sealed class DungeonMap
         var origin=camera.Screen(default);double size=Tile*camera.Scale;
         foreach(var s in sprites){
             double x=origin.X+s.X*size,y=origin.Y+s.Y*size;
-            if(x+size<0||y+size<0||x>camera.Width||y>camera.Height)continue;
+            if(x+size<0||y+size<0||x>camera.Width||y>camera.Height||!Seen((int)s.X,(int)s.Y))continue;
             dc.DrawImage(s.Frames[elapsed/s.Period%s.Frames.Length],new Rect(Math.Round(x),Math.Round(y),Math.Round(x+size)-Math.Round(x),Math.Round(y+size)-Math.Round(y)));
         }
+        DrawMarkers(dc,origin,size);
     }
 }
 

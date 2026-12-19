@@ -32,6 +32,9 @@ internal static class SelfTest
     public static async Task RunAsync()
     {
         var tests = new List<string>();
+        ClientData.Test(Check);
+        ActorArchive.Test(Check);
+        await UpdaterTests.Run(Check);
         await EventContinuityTests.Run(Check);
         SessionEndTests.CheckCasts(Check);
         void Check(bool condition, string name) { if (!condition) throw new Exception("FAIL: " + name); tests.Add("PASS: " + name); }
@@ -317,7 +320,7 @@ internal static class SelfTest
         const string email = "remember@example.invalid", password = "mock-password!";
         const string session = """{"accessToken":"token","refreshToken":"refresh","accessTokenExpiresAt":"2099-01-01T00:00:00Z"}""";
         int loginCount = 0, mfaCount = 0, rosterCount = 0, logoutCount = 0;
-        bool requireMfa = true, rejectLogin = false, offline = false, selectedHero=false;
+        bool requireMfa = true, expiredMfa = false, rejectLogin = false, offline = false, selectedHero=false;
         FakeHandler Handler() => new() { Handle = async req =>
         {
             switch (req.RequestUri!.AbsolutePath)
@@ -329,6 +332,7 @@ internal static class SelfTest
                     check(login.Str("email") == email && login.Str("password") == password, "remembered login uses existing server credentials and endpoint");
                     if (offline) throw new HttpRequestException(HttpRequestError.NameResolutionError, "Network unavailable");
                     if (rejectLogin) return new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("{}") };
+                    if (expiredMfa) return Json("""{"requiresMfa":true,"challengeToken":"old","expiresAt":"2000-01-01T00:00:00Z"}""");
                     return Json(requireMfa ? """{"requiresMfa":true,"challengeToken":"server-challenge"}""" : session);
                 case "/api/auth/login/mfa":
                     mfaCount++;
@@ -390,6 +394,19 @@ internal static class SelfTest
             check(loginCount == priorLogins + 1 && Named<TextBox>(window, "LoginEmail").Text == email && Nodes(window).OfType<PasswordBox>().Single().Password.Length == 0, "MFA back returns to manual login without displaying saved password or looping");
             api.ClearSession();
         }
+        expiredMfa = true;
+        using (var api = new GameApi("https://test.invalid", Handler(), "test-device"))
+        {
+            var window = new MainWindow(api, testCredentials: vault);
+            var priorLogins = loginCount; var priorMfa = mfaCount;
+            await window.ShowLoginAsync(reconnect: true);
+            Named<PasswordBox>(window, "MfaCode").Password = "123456";
+            Click(Named<Button>(window, "MfaVerify"));
+            check(mfaCount == priorMfa && loginCount == priorLogins + 1 && vault.Value != null &&
+                Named<TextBox>(window, "LoginEmail").Text == email && Named<TextBlock>(window, "LoginStatus").Text.Contains("expired"),
+                "expired MFA returns to manual sign-in without posting a code, deleting the saved password or reconnecting");
+        }
+        expiredMfa = false;
         requireMfa = false;
         using (var api = new GameApi("https://test.invalid", Handler(), "test-device"))
         {

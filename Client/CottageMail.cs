@@ -34,6 +34,7 @@ public sealed partial class MainWindow
     }
     void RenderMailFolder(IndoorView view,JsonNode data,string folder){
         bool inbox=folder=="inbox";
+        if(inbox&&!preview)ApplyInbox(data);
         var form=new WindowForm(catalog,"ui242");
         var list=new StackPanel();
         var tabs=form.Bind(new UniformGrid{Columns=2},"tabs");

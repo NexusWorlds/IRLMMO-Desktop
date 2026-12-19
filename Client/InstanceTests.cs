@@ -24,7 +24,7 @@ public sealed partial class MainWindow
         var n=PreviewInstance();n["instanceId"]="preview-hall";n["activeFloorPlanDefinitionKey"]=IndoorScene.GuildPlan;
         n["zoneKey"]="front_yard";n["floorId"]="front_yard";n["positionYCm"]=-1480;return n;
     }
-    static JsonNode HallSnapshot()=>JsonNode.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"Content","guild-hall-v1.json")))!;
+    static JsonNode HallSnapshot()=>JsonNode.Parse(ClientData.Text("guild-hall-v1.json"))!;
     static void LoadPreview(IndoorView view){
         if(view.Cottage){LoadPreviewCottage(view);return;}
         if(view.Hall){

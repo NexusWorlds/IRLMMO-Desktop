@@ -72,6 +72,7 @@ internal sealed partial class IndoorView
     HashSet<string>? activeHires;
     internal IEnumerable<string> AssistantIds=>followers.Keys;
     internal bool OnFloor(string id)=>followers.ContainsKey(id)||guests.ContainsKey(id);
+    internal void ResetTrails(){trails.Clear();roomTracks.Clear();}
     internal void ApplyDungeon(JsonNode state,bool partyFromRun=true){
         var map=Scene!.Dungeon!;
         if(state is JsonObject row&&row.ContainsKey("quest")){
@@ -103,7 +104,7 @@ internal sealed partial class IndoorView
                 g.ClassPet=RoomPet(member,true,g.ClassPet);
                 facings[id]=member.Num("facingDegrees");
                 g.Right=facings[id] is >=0 and <180;
-                if(g.To!=pos){g.From=g.At(Environment.TickCount64);g.To=pos;g.Changed=Environment.TickCount64;}
+                if(g.To!=pos){g.From=(pos-g.To).Length>210?pos:g.At(Environment.TickCount64);g.To=pos;g.Changed=Environment.TickCount64;}
             }
             foreach(var id in guests.Keys.Except(seen).ToArray()){guests.Remove(id);trails.Remove(id);facings.Remove(id);}
         }
@@ -167,7 +168,7 @@ internal sealed partial class IndoorView
         dungeonTargets.Clear();
         foreach(var n in map.Objects.Where(n=>n.Int("kind") is 0 or 1)){
             var id=n.Str("id");
-            if(map.Defeated.Contains(id)||!map.Content.TryGetValue(n.Str("contentId"),out var record))continue;
+            if(!map.Seen(n.At("cell").Int("x"),n.At("cell").Int("y"))||map.Defeated.Contains(id)||!map.Content.TryGetValue(n.Str("contentId"),out var record))continue;
             Point foot=camera.Screen(map.Anchor(n));
             bool npc=n.Int("kind")==1;
             double scale=npc?1:Math.Clamp(n.Num("scale",1),.1,10);

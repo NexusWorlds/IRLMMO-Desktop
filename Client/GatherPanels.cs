@@ -74,8 +74,8 @@ public sealed partial class MainWindow
             host.held.Clear();host.tradePrompt=screen;host.promptDismissed=closed;
             host.root.Children.Add(screen);Panel.SetZIndex(screen,1570);
         }
-        void Work(GatherSite site,Action<JsonObject> complete){
-            bool mine=site.Mining;
+        void Work(GatherSite site,Action<JsonObject> complete)=>Work(site.Mining,complete);
+        internal void Work(bool mine,Action<JsonObject> complete){
             var close=Button("×",host.CloseTradePrompt);close.Width=46;close.Height=44;close.Margin=new Thickness(0);
             DockPanel.SetDock(close,Dock.Right);
             var header=new DockPanel();
@@ -104,8 +104,8 @@ public sealed partial class MainWindow
             "manganite_ore" or "chromite_ore" or "graveiron_ore"=>"inventory.material.ore."+item[..^4],
             _=>"inventory.fallback.material"
         };
-        internal void Receipt(GatherSite site,JsonNode reward,bool replay){
-            bool mine=site.Mining;
+        internal void Receipt(GatherSite site,JsonNode reward,bool replay)=>Receipt(site.Mining,reward,replay,site);
+        internal void Receipt(bool mine,JsonNode reward,bool replay,GatherSite? site=null){
             var score=reward.At("interactionScore");
             var skill=reward.At("professionProgression");
             string gold=mine?"#F5B570":"#FFE193";
@@ -116,7 +116,7 @@ public sealed partial class MainWindow
             if(yields.Length==0)yields=[reward];
             foreach(var item in yields){
                 string id=item.Str("itemDefinitionId"),key=Icon(id);
-                var name=id==site.Item?site.ItemName:EquipmentRequirements.Humanize(id);
+                var name=site!=null&&id==site.Item?site.ItemName:EquipmentRequirements.Humanize(id);
                 int qty=item.Int("quantityAwarded",item.Int("itemQuantityAwarded"));
                 var row=new DockPanel{Margin=new Thickness(6,4,6,4)};
                 var border=ItemFrameColor(new JsonObject{["itemDefinitionId"]=id,["iconKey"]=key,["category"]="crafting_material"});

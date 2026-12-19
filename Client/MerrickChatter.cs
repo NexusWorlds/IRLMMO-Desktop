@@ -30,7 +30,7 @@ internal sealed class MerrickChatter
     static int Hash(string value){int h=0;foreach(char c in value)h=unchecked(31*h+c);return h;}
     static int Mod(long n,int count)=>(int)((n%count+count)%count);
     internal static readonly Dictionary<string,string[]> Lines=JsonSerializer.Deserialize<Dictionary<string,string[]>>(
-        File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"Content","MerrickLines.json")))!;
+        ClientData.Text("MerrickLines.json"))!;
     readonly Dictionary<string,string[]> choices=new();
     readonly DateTimeOffset opened;
     readonly string room;

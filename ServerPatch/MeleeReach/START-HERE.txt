@@ -1,0 +1,30 @@
+IRLMMO melee targeting fix for Android 687 and Windows 0.0.93
+
+On the GameServer PC, extract this folder outside the server repository.
+Double-click Install-and-test.cmd. It checks the source, backs up changed
+files beside the repository, runs the full server tests and builds the API.
+If tests or compilation fail it restores the files changed by that run.
+After success choose Y to rebuild and restart only the API. This briefly
+disconnects players. Wait for "GameServer API is ready."
+Choosing N leaves the running service unchanged. Run the same launcher
+again when ready. It is safe to recheck the same source.
+
+Expected paths on this PC
+D:\IRLMMO\IRLMMO.GameServer
+D:\IRLMMO\IRLMMO.GameServer\deploy\.env
+D:\IRLMMO\discord-private.env
+The installer uses the existing .NET 10 SDK and Docker Compose on the server.
+
+Close and reopen both clients to refresh ability definitions. In a fresh
+two-enemy encounter, try Steady Strike on the lower skeleton while the
+upper one is alive, switch to the other, queue an attack, then finish
+the surviving enemy. Either attack order should work. Attack eligibility,
+encounter protections and the selected target ID are still checked.
+No migrations, release policy changes or content pack changes are needed.
+
+The source patch adds CombatStrikeReach.cs and CombatStrikeReachTests.cs.
+It updates CombatSessionService.TargetValidation.cs, CombatEndpoints.cs
+and AbilityCurrentValueProjectionPolicy.cs. To undo this patch use the
+backups printed by the first install for the three modified files, remove
+only the two files added by this patch, then rebuild and restart the API.
+Preserve any edits you made afterwards.

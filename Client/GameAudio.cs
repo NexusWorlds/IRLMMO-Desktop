@@ -1,15 +1,13 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Windows.Media;
 
 namespace IRLMMO.Desktop;
 
 internal static class AndroidPresentation
 {
-    internal static readonly string Root=Path.Combine(AppContext.BaseDirectory,"Content");
-    internal static readonly JsonNode Data=JsonNode.Parse(File.ReadAllText(Path.Combine(Root,"combat-presentation.json")))!;
-    internal static string Audio(string key)=>Path.Combine(Root,"audio",key);
+    internal static readonly string Root=Path.Combine(ClientSettings.Installation, "Content");
+    internal static readonly JsonNode Data=JsonNode.Parse(ClientData.Text("combat-presentation.json"))!;
 }
 
 internal sealed class GameAudio : IDisposable
@@ -18,15 +16,14 @@ internal sealed class GameAudio : IDisposable
     readonly string file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"IRLMMO.Desktop","sound.json");
     readonly int[] levels=[100,100,70,35,100];
     readonly CueMixer mixer=new();
-    readonly MediaPlayer music=new();
+    readonly PackedMusic music=new();
     readonly bool enabled;
-    bool active=true,completed,disposed;
+    bool active=true,disposed;
     string track="";
     public GameAudio(bool enabled){
         this.enabled=enabled;if(!enabled)return;
         try{if(JsonSerializer.Deserialize<int[]>(File.ReadAllText(file)) is {Length:5} saved)for(int i=0;i<5;i++)levels[i]=Math.Clamp(saved[i],0,100);}catch(Exception ex) when(ex is IOException or JsonException or UnauthorizedAccessException){}
         ApplyEffects();
-        music.MediaEnded+=(_,_)=>{if(track is "music_battle_victory" or "music_battle_failure"){completed=true;return;}if(active&&track.Length>0){music.Position=TimeSpan.Zero;music.Play();}};
     }
     internal int Level(int index)=>levels[index];
     internal void Set(int index,int value){levels[index]=Math.Clamp(value,0,100);if(!enabled)return;ApplyEffects();ApplyMusic();try{Directory.CreateDirectory(Path.GetDirectoryName(file)!);File.WriteAllText(file,JsonSerializer.Serialize(levels));}catch(Exception ex)when(ex is IOException or UnauthorizedAccessException){}}
@@ -41,12 +38,13 @@ internal sealed class GameAudio : IDisposable
         mixer.SetVolume(CueBus.World,Volume(CueBus.World));
     }
     internal void Active(bool value){active=value;if(!active)mixer.Clear();ApplyMusic();}
-    void ApplyMusic(){if(!enabled||disposed||track.Length==0)return;music.Volume=MusicTrim*Master*Math.Sqrt(levels[3]/100d);if(active&&music.Volume>0&&!completed)music.Play();else music.Pause();}
+    void ApplyMusic(){
+        if(enabled&&!disposed)music.Set(track,active?MusicTrim*Master*Math.Sqrt(levels[3]/100d):0);
+    }
     internal void Music(string name){
         if(!enabled||disposed||track==name)return;
-        music.Close();track=name;completed=false;if(name.Length==0)return;
-        var path=AndroidPresentation.Audio(name+".wav");if(!File.Exists(path))path=AndroidPresentation.Audio(name+".mp3");
-        music.Open(new Uri(path));ApplyMusic();
+        track=name;
+        ApplyMusic();
     }
     internal void WorldEffect(string key,int delay=0){
         if(!enabled||disposed||!active||key is not ("class_switch_warp" or "level_up" or "ritual_cinder_awakening" or "ritual_hollow_muster" or "gather_herb_swipe" or "gather_pickaxe_strike" or
@@ -68,5 +66,5 @@ internal sealed class GameAudio : IDisposable
         return worldEvent&&boss?"music_battle_event_boss":"music_battle_regular";
     }
     internal static bool Boss(string rank)=>rank.Trim().ToLowerInvariant().Replace(' ','_').Replace('-','_') is "boss" or "world_boss" or "dungeon_boss" or "raid_boss" or "mini_boss" or "miniboss" or "event_boss" or "world_event_boss";
-    public void Dispose(){disposed=true;music.Close();mixer.Dispose();}
+    public void Dispose(){disposed=true;music.Dispose();mixer.Dispose();}
 }

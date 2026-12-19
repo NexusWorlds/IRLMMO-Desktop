@@ -57,7 +57,10 @@ public sealed partial class MainWindow
                     VerticalAlignment=VerticalAlignment.Center,Text=m.At("currentHealth")==null||m.Num("maximumHealth")<=0?"HP --/--":$"HP {m.Num("currentHealth"):0}/{m.Num("maximumHealth"):0}"});
                 SharedUi.Put(card,bar,new Rect(49,hp?31:40,126,h));
             }
-            Mini(true,Color.FromRgb(151,30,31),Color.FromRgb(225,61,48));
+            bool low=m.At("currentHealth")!=null && m.Num("maximumHealth")>0 &&
+                m.Num("currentHealth")<=m.Num("maximumHealth")*.25;
+            if(low)Mini(true,Color.FromRgb(151,30,31),Color.FromRgb(225,61,48));
+            else Mini(true,Color.FromRgb(40,118,63),Color.FromRgb(72,197,119));
             if(m.Num("maximumResource")>0)switch(m.Str("resourceKey").Trim().ToLowerInvariant()){
                 case "mana": Mini(false,Color.FromRgb(38,83,166),Color.FromRgb(70,145,235));break;
                 case "corruption": Mini(false,Color.FromRgb(91,28,84),Color.FromRgb(211,58,75));break;

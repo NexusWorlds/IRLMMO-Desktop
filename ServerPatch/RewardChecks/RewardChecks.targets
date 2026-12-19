@@ -1,0 +1,5 @@
+<Project>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'IRLMMO.Tests'">
+    <Compile Include="$(MSBuildThisFileDirectory)RewardTransferChecks.cs" Link="RewardTransferChecks.cs" />
+  </ItemGroup>
+</Project>

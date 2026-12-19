@@ -11,7 +11,8 @@ namespace IRLMMO.Desktop;
 
 public sealed partial class MainWindow : Window
 {
-    private readonly UiCatalog catalog = new();
+    private readonly WindowsPacks.Resource<UiCatalog> catalogs = UiCatalog.ForLogin();
+    private UiCatalog catalog => catalogs.Value;
     private readonly ClientSettings settings = ClientSettings.Load();
     private readonly Grid root = new();
     private GameApi? api;
@@ -36,7 +37,7 @@ public sealed partial class MainWindow : Window
     private int worldGeneration;
     private bool sending, refreshingActors, preview, moved, fullScreen, presenceHealthy;
     private string? acceptedCell, actorRequestCell;
-    private readonly GameAudio audio;
+    private GameAudio audio;
     private LevelUpNotice? levelUp;
     private bool closing;
     private string updateStatus = "";
@@ -53,7 +54,7 @@ public sealed partial class MainWindow : Window
         audio = new GameAudio(persistLayout);
         layoutPreferences = persistLayout ? LayoutPreferences.Default : null;
         positions = layoutPreferences?.Load() ?? new();
-        Title = "IRLMMO Desktop · Alpha 0.0.76";
+        Title = $"IRLMMO Desktop - Alpha {UpdateCheck.Current}";
         Width = 1280; Height = 850; MinWidth = 850; MinHeight = 600;
         WindowStartupLocation = WindowStartupLocation.CenterScreen; WindowState = WindowState.Maximized;
         frame.Children.Add(root);
@@ -71,7 +72,12 @@ public sealed partial class MainWindow : Window
             e.Cancel = true; closing = true; appLifetime.Cancel();sessionTimer.Stop();
             progressTimer.Stop();FlushTime();
             try { await ExitWorldAsync(); await reportingTime; if (api != null) await api.LogoutAsync(); } catch { }
-            finally { api?.Dispose(); Close(); }
+            finally
+            {
+                api?.Dispose();
+                // Offline startup may finish cleanup synchronously. Let Closing unwind first.
+                if (!Dispatcher.HasShutdownStarted) _ = Dispatcher.BeginInvoke(new Action(Close));
+            }
         };
     }
     private static TextBlock Label(string text, double size = 14, Brush? color = null, bool bold = false)
@@ -124,18 +130,7 @@ public sealed partial class MainWindow : Window
     public async Task StartAsync(bool offlinePreview)
     {
         if (offlinePreview) { await EnterWorldAsync(true); return; }
-        var content = CenteredAccount("Checking for updates");
-        var status = Label("Preparing IRLMMO Desktop…", 14, muted);
-        var bar = new ProgressBar { Height = 12, IsIndeterminate = true, Margin = new Thickness(0, 18, 0, 12) };
-        content.Children.Add(bar); content.Children.Add(status);
-        content.Children.Add(Label("Desktop 0.0.76  •  Android baseline " + catalog.Baseline, 12, muted));
-        api ??= new GameApi(settings.ApiBaseUrl);
-        using var ct = CancellationTokenSource.CreateLinkedTokenSource(appLifetime.Token); ct.CancelAfter(TimeSpan.FromSeconds(9));
-        var result = await UpdateCheck.CheckAsync(api, settings, new Progress<string>(s => status.Text = s), ct.Token);
-        if (closing) return; updateStatus = result.Message;
-        bar.IsIndeterminate = false; bar.Value = 100; status.Text = result.Message;
-        if (result.AllowLogin) await ShowLoginAsync(reconnect: true);
-        else { content.Children.Add(Button("Retry", () => _ = StartAsync(false))); content.Children.Add(Button("Local preview", () => _ = EnterWorldAsync(true))); }
+        await RunUpdater();
     }
     private void Field(StackPanel s, string name, FrameworkElement control)
     {
@@ -150,6 +145,11 @@ public sealed partial class MainWindow : Window
             $"{stage}: the secure connection to {api?.BaseUri.Host} failed. Check the server certificate and Windows date/time.",
         HttpRequestException => $"{stage}: could not connect to {api?.BaseUri.Host}. Check your connection and try again.",
         OperationCanceledException => $"{stage}: the connection timed out. Please try again.",
+        ApiException { HasServerMessage: false, Status: System.Net.HttpStatusCode.Unauthorized } when stage == "Sign in failed" =>
+            "Sign-in was declined. Check your email and password and try again. (HTTP 401)",
+        ApiException { HasServerMessage: false, Status: System.Net.HttpStatusCode.TooManyRequests } =>
+            "Too many attempts. Wait a few minutes before trying again. (HTTP 429)",
+        ApiException { HasServerMessage: false } e => $"{stage}. {e.Message}",
         ApiException e => $"{stage}: {e.Message} (HTTP {(int)e.Status}{(string.IsNullOrWhiteSpace(e.Code) ? "" : $", {e.Code}")})",
         _ => $"{stage}: {ex.Message}"
     };
@@ -375,7 +375,7 @@ public sealed partial class MainWindow : Window
         var plus = Button("+", () => map.ChangeZoom(1)); var minus = Button("−", () => map.ChangeZoom(-1));
         map.DungeonLockChanged=locked=>plus.IsEnabled=minus.IsEnabled=!locked;
         foreach(var b in new[]{plus,minus}) { b.Margin=new Thickness(0);b.MinHeight=0;b.Padding=new Thickness(0);b.Background=Brushes.Transparent;b.BorderThickness=new Thickness(0);b.FontSize=zoomDesign.Num("font",24);b.Foreground=UiCatalog.Brush(zoomDesign,"ink","#FFE8B1");b.FontWeight=FontWeights.Bold;zoom.Children.Add(b); }
-        AddHud("hud_zoom", zoom, 0);
+        AddHud("hud_zoom", zoom, 0); BuildMailIndicator();
         mapStatus = Label("", 13, cream);
         var statusCard = Card(null, mapStatus, 8); Canvas.SetTop(statusCard, 12); Canvas.SetLeft(statusCard, 212); hud.Children.Add(statusCard);
         BuildSharedHudBar();SetupRecovery();InitializeDiscord();map.PlayerActions=RemoteActions;map.InspectPlayer=actor=>_=InspectSocialAsync(actor);
@@ -387,7 +387,7 @@ public sealed partial class MainWindow : Window
         var design = catalog.Node("WorldHud.editor.json", id);
         var frame = Card(design, content, padding); hudElements[frame] = id; hud!.Children.Add(frame);
     }
-    private void WorldResize(object sender, SizeChangedEventArgs e) { LayoutHud(); ClampAllPanels(); finder?.PlaceQueue(); }
+    private void WorldResize(object sender, SizeChangedEventArgs e) { LayoutHud(); ClampAllPanels(); finder?.PlaceQueue(); run?.PlaceRelease(); }
     // Keep the imported editor geometry as the authority for width, anchor
     // and neighbouring controls. The desktop has room for a square radar;
     // adapt its aspect ratio and tuck the aligned quest tracker below it.
@@ -397,6 +397,9 @@ public sealed partial class MainWindow : Window
         var frame=UiCatalog.Frame(catalog.Node(doc,id)!,w,h,band);
         if(frame is not {} r)return null;
         if(id=="hud_bar"){double width=Math.Min(w,PhoneW);return new Rect((w-width)/2,r.Y,width,r.Height);}
+        // The desktop zoom buttons touch the radar's left edge. Keep the mail circle just inside that corner.
+        if(id=="hud_mail"&&DesktopHudFrame(catalog,"hud_radar",w,h) is {} radar)
+            return new Rect(radar.Left,r.Top,r.Width,r.Height);
         if(id=="hud_radar")return new Rect(r.X,r.Y,r.Width,r.Width);
         if(id=="hud_tracker"&&UiCatalog.Frame(catalog.Node(doc,"hud_radar")!,w,h,band) is {} radarBox&&Math.Abs(r.Right-radarBox.Right)<2&&r.Y>=radarBox.Bottom-1){
             double gap=Math.Max(0,r.Y-radarBox.Bottom);
@@ -411,7 +414,7 @@ public sealed partial class MainWindow : Window
         var w = root.ActualWidth; var h = root.ActualHeight;
         foreach (var pair in hudElements)
         {
-            var r = DesktopHudFrame(catalog,pair.Value,w,h) ?? Rect.Empty; if(r.IsEmpty||indoor!=null&&pair.Value is "hud_radar" or "hud_zoom"){pair.Key.Visibility=Visibility.Collapsed;continue;} pair.Key.Visibility=pair.Value=="hud_party"&&!HasPartyHudMembers?Visibility.Collapsed:Visibility.Visible;
+            var r = DesktopHudFrame(catalog,pair.Value,w,h) ?? Rect.Empty; if(r.IsEmpty||pair.Value=="hud_mail"&&(indoor!=null||mailNotice=="")||indoor!=null&&pair.Value is "hud_radar" or "hud_zoom"){pair.Key.Visibility=Visibility.Collapsed;continue;} pair.Key.Visibility=pair.Value=="hud_party"&&!HasPartyHudMembers?Visibility.Collapsed:Visibility.Visible;
             if(pair.Value=="hud_party"&&petCard!=null&&DesktopHudFrame(catalog,"hud_pet",w,h) is {} pet&&r.IntersectsWith(pet)){
                 r.Y=pet.Bottom+4;
                 var bottom=DesktopHudFrame(catalog,"hud_bar",w,h)?.Top??h;
@@ -520,7 +523,7 @@ public sealed partial class MainWindow : Window
         mercs?.Tick(Environment.TickCount64);
         if(!preview){finder?.Tick(Environment.TickCount64);procedural?.Tick(Environment.TickCount64);fieldEvents?.Tick(Environment.TickCount64);}
         if(indoor==null)RecoveryTick();chat?.Tick();MultiplayerTick();LessonTick();
-        if (!preview){_ = RefreshWorldVitalsAsync();_ = RefreshQuestsAsync();_ = RefreshGoldAsync();_ = RefreshSocialStateAsync();}
+        if (!preview){_ = RefreshWorldVitalsAsync();_ = RefreshMailIndicator();_ = RefreshQuestsAsync();_ = RefreshGoldAsync();_ = RefreshSocialStateAsync();}
         var now = DateTime.UtcNow;
         if(indoor!=null){
             bool walk=!viewingHousing&&!changingFloor&&!panels.ContainsKey("Guild")&&IsActive&&!TextInputFocused&&!CombatOwnsInput&&tradePrompt==null&&lanternDialog==null&&!panels.ContainsKey("NPC");
@@ -637,7 +640,7 @@ public sealed partial class MainWindow : Window
         layoutPreferences?.Save(positions);
         CompositionTarget.Rendering-=MovementFrame;
         worldGeneration++; movementTimer.Stop(); held.Clear(); worldLifetime?.Cancel();await StopRoom();await stoppingDiscord; worldLifetime?.Dispose(); worldLifetime = null;
-        await StopCombatAsync(); ResetSocialState(); ResetGoldHud();
+        await StopCombatAsync(); ResetSocialState(); ResetGoldHud(); ResetMailIndicator();
         npcTarget=null;npcObjective=null;npcBusy=false;gameplayBusy=false;questApi = null; quests = null; questBusy = false; questBody = null; questTracker = null; playerHud = null;
         root.SizeChanged -= WorldResize;
         map?.Dispose(); map = null; radar = null; movement = null; retryReturn=DateTime.MaxValue; checkingReturn = sending = refreshingActors = false; acceptedCell=actorRequestCell=null;
@@ -663,7 +666,9 @@ public sealed partial class MainWindow : Window
             for(int i=0;i<VisualTreeHelper.GetChildrenCount(node);i++)
                 foreach(var child in VisualAvatars(VisualTreeHelper.GetChild(node,i)))yield return child;
         }
+        CheckUpdater(Render);
         ShowLogin(); Render("smoke-login.png", 1440, 900);
+        await CheckMfaRejection(Render,Descendants);
         await CheckEndedSessionAsync(Render,Descendants);
         await CheckGameHome(Render,Descendants);
         await CheckSecurity(Render,Descendants);
@@ -682,6 +687,20 @@ public sealed partial class MainWindow : Window
         root.Measure(new Size(1440, 900)); root.Arrange(new Rect(0, 0, 1440, 900)); LayoutHud();
         await map!.PrimeTerrainAsync(1440,900);
         Render("smoke-world.png", 1440, 900);
+        if(mailIndicator==null||mailIndicator.Visibility!=Visibility.Collapsed||catalog.Art("home_service_mailbox_v1")==null)
+            throw new InvalidOperationException("Mail HUD must start hidden with packed mailbox art.");
+        ApplyInbox(PreviewMail());LayoutHud();
+        Render("smoke-world-mail.png",1440,900);
+        if(mailCount?.Text!="1"||mailIndicator.Visibility!=Visibility.Visible||
+            Math.Abs(Canvas.GetLeft(mailIndicator)-DesktopHudFrame(catalog,"hud_radar",1440,900)!.Value.Left)>1)
+            throw new InvalidOperationException("Unread mailbox missing from radar corner.");
+        ApplyInbox(JsonNode.Parse("""{"unreadCount":0,"messages":[{"hasUnclaimedValue":true}]}""")!);
+        if(mailCount.Text!="!"||!mailNotice.Contains("Gold"))throw new InvalidOperationException("Unclaimed mail badge missing.");
+        Render("smoke-world-mail-value.png",1440,900);
+        ApplyInbox(JsonNode.Parse("""{"unreadCount":100}""")!);
+        if(mailCount.Text!="99+")throw new InvalidOperationException("Unread badge cap.");
+        ApplyInbox(JsonNode.Parse("""{"unreadCount":0,"messages":[]}""")!);LayoutHud();
+        if(mailIndicator.Visibility!=Visibility.Collapsed)throw new InvalidOperationException("Empty badge survived resize.");
         await CheckGearAliases(Render,false);
         await CheckProgressLessons(Render);
         await CheckTraining(Render);
@@ -798,6 +817,36 @@ public sealed partial class MainWindow : Window
         await CheckBosses(Render);
         OpenPreviewCombat();root.Measure(new Size(1440,900));root.Arrange(new Rect(0,0,1440,900));root.UpdateLayout();
         foreach(var avatar in VisualAvatars(combatOverlay!))await avatar.PrimeAsync();await Task.Delay(400);Render("smoke-combat.png",1440,900);
+        var priorFight=combatSnapshot!;
+        var petFocus=priorFight.DeepClone();
+        var focusBird=petFocus.Rows("participants").First(p=>p.Str("participantId")=="bird");
+        focusBird["focusTargetParticipantId"]="local";
+        var focusCast=petFocus.Rows("actions").First();
+        focusCast["targetParticipantId"]="wolf";
+        focusCast["committedAt"]=DateTimeOffset.UtcNow.ToString("O");
+        focusCast["resolvesAt"]=DateTimeOffset.UtcNow.AddSeconds(12).ToString("O");
+        combatSnapshot=petFocus; // Keep the periodic HUD refresh on the same fixture.
+        combatView!.Update(petFocus,"bird","","",true,false);
+        root.UpdateLayout();
+        var focusSprite=Descendants(combatView).OfType<CreatureBattleSprite>().Single(x=>Equals(x.Tag,"focus.pet.wolf"));
+        for(int attempt=0;attempt<40&&!focusSprite.HasFrame;attempt++){
+            await Task.Delay(50);
+            var probe=new System.Windows.Media.Imaging.RenderTargetBitmap(40,40,96,96,PixelFormats.Pbgra32);
+            probe.Render(focusSprite);
+        }
+        if(!focusSprite.HasFrame||focusSprite.ActualWidth<26)throw new InvalidOperationException("Pet cast portrait has no visible frame.");
+        Render("smoke-combat-pet-focus.png",1440,900);
+        if(!Descendants(combatView).OfType<TextBlock>().Any(t=>t.Text=="Wolf"&&
+            t.TranslatePoint(new Point(t.ActualWidth/2,t.ActualHeight/2),focusSprite) is {Y: <0 and >-24} relative&&
+            Math.Abs(relative.X-focusSprite.ActualWidth/2)<6))
+            throw new InvalidOperationException("Pet target caption is outside the focus row.");
+        focusCast["status"]="resolved";focusBird["focusTargetParticipantId"]="wolf";
+        combatView.Update(petFocus,"bird","","",true,false);
+        if(!Descendants(combatView).Contains(focusSprite))throw new InvalidOperationException("Pet aggro did not retain the portrait.");
+        focusBird["focusTargetParticipantId"]="local";
+        combatView.Update(petFocus,"bird","","",true,false);
+        if(Descendants(combatView).Contains(focusSprite))throw new InvalidOperationException("Stale pet focus after a switch.");
+        combatSnapshot=priorFight;RefreshCombatPresentation();
         await ReplayFeedbackAsync(Render,()=>Descendants(combatOverlay!).OfType<Button>().Any(b=>b.IsEnabled&&Equals(b.Content,"RELEASE TO THE VEIL")));
         foreach(var avatar in VisualAvatars(combatOverlay!))await avatar.PrimeAsync();
         if(combatSnapshot==null||!CombatOwnsInput||!VisualAvatars(combatOverlay!).Any(a=>a.HasFrame))throw new InvalidOperationException("Combat animation or modal input did not initialize.");

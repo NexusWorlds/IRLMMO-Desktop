@@ -105,7 +105,7 @@ public sealed partial class MainWindow
         FrameworkElement? Tagged(DependencyObject? scope,string tag)=>TutorialParts(scope).FirstOrDefault(e=>Equals(e.Tag,tag));
         if(source==null)return key switch{
             "world_bar"=>hudBar,"world_status"=>playerHud,"world_portrait"=>TutorialParts(playerHud).OfType<AnimatedAvatar>().FirstOrDefault(),
-            "world_radar"=>radar,"world_tracker" when quests?.Tracked.Count>0=>questTracker,
+            "world_radar"=>radar,"world_mail"=>mailIndicator is {Visibility:Visibility.Visible}?mailIndicator:null,"world_tracker" when quests?.Tracked.Count>0=>questTracker,
             "world_zoom"=>hudElements.FirstOrDefault(p=>p.Value=="hud_zoom").Key,
             "house_location"=>Tagged(hudBar,"hud.location"),"house_bag"=>Tagged(hudBar,"hud.inventory"),
             "world_character" or "world_inventory" or "world_objective" or "world_social" or "world_location" or "world_system"=>Tagged(hudBar,"hud."+key[6..]),

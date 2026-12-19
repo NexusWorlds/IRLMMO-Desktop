@@ -33,7 +33,7 @@ internal sealed class CombatFeedback:FrameworkElement
             }
         }
         Artwork Decode(){
-            using var stream=File.OpenRead(Path.Combine(AndroidPresentation.Root,spec.Str("file")));
+            using var stream=CombatEffectPack.Installed.Open(spec.Str("file"));
             var image=UiCatalog.Decode(stream);
             int w=spec.Int("width"),h=spec.Int("height"),cols=spec.Int("cols");
             BitmapSource[] Crop(bool bubble)=>Enumerable.Range(0,Count).Select(i=>{
@@ -52,7 +52,9 @@ internal sealed class CombatFeedback:FrameworkElement
             return new Artwork(frames,bubbles,cost,Environment.TickCount64);
         }
     }
-    internal static readonly Dictionary<string,Sheet> Sheets=AndroidPresentation.Data["sheets"]!.AsObject().ToDictionary(k=>k.Key,k=>new Sheet(k.Key,k.Value!));
+    static readonly WindowsPacks.Resource<Dictionary<string,Sheet>> sheets = new(_ =>
+        AndroidPresentation.Data["sheets"]!.AsObject().ToDictionary(k=>k.Key,k=>new Sheet(k.Key,k.Value!)));
+    internal static Dictionary<string,Sheet> Sheets => sheets.Value;
     sealed record VisualCue(Sheet Sheet,Point At,long Requested,int Delay,Brush? Tint,bool Mirror,string Key,bool Static){
         internal Point? Destination {get;init;}
         internal readonly Task<Artwork> Art=Sheet.Load();

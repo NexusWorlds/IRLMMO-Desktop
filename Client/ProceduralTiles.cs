@@ -12,13 +12,13 @@ internal sealed partial class WorldMap
 {
     sealed partial class StoneTiles
     {
-        static readonly string Folder=Path.Combine(AppContext.BaseDirectory,"Content","dungeon_tilesets","stone_dungeon_01");
-        readonly JsonNode manifest=JsonNode.Parse(File.ReadAllText(Path.Combine(Folder,"tileset.json")))!;
+        readonly JsonNode manifest=JsonNode.Parse(ClientData.Text("dungeon_tilesets/stone_dungeon_01/tileset.json"))!;
         readonly List<Dictionary<string,(BitmapSource Tile,int Weight)[]>> families=[];
         internal StoneTiles(){
             int w=manifest.Int("sourceTileWidthPx"),h=manifest.Int("sourceTileHeightPx"),cols=manifest.Int("atlasColumns");
             foreach(var family in manifest.Rows("families")){
-                var atlas=new BitmapImage(new Uri(Path.Combine(Folder,Path.GetFileName(family.Str("atlas")))));
+                using var stream=MediaArchive.Open("dungeon_tilesets/stone_dungeon_01/"+Path.GetFileName(family.Str("atlas")));
+                var atlas=UiCatalog.Decode(stream);
                 atlases.Add(new FormatConvertedBitmap(atlas,PixelFormats.Pbgra32,null,0));
                 var roles=new Dictionary<string,(BitmapSource,int)[]>();
                 foreach(string role in new[]{"baseFloor","damagedFloor","featurePattern","wallOuter","wallInner","wallOuterCorner","wallInnerCorner"}){
@@ -92,7 +92,7 @@ internal sealed partial class WorldMap
         }
     }
 
-    static readonly Lazy<StoneTiles> Tiles=new(()=>new StoneTiles());
+    static readonly WindowsPacks.Resource<StoneTiles> Tiles=new(_=>new StoneTiles());
     DrawingGroup? dungeonDrawing;
     GeoPoint drawingOrigin;
     DrawingGroup BuildFloor(JsonNode definition){

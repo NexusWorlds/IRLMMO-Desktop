@@ -9,6 +9,44 @@ namespace IRLMMO.Desktop;
 
 public sealed partial class MainWindow
 {
+    async Task CheckMfaRejection(Action<string,int,int> render,Func<DependencyObject,IEnumerable<DependencyObject>> descendants)
+    {
+        var previous=api;
+        int calls=0;
+        var fake=new SelfTest.FakeHandler { Handle=request=>{
+            calls++;
+            if(request.RequestUri!.AbsolutePath!="/api/auth/login/mfa") throw new InvalidOperationException("Unexpected MFA request");
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.Unauthorized));
+        }};
+        using var client=new GameApi("https://test.invalid",fake,"offline-mfa");
+        try
+        {
+            api=client;
+            ShowMfa("challenge","",null,"rowan@example.invalid",DateTimeOffset.UtcNow.AddMinutes(2));
+            var field=descendants(root).OfType<PasswordBox>().Single(x=>x.Name=="MfaCode");
+            var submit=descendants(root).OfType<Button>().Single(x=>x.Name=="MfaVerify");
+            var status=descendants(root).OfType<TextBlock>().Single(x=>x.Name=="MfaStatus");
+            submit.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            if(calls!=0 || !status.Text.Contains("Enter")) throw new InvalidOperationException("Empty MFA submission");
+            root.Measure(new Size(850,560));root.Arrange(new Rect(0,0,850,560));root.UpdateLayout();
+            field.Password="111111";
+            submit.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            for(int i=0;i<100&&!submit.IsEnabled;i++) await Task.Delay(10);
+            if(calls!=1 || !submit.IsEnabled || field.Password.Length!=0 || status.Text.Split("HTTP 401").Length!=2 ||
+               !status.Text.Contains("fresh code") || !status.Text.Contains("Back to sign in"))
+                throw new InvalidOperationException("Bare MFA rejection needs one status, a clear retry and an empty code field.");
+            var scroll=descendants(root).OfType<ScrollViewer>().First();
+            scroll.ScrollToEnd();
+            render("smoke-mfa-rejected.png",850,560);
+            var footer=descendants(root).OfType<TextBlock>().Single(x=>x.Text=="Desktop "+UpdateCheck.Current);
+            var top=status.TranslatePoint(new Point(),root).Y;
+            var versionY=footer.TranslatePoint(new Point(),root).Y;
+            if(top<0 || status.ActualHeight<30 || top+status.ActualHeight>versionY || versionY+footer.ActualHeight>560.5)
+                throw new InvalidOperationException($"MFA status or version clipped at minimum size ({top}, {status.ActualHeight}, {versionY}).");
+        }
+        finally { api=previous; }
+    }
+
     async Task CheckSecurity(Action<string,int,int> render,Func<DependencyObject,IEnumerable<DependencyObject>> descendants){
         static void Check(bool ok,string note){if(!ok)throw new InvalidOperationException("Account security / "+note);}
         var saved=(api,assistantSession,assistantAccess,dungeonStaffSession,watchedApi);

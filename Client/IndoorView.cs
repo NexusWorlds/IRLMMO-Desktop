@@ -153,5 +153,6 @@ internal sealed partial class IndoorView : FrameworkElement
         }
         if(bar!=null)Draw(bar);
         DrawPartyNames(dc,visible,now);
+        room.Dungeon?.Radar(dc,catalog,ActualWidth,ActualHeight);
     }
 }

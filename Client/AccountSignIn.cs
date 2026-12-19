@@ -20,7 +20,7 @@ public sealed partial class MainWindow
 
     // Only the post-update launch path opts in to the automatic attempt; returning
     // from MFA, choosing another account, preview, or sign-out never launches one.
-    internal async Task ShowLoginAsync(bool reconnect = false, string notice = "")
+    internal async Task ShowLoginAsync(bool reconnect = false, string notice = "", string? prefillEmail = null)
     {
         ProgressCharacter("");
         if (closing) return;
@@ -33,7 +33,7 @@ public sealed partial class MainWindow
         string? savedEmail = saved?.Email;
 
         var s = CenteredAccount("Welcome back");
-        var email = new TextBox { Name = "LoginEmail", Text = savedEmail ?? "" };
+        var email = new TextBox { Name = "LoginEmail", Text = prefillEmail ?? savedEmail ?? "" };
         var password = new PasswordField(catalog.Node("Account.editor.json", "account4"), "Password");
         Field(s, "Email address", email); Field(s, "Password", password);
         var remember = new CheckBox { Name = "RememberSignIn", Content = "Remember sign-in on this PC", IsChecked = saved != null, Margin = new Thickness(0, 9, 0, 1), ToolTip = "Save the email and password to your Windows credentials. The server may still require MFA." };
@@ -84,7 +84,11 @@ public sealed partial class MainWindow
                 attempt.Token.ThrowIfCancellationRequested();
                 if (closing) return;
                 password.Clear();
-                if (login.Bool("requiresMfa")) ShowMfa(login.Str("challengeToken"), login.Str("message"), toRemember, address);
+                if (login.Bool("requiresMfa"))
+                {
+                    DateTimeOffset? expiry = DateTimeOffset.TryParse(login.Str("expiresAt"), out var time) ? time : null;
+                    ShowMfa(login.Str("challengeToken"), login.Str("message"), toRemember, address, expiry);
+                }
                 else
                 {
                     stage = "Could not load adventurers"; signIn.Content = "Loading adventurers…"; status.Text = "Signed in. Loading your account and adventurers…";
@@ -129,26 +133,36 @@ public sealed partial class MainWindow
         navigation.IsEnabledChanged += (_,_) => { create.IsEnabled = lost.IsEnabled = verifyEmail.IsEnabled = navigation.IsEnabled; };
         s.Children.Add(navigation);
         if (!string.IsNullOrWhiteSpace(updateStatus)) s.Children.Add(Label(updateStatus, 11, muted));
-        s.Children.Add(Label("Desktop 0.0.76  •  " + catalog.Baseline, 11, muted));
         var extras = new List<UIElement>(); if (credentialStore != null) extras.Add(remember); extras.Add(status); extras.Add(cancel); extras.Add(navigation); if(updateStatus.Length>0) extras.Add(Label(updateStatus,11,muted));
         RenderAccount("Sign in",s,new(){["account.field.email"]=email,["account.field.password"]=password,["account.do.signIn"]=signIn,["account.do.create"]=create,["account.do.forgot"]=lost,["account.do.verify"]=verifyEmail},null,extras.ToArray());
         email.Focus();
+        if (reconnect) UpdateCheck.LoginReady();
         if (reconnect && saved != null) await SubmitAsync(saved);
         saved = null;
     }
 
-    private void ShowMfa(string challenge, string message, RememberedCredentials? toRemember, string address)
+    private void ShowMfa(string challenge, string message, RememberedCredentials? toRemember, string address, DateTimeOffset? expiry)
     {
         var s = CenteredAccount("Authenticator verification");
         s.Children.Add(Label(string.IsNullOrWhiteSpace(message) ? "Enter an authenticator or recovery code." : message, 13, muted));
         var code = new PasswordBox { Name = "MfaCode" }; Field(s, "Verification code", code);
         var status = Label("", 13, cream); status.Name = "MfaStatus";
         var verify = Button("Verify", () => { }, true); verify.Name = "MfaVerify"; verify.IsDefault = true;
-        var back = Button("Back to sign in", () => { toRemember = null; code.Clear(); api!.ClearSession(); ShowLogin(); });
+        void Restart(string notice)
+        {
+            toRemember = null;
+            code.Clear();
+            api!.ClearSession();
+            _ = ShowLoginAsync(notice: notice, prefillEmail: address);
+        }
+        bool Expired() => expiry <= DateTimeOffset.UtcNow;
+        const string expired = "Your sign-in expired. Sign in again to start a new verification.";
+        var back = Button("Back to sign in", () => Restart(""));
         var verified = false;
         verify.Click += async (_, _) =>
         {
             if (!verify.IsEnabled || closing) return;
+            if (!verified && Expired()) { Restart(expired); return; }
             if (!verified && string.IsNullOrWhiteSpace(code.Password)) { status.Text = "Enter your verification code."; return; }
             verify.IsEnabled = code.IsEnabled = back.IsEnabled = false;
             status.Text = verified ? "Loading your adventurers…" : "Verifying with the game server…";
@@ -164,8 +178,17 @@ public sealed partial class MainWindow
                 await ShowGameHomeAsync(toRemember, appLifetime.Token);
                 toRemember = null;
             }
+            catch (ApiException ex) when (!verified && ex.Status == HttpStatusCode.Unauthorized)
+            {
+                if (closing) return;
+                if (Expired()) { Restart(expired); return; }
+                code.Clear();
+                var reason = ex.HasServerMessage ? ex.Message : "Verification was declined.";
+                status.Text = $"{reason} (HTTP 401) Try a fresh code. If it fails again, choose Back to sign in.";
+            }
             catch (Exception ex) { if (!closing) status.Text = AccountError(ex, verified ? "Could not load adventurers" : "Verification failed"); }
             finally { verify.IsEnabled = back.IsEnabled = true; code.IsEnabled = !verified; verify.Content = verified ? "Retry loading adventurers" : "Verify"; }
+            if (!verified && !closing) code.Focus();
         };
         s.Children.Add(verify); s.Children.Add(status); s.Children.Add(back); RenderAccount("Sign-in MFA",s,new(){["account.field.code"]=code,["account.do.confirm"]=verify,["account.do.back"]=back},new(){["account.field.lockedEmail"]=address,["account.field.lockedPassword"]="••••••••••••",["note47Body"]=string.IsNullOrWhiteSpace(message)?"Enter an authenticator or recovery code.":message},status); code.Focus();
     }
@@ -188,7 +211,7 @@ public sealed partial class MainWindow
             var notice = ForgetSavedSignIn();
             await ExitWorldAsync();
             try { if (api != null) await api.LogoutAsync(); } catch { api?.ClearSession(); }
-            await ShowLoginAsync(notice: notice);
+            await ReturnToLogin(notice);
         }
         finally { signingOut = false; }
     }

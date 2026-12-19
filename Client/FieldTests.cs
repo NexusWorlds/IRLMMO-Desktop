@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 
 namespace IRLMMO.Desktop;
 
@@ -106,6 +107,30 @@ public sealed partial class MainWindow
                 LayoutMerc();
                 foreach(var actor in descendants(hud!).OfType<AnimatedAvatar>().ToArray())await actor.PrimeAsync();
             }
+            var members=partyState!.At("party")!.At("members")!.AsArray();
+            var friend=members[0]!;
+            void CheckHealth(int index,double fill,Color start,Color end,string text){
+                var card=(Canvas)partyHud!.Children[index];
+                var hp=card.Children.OfType<Grid>().Single(g=>Canvas.GetTop(g)==31);
+                var brush=(LinearGradientBrush)((Border)hp.Children[1]).Background;
+                Check(brush.GradientStops[0].Color==start&&brush.GradientStops[1].Color==end,"party HP palette "+text);
+                Check(Math.Abs(hp.Children[1].Clip.Bounds.Width-126*fill)<.001,"party HP width "+text);
+                Check(hp.Children.OfType<TextBlock>().Single().Text==text,"party HP label "+text);
+            }
+            var green=Color.FromRgb(40,118,63);var bright=Color.FromRgb(72,197,119);
+            CheckHealth(0,0,green,bright,"HP --/--");
+            friend["currentHealth"]=200;friend["maximumHealth"]=200;
+            friend["resourceKey"]="mana";friend["currentResource"]=60;friend["maximumResource"]=100;
+            members.Add(JsonNode.Parse("""{"characterId":"second","displayName":"Rin","currentClassId":"dark_knight","currentHealth":50,"maximumHealth":200,"resourceKey":"corruption","currentResource":35,"maximumResource":100,"level":50,"effectiveAppearance":{"hairStyle":1}}"""));
+            RenderPartyHud();await PrimeCards();
+            CheckHealth(0,1,green,bright,"HP 200/200");
+            CheckHealth(1,.25,Color.FromRgb(151,30,31),Color.FromRgb(225,61,48),"HP 50/200");
+            Capture("party-health");
+            members[1]!["currentHealth"]=51;
+            RenderPartyHud();LayoutMerc();
+            CheckHealth(1,.255,green,bright,"HP 51/200");
+            members.RemoveAt(1);
+            RenderPartyHud();
             await PrimeCards();
             SelfActions();await fieldWork;Capture("cooldown");
             Check(descendants(petCard!).OfType<WorldMap.PetImage>().Single().Drawn,"first pet portrait");

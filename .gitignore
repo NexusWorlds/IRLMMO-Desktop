@@ -7,3 +7,5 @@ artifacts/
 Client/Content/
 *.user
 *.suo
+*.dpapi
+.irlmmo-windows-signing/

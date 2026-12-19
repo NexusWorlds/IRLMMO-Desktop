@@ -46,7 +46,7 @@ internal static class EventContinuityTests
         check(world.MovementBlock!=null,"current server encounter lock still blocks WASD");
 
         using var sprites=new CreatureSprites();
-        var entries=JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"Content","creatures","creature_visual_catalog.json"))).Rows("entries");
+        var entries=JsonNode.Parse(ClientData.Text("creatures/creature_visual_catalog.json")).Rows("entries");
         var keys=entries.Where(e=>e.Str("renderer")=="sprite_sheet"&&e.At("animations").At("idle")!=null)
             .Select(e=>e.Str("visualAssetKey")).Where(key=>key!="enemy.wolf.gray"&&key!="enemy.skeleton.warlord").Take(36);
         int loaded=0;
