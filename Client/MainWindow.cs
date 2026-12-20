@@ -181,17 +181,23 @@ public sealed partial class MainWindow : Window
         };
         var back = Button("Back to sign in", ShowLogin); s.Children.Add(submit); s.Children.Add(back); s.Children.Add(status); var bindings=new Dictionary<string,FrameworkElement>{["account.field.email"]=email,["account.do.back"]=back}; if(mode=="Create account"){bindings["account.field.name"]=name;bindings["account.field.newPassword"]=password;bindings["account.field.confirmation"]=confirm;bindings["account.do.register"]=submit;}else {bindings[mode=="Lost password"?"account.do.reset":"account.do.resend"]=submit;submit.Content=mode=="Lost password"?"Send reset link":"Resend confirmation";} RenderAccount(mode,s,bindings,null,status);
     }
-    private async Task ShowGameHomeAsync(RememberedCredentials? remember = null, CancellationToken ct = default,bool choose=false)
+    private async Task ShowGameHomeAsync(RememberedCredentials? remember = null, CancellationToken ct = default,bool choose=false,bool afterLogin=false)
     {
         var account = await api!.GetAsync("/api/auth/me", ct);
         if (!account.Bool("emailConfirmed")) { api.ClearSession(); throw new InvalidOperationException("Confirm your email before entering the game."); }
+        if(afterLogin&&account.At("staffInvitation") is {} invite&&invite.Str("id")!=""){
+            ct.ThrowIfCancellationRequested();
+            if(closing)return;
+            security=new AccountSecurity(this,api,account,new JsonObject());
+            security.Invitation(invite,remember);
+            return;
+        }
         var roster = await api.GetAsync("/api/game/characters", ct);
         ct.ThrowIfCancellationRequested();
         if (closing) return;
         if(!api.IsOfflineFixture&&api.SignedIn&&api.UserId!=""&&roster.Str("userId",api.UserId)==api.UserId)
             new HeroDeletion(api).Reconcile(roster);
         assistantSession=api.SessionId;assistantAccess=AssistantAccess.From(account,api.SessionId);
-        dungeonStaffSession=VerifiedDungeonStaff(account,api.SessionId)?api.SessionId:"";
         var rememberWarning = "";
         if (remember != null)
         {
@@ -233,7 +239,7 @@ public sealed partial class MainWindow : Window
         }
         RenderRoster(roster,account,entries,status,Back);
     }
-    private async Task EnterWorldAsync(bool local,JsonNode? instance=null,DungeonRun? dungeon=null)
+    private async Task EnterWorldAsync(bool local,JsonNode? instance=null,DungeonRun? dungeon=null,JsonNode? initialParty=null)
     {
         var carry=!local&&!preview&&map?.OwnerId==MyCharacterId;
         var companion=carry?map?.ActiveCompanion:null;
@@ -243,7 +249,7 @@ public sealed partial class MainWindow : Window
         worldLifetime = new CancellationTokenSource();
         var ct = worldLifetime.Token;
         var initialMovement = new Movement(new GeoPoint(48.4284, -123.3656),local?double.PositiveInfinity:OutdoorPosition.RadiusMeters);
-        if(dungeon!=null){run=dungeon;instance=dungeon.Instance;}
+        if(dungeon!=null){run=dungeon;instance=dungeon.Instance;partyState=initialParty;}
         else if (preview)
         {
             api?.ClearSession();
@@ -291,7 +297,7 @@ public sealed partial class MainWindow : Window
             map.ActiveClassPet=classPet;
             map.ApplyPetSheet(sheet);
         }
-        if(instance!=null)BuildRoom(instance);
+        if(instance!=null){BuildRoom(instance);if(initialParty!=null)RenderPartyHud();}
         else{
             if(world?.ResumedVillage is {} resumed)BindVillage(resumed);
             await map!.PrimeAsync();
@@ -672,6 +678,7 @@ public sealed partial class MainWindow : Window
         await CheckEndedSessionAsync(Render,Descendants);
         await CheckGameHome(Render,Descendants);
         await CheckSecurity(Render,Descendants);
+        await CheckStaffInvitation(Render,Descendants);
         await CheckHeroes(Render,Descendants);
         RenderRoster(new JsonObject(),new JsonObject(),[],Label(""),()=>{});
         Render("smoke-empty-roster.png",1440,900);

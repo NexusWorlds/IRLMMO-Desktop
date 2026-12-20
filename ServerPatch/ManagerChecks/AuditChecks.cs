@@ -7,7 +7,7 @@ using ReleaseManager;
 
 internal static class AuditChecks
 {
-    internal static async Task Run(string folder,Action<bool,string> check)
+    internal static async Task<AuditResult> Run(string folder,Action<bool,string> check)
     {
         foreach(var code in new[]{"NU1900","NU1902","NU1903","NU1904","NU1905"})
             check(!ServerAudit.Evaluate(0,"warning "+code,"7|7|0",7).Passed,code+" blocks publication");
@@ -79,6 +79,7 @@ internal static class AuditChecks
             check(!missing.Passed&&missing.Summary=="Scan incomplete","real SDK rejects an unavailable vulnerability database after a clean scan");
             check(!Directory.EnumerateDirectories(Path.Combine(server,"server"),"obj",SearchOption.AllDirectories).Any(),
                 "scan keeps generated project outputs outside server source");
+            return clear;
         }
         finally
         {

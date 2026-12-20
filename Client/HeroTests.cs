@@ -13,7 +13,7 @@ public sealed partial class MainWindow
 {
     async Task CheckHeroes(Action<string,int,int> render,Func<DependencyObject,IEnumerable<DependencyObject>> descendants){
         static void Check(bool ok,string reason){if(!ok)throw new InvalidOperationException("Adventurers / "+reason);}
-        var before=(api,assistantSession,assistantAccess,dungeonStaffSession,character,sheet);
+        var before=(api,assistantSession,assistantAccess,character,sheet);
         var fake=new SelfTest.FakeHandler();
         using var client=new GameApi("https://test.invalid",fake,"hero-preview");
         var gate=new TaskCompletionSource<bool>();
@@ -139,7 +139,7 @@ public sealed partial class MainWindow
             Check(people.Count==0&&Buttons("ui.create").Any()&&deletes[2].key!=deletes[1].key&&!Directory.EnumerateFiles(heroTestDirectory).Any(),"archive last character");
             await Tap("close");Check(!Buttons("account.do.enter").Single().IsEnabled&&unexpected==0,"empty home");
         }finally{
-            heroFlow?.Close();(api,assistantSession,assistantAccess,dungeonStaffSession,character,sheet)=before;
+            heroFlow?.Close();(api,assistantSession,assistantAccess,character,sheet)=before;
             if(!Directory.EnumerateFiles(heroTestDirectory).Any())Directory.Delete(heroTestDirectory);
             heroTestDirectory=null;
         }

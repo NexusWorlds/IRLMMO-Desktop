@@ -53,7 +53,7 @@ public sealed partial class MainWindow
         internal void Escape(){if(!Busy)(dismiss??Back)();}
         void Login(string message){
             Close();api.ClearSession();
-            host.assistantSession=host.dungeonStaffSession="";
+            host.assistantSession="";
             host.character=host.sheet=null;
             string notice=host.ForgetSavedSignIn();
             _=host.ShowLoginAsync(false,(message+" "+notice).Trim());
@@ -85,7 +85,6 @@ public sealed partial class MainWindow
             if(!Current)return;
             account=me;
             host.assistantSession=api.SessionId;host.assistantAccess=AssistantAccess.From(me,api.SessionId);
-            host.dungeonStaffSession=VerifiedDungeonStaff(me,api.SessionId)?api.SessionId:"";
             Page(sessions:sessions,notice:notice);
         }
         bool devicesTab,showHistory;

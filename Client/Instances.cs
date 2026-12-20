@@ -148,18 +148,19 @@ public sealed partial class MainWindow
         if(!housingBusy&&mailRefresh!=null&&Environment.TickCount64>=mailRefreshAt)mailRefresh();
         long now=Environment.TickCount64;
         RefreshStatus();
-        if(housingBusy||indoor?.Editing==true||changingRoom||worldLifetime==null)return;
+        if(housingBusy||indoor?.Editing==true||changingRoom||worldLifetime==null){lastStep=now;return;}
         var ct=worldLifetime.Token;
         if(!preview){
-            if(homeHub==null){if(now>=nextJoin)_=JoinRoom(view,ct);return;}
-            if(!view.Ready){if(now>=roomDeadline)ReconnectRoom(view,homeHub);return;}
+            if(homeHub==null){lastStep=now;if(now>=nextJoin)_=JoinRoom(view,ct);return;}
+            if(!view.Ready){lastStep=now;if(now>=roomDeadline)ReconnectRoom(view,homeHub);return;}
             if(view.Editing&&now>=renewEditAt)_=RenewDecoration(view,homeHub,ct);
             if(now>=nextHeartbeat){nextHeartbeat=now+12000;_=RoomCommand(view,homeHub,null,ct);}
         }
-        if(view.Scene==null||changingFloor)return;
+        if(view.Scene==null||changingFloor){lastStep=now;return;}
         if(view.Tavern)chat?.TavernTick(view,now);
-        if(now-lastStep>=100&&movingInRoom<3){
-            var move=view.Local.Move(view.Scene,direction,(int)Math.Min(250,now-lastStep));lastStep=now;
+        int elapsed=IndoorMovement.Sample(ref lastStep,now,movingInRoom>=3);
+        if(elapsed>0){
+            var move=view.Local.Move(view.Scene,direction,elapsed);
             if(move!=null&&homeHub!=null)_=RoomCommand(view,homeHub,move,ct);
         }
         view.InvalidateVisual();

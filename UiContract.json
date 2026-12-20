@@ -17,7 +17,7 @@
     "Mercenaries.editor.json": "Three Android sheet templates rendered with SharedUi. ContractRing uses the existing radial theme with a dim backdrop. Two runtime labels mirror PartyAssistantMapView.",
     "Moderation.editor.json": "Staff controls are excluded from the Windows action bar. Moderation layouts lack a direct reference.",
     "Notices.editor.json": "Covered social, party, guild, safety and system notices, including single, dual and dismissal-only actions. Existing boss, ready check, revival and level-up checks retained. Slime Bloom transitions cover animated12 with accent, event, phase and phase number. Bone Rising uses animated17 with the three phase text factories and shared accent.",
-    "Npcs.editor.json": "Dialogue including assigned dungeon quests, shops, trainer, changed prices, reduced sale quantity, lost reply and refresh failure exercised. Check live confirmations and generated offers.",
+    "Npcs.editor.json": "Merrick shares the published tavern look with the dialogue portrait. Dialogue including assigned dungeon quests, shops, trainer, changed prices, reduced sale quantity, lost reply and refresh failure exercised. Check live confirmations and generated offers.",
     "Progress.editor.json": "All eight Android Progress scenes. Scoped statistic, hidden, completed and partial achievement rows, empty tabs, loading, error, offline, refresh and About. Compare server data and scrolling on both clients.",
     "Quests.editor.json": "Editor list and detail cover assigned dungeon objectives alongside world quests. Tracker belongs to WorldHud.",
     "RadialMenu.editor.json": "ActorRadialMenu reads geometry, theme and actions directly. The visual-tree trace cannot prove individual action use. Self and Admin use the Android theme and buff star fallback.",
@@ -60,6 +60,7 @@
     "DungeonParty.cs / .DrawRoundedRectangle(": 1,
     "DungeonParty.cs / .DrawText(": 1,
     "DungeonMap.cs / .DrawImage(": 1,
+    "DungeonFog.cs / .DrawImage(": 1,
     "DungeonParty.cs / .DrawImage(": 1,
     "Finder.cs / new ScrollViewer": 1,
     "AccountSignIn.cs / new TextBox": 1,
@@ -409,8 +410,7 @@
   },
   "scenes": {
     "gather-herb": [
-      "WorldHud.editor.json/hud_radar control",
-      "WorldHud.editor.json/hud_resource control"
+      "WorldHud.editor.json/hud_radar control"
     ],
     "gather-cooldown": [
       "WorldHud.editor.json/hud_radar control",
@@ -5499,6 +5499,7 @@
       "AdventurePrompts.editor.json/ui1224 collection"
     ],
     "finder-arrival": [
+      "WorldHud.editor.json/hud_party control",
       "WorldHud.editor.json/hud_bar factory"
     ],
     "finder-human": [
@@ -5638,19 +5639,16 @@
       "Social.editor.json/shortcut2 shared",
       "Social.editor.json/shortcut3 shared",
       "Social.editor.json/shortcut4 shared",
-      "Social.editor.json/shortcut5 shared",
       "Social.editor.json/shortcutArt0 shared",
       "Social.editor.json/shortcutArt1 shared",
       "Social.editor.json/shortcutArt2 shared",
       "Social.editor.json/shortcutArt3 shared",
       "Social.editor.json/shortcutArt4 shared",
-      "Social.editor.json/shortcutArt5 shared",
       "Social.editor.json/shortcutTitle0 shared",
       "Social.editor.json/shortcutTitle1 shared",
       "Social.editor.json/shortcutTitle2 shared",
       "Social.editor.json/shortcutTitle3 shared",
-      "Social.editor.json/shortcutTitle4 shared",
-      "Social.editor.json/shortcutTitle5 shared"
+      "Social.editor.json/shortcutTitle4 shared"
     ],
     "dungeon-loot": [
       "Combat.layout.json/result shared",
@@ -5797,9 +5795,8 @@
       "WorldHud.editor.json/hud_row_1 shared",
       "WorldHud.editor.json/hud_art_1 shared",
       "WorldHud.editor.json/hud_title_1 shared",
-      "WorldHud.editor.json/hud_row_2 shared",
-      "WorldHud.editor.json/hud_art_2 shared",
-      "WorldHud.editor.json/hud_title_2 shared"
+      "WorldHud.editor.json/hud_bar factory",
+      "WorldHud.editor.json/hud_party control"
     ],
     "test-run-leave": [
       "WorldHud.editor.json/hud_row_0 shared",
@@ -5871,6 +5868,18 @@
     "home-party-four": [
       "WorldHud.editor.json/hud_bar factory",
       "WorldHud.editor.json/hud_location shared"
+    ],
+    "test-run-south-door": [
+      "WorldHud.editor.json/hud_party control",
+      "WorldHud.editor.json/hud_bar factory"
+    ],
+    "test-run-south-open": [
+      "WorldHud.editor.json/hud_party control",
+      "WorldHud.editor.json/hud_bar factory"
+    ],
+    "test-run-summon": [
+      "WorldHud.editor.json/hud_party control",
+      "WorldHud.editor.json/hud_bar factory"
     ],
     "test-run-arrival": [
       "WorldHud.editor.json/hud_bar factory"
@@ -6105,6 +6114,12 @@
       "WorldPrompts.editor.json/ui1056Body shared",
       "WorldPrompts.editor.json/ui1057Body shared",
       "WorldPrompts.editor.json/ui1058Body shared"
+    ],
+    "boss-admin": [
+      "WorldHud.editor.json/hud_bar factory",
+      "WorldHud.editor.json/hud_character shared",
+      "WorldHud.editor.json/hud_social shared",
+      "WorldHud.editor.json/hud_system shared"
     ],
     "boss-testing": [
       "AdventurePrompts.editor.json/ui1327 collection",
@@ -8124,6 +8139,46 @@
       "AccountPrompts.editor.json/secHint control",
       "AccountPrompts.editor.json/secCurrent control",
       "AccountPrompts.editor.json/secCode control"
+    ],
+    "staff-invite": [
+      "AccountPrompts.editor.json/ui799 shared",
+      "AccountPrompts.editor.json/ui794Body shared",
+      "AccountPrompts.editor.json/ui795Body shared",
+      "AccountPrompts.editor.json/ui797Body shared",
+      "AccountPrompts.editor.json/ui798Body shared",
+      "AccountPrompts.editor.json/securityFields collection",
+      "AccountPrompts.editor.json/secCurrent control",
+      "AccountPrompts.editor.json/secCode control",
+      "AccountPrompts.editor.json/secHint control"
+    ],
+    "staff-invite-setup": [
+      "AccountPrompts.editor.json/ui662 shared",
+      "AccountPrompts.editor.json/ui657Body shared",
+      "AccountPrompts.editor.json/ui658Body shared",
+      "AccountPrompts.editor.json/ui660Body shared",
+      "AccountPrompts.editor.json/ui661Body shared",
+      "AccountPrompts.editor.json/securityFields collection",
+      "AccountPrompts.editor.json/secInstructions shared",
+      "AccountPrompts.editor.json/secQr shared",
+      "AccountPrompts.editor.json/secManual shared",
+      "AccountPrompts.editor.json/secCopy shared",
+      "AccountPrompts.editor.json/secCode control",
+      "AccountPrompts.editor.json/secHint control"
+    ],
+    "staff-invite-verify": [
+      "AccountPrompts.editor.json/ui799 shared",
+      "AccountPrompts.editor.json/ui794Body shared",
+      "AccountPrompts.editor.json/ui795Body shared",
+      "AccountPrompts.editor.json/ui797Body shared",
+      "AccountPrompts.editor.json/ui798Body shared",
+      "AccountPrompts.editor.json/securityFields collection",
+      "AccountPrompts.editor.json/secCode control"
+    ],
+    "staff-invite-codes": [
+      "AccountPrompts.editor.json/ui772 shared",
+      "AccountPrompts.editor.json/ui769Body shared",
+      "AccountPrompts.editor.json/ui770Body shared",
+      "AccountPrompts.editor.json/ui771Body shared"
     ],
     "security-setup": [
       "AccountPrompts.editor.json/ui698 shared",

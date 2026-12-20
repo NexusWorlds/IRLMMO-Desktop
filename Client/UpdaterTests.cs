@@ -155,6 +155,45 @@ internal static class UpdaterTests
         var dir = Directory.CreateTempSubdirectory("IRLMMO-Update-");
         try
         {
+            var interrupted=release with {Format=WindowsBundle.Format};
+            var prefix=package[..60000];
+            var resumeRoot=Path.Combine(dir.FullName,"transfer");
+            var part=Path.Combine(resumeRoot,release.Version,release.Sha256,"client.part");
+            handler.Handle=_=>throw new HttpRequestException("offline fixture");
+            var offline=await UpdateCheck.CheckAsync(api,settings,new Progress<string>(),default,pem);
+            check(!offline.AllowLogin && offline.Message.Contains("retry"),"offline launch keeps the required release gate and offers retry");
+            try
+            {
+                await UpdateCheck.Install(resumeRoot,interrupted,(_,_)=>{
+                    var content=new ByteArrayContent(prefix);
+                    content.Headers.ContentLength=package.Length;
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){Content=content});
+                },(_,_)=>throw new Exception("incomplete package launched"),_=>{},default);
+                throw new Exception("missing interruption");
+            }
+            catch(EndOfStreamException){ }
+            check(File.ReadAllBytes(part).SequenceEqual(prefix) && !File.Exists(Path.Combine(resumeRoot,"current.txt")),
+                "interrupted app update preserves a resumable prefix without activating it");
+            using var transport=new HttpClient(new SelfTest.FakeHandler{Handle=request=>{
+                check(request.Headers.Range?.Ranges.Single().From==prefix.Length,"retry requests only missing app bytes");
+                var body=new ByteArrayContent(package[prefix.Length..]);
+                body.Headers.ContentRange=new System.Net.Http.Headers.ContentRangeHeaderValue(prefix.Length,package.Length-1,package.Length);
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.PartialContent){Content=body});
+            }});
+            await UpdateCheck.FetchPackage(part,interrupted,(offset,ct)=>UpdateCheck.Download(new Uri("https://test.invalid/"),interrupted,offset,ct,transport),_=>{},default);
+            check(File.ReadAllBytes(part).SequenceEqual(package),"range retry reconstructs original update");
+            File.WriteAllBytes(part,prefix);
+            try
+            {
+                await UpdateCheck.FetchPackage(part,interrupted,(_,_)=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.PartialContent){
+                    Content=new ByteArrayContent(package)}),_=>{},default);
+                throw new Exception("missing range accepted");
+            }
+            catch(InvalidDataException){check(File.ReadAllBytes(part).SequenceEqual(prefix),"bad range leaves original bytes intact");}
+            await UpdateCheck.FetchPackage(part,interrupted,(_,_)=>Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK){
+                Content=new ByteArrayContent(package)}),_=>{},default);
+            check(File.ReadAllBytes(part).SequenceEqual(package),"full response safely replaces partial update");
+            File.Delete(part);
             var staged = Path.Combine(dir.FullName, "IRLMMO.Desktop.dll");
             File.Copy(typeof(UpdateCheck).Assembly.Location, staged);
             try { await UpdateCheck.Boot(staged, new Version(9,9,9), default, probe:true); throw new Exception("wrong assembly accepted"); }
@@ -176,9 +215,9 @@ internal static class UpdaterTests
             var steps = new List<UpdateStep>();
             int boots = 0, downloads = 0;
             Task Install(byte[] bytes, bool fail = false, CancellationToken token = default) =>
-                UpdateCheck.Install(dir.FullName, release, ct => {
+                UpdateCheck.Install(dir.FullName, release, (offset,ct) => {
                     downloads++;
-                    return Task.FromResult<Stream>(new MemoryStream(bytes));
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) {Content=new ByteArrayContent(bytes)});
                 }, (file, ct) => {
                     boots++;
                     check(File.ReadAllBytes(file).SequenceEqual(package), "only verified bytes reach launch");

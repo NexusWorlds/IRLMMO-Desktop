@@ -123,6 +123,19 @@ public sealed partial class MainWindow
             for(int i=0;i<hz/4;i++)walking.AdvanceVisual(1d/hz);
             check(walking.DisplayLocation==walking.Location&&!walking.Animating,$"Indoor {hz} Hz key release finishes the last stride");
         }
+        long sample=1000;
+        check(IndoorMovement.Sample(ref sample,1099)==0&&IndoorMovement.Sample(ref sample,1100)==100&&
+            IndoorMovement.Sample(ref sample,1510,true)==0&&IndoorMovement.Sample(ref sample,1520)==0&&
+            IndoorMovement.Sample(ref sample,1610)==100&&IndoorMovement.Sample(ref sample,3600)==100,
+            "Room pauses and queue pressure do not accumulate extra movement");
+        var backlog=new IndoorMovement(PreviewInstance());
+        for(int i=0;i<=IndoorMovement.QueueLimit;i++)backlog.Move(scene,new(1,0),100);
+        var oldest=PreviewInstance();oldest["movementSequence"]=4;oldest["positionXCm"]=45;
+        var ahead=backlog.Location;
+        check(ahead.X==270&&backlog.Accept(oldest)&&backlog.Location==ahead&&backlog.Server.X==45,
+            "Oldest reply in a full dungeon queue preserves newer steps");
+        check(backlog.Accept(oldest,true,relocated:true)&&backlog.Location==backlog.Server&&
+            backlog.DisplayLocation==backlog.Server&&!backlog.Animating,"A warp overrides even a matching old prediction");
         var delayed=new IndoorMovement(PreviewInstance());
         delayed.Move(scene,new(1,0),100);
         delayed.AdvanceVisual(.016);
@@ -163,6 +176,21 @@ public sealed partial class MainWindow
         visitor["activeCosmeticCompanion"]=JsonNode.Parse("""{"characterCompanionId":"visitor-dog","displayName":"Pug","visualAssetKey":"pet.pug"}""");
         indoor.Occupants(occupants);
         VerifyMerc(map.ActiveClassPet?.Id=="pet"&&map.ActiveCompanion?.Id=="bird","room pet identities");
+        var tavernOffers=System.Text.Json.JsonSerializer.SerializeToNode(new{
+            hireGold=500,renewGold=100,minutes=60,maxPeriods=3,
+            roster=IndoorView.Posts.Select(p=>new{role=p.Role,name=p.Name,displayRole=p.Label,lines=new[]{p.Role}})
+        })!;
+        indoor.BindOffers(tavernOffers);
+        VerifyMerc(indoor.BartenderAppearance is JsonObject {Count:0},"legacy bartender look");
+        var merrickLook=JsonNode.Parse("""{"schemaVersion":2,"hairStyle":4,"beardStyle":2,"eyesStyle":0,"browStyle":0,"mouthStyle":0,"eyewearStyle":-1,"topStyle":34,"bottomStyle":1,"glovesStyle":0,"bootsStyle":14,"helmetStyle":-1,"backStyle":17,"gearRightStyle":-1,"gearLeftStyle":20,"skinColor":"#E9B58E","hairColor":"#35515C","beardColor":"#35515C","browColor":"#35515C"}""")!;
+        tavernOffers["bartenderAppearance"]=merrickLook.DeepClone();
+        indoor.BindOffers(tavernOffers);
+        VerifyMerc(JsonNode.DeepEquals(indoor.BartenderAppearance,merrickLook),"published bartender look");
+        tavernOffers.AsObject().Remove("bartenderAppearance");
+        indoor.BindOffers(tavernOffers);
+        VerifyMerc(indoor.BartenderAppearance is JsonObject {Count:0},"bartender reset");
+        tavernOffers["bartenderAppearance"]=merrickLook.DeepClone();
+        indoor.BindOffers(tavernOffers);
         await indoor.PrimeAsync();indoor.InvalidateVisual();
         new ChatSession(this,CancellationToken.None).CheckTavernRotation(new IndoorView(PreviewInstance(),catalog,map));
         var at=Environment.TickCount64-165;
@@ -198,6 +226,7 @@ public sealed partial class MainWindow
         if(!panels.ContainsKey("NPC"))throw new InvalidOperationException("Clicking Merrick did not open dialogue.");
         root.UpdateLayout();
         foreach(var face in VisualAvatars(panelHosts["NPC"]))await face.PrimeAsync();
+        VerifyMerc(JsonNode.DeepEquals(npcTarget?.Appearance,merrickLook),"bartender portrait matches room");
         render("smoke-merrick.png",1440,900);
         ClosePanel("NPC");
         ActivateHudButton("location");render("smoke-tavern-location.png",1440,900);

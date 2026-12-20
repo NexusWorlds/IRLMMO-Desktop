@@ -18,6 +18,48 @@ internal sealed partial class CombatView
 
 public sealed partial class MainWindow
 {
+    // Retain the offline package, combat and recovery scenarios without a live menu route.
+    string dungeonStaffSession="";
+    bool CanEnterDungeonFixture=>!InProcedural&&indoor==null&&run==null&&dungeonStaffSession!=""&&api?.SessionId==dungeonStaffSession&&
+        preview&&api.IsOfflineFixture;
+    async Task EnterDungeonFixtureAsync(){
+        if(DungeonEntryBlock is {} reason){ShowInteractionNotice(reason);return;}
+        if(!CanEnterDungeonFixture||api==null||worldLifetime==null){
+            ShowInteractionNotice("Enter the Test Dungeon from the overworld with a verified staff session.");return;
+        }
+        var client=api;var token=worldLifetime.Token;var session=client.SessionId;var owner=MyCharacterId;
+        bool SamePlayer()=>client==api&&session==client.SessionId&&owner==MyCharacterId;
+        bool switching=false;
+        changingRoom=true;held.Clear();
+        try{
+            ShowInteractionNotice("Checking Test Dungeon access…");
+            var account=await client.GetAsync("/api/auth/me",token);
+            if(token.IsCancellationRequested||!SamePlayer())return;
+            if(!AssistantAccess.VerifiedStaff(account,session)||!account.Str("selectedCharacterId").Equals(owner,StringComparison.OrdinalIgnoreCase)){
+                dungeonStaffSession="";
+                ShowInteractionNotice("Verify your staff session and selected character before entering the Test Dungeon.");
+                return;
+            }
+            ShowInteractionNotice("Requesting the Test Dungeon…");
+            if(voice!=null)await LeaveVoice();
+            token.ThrowIfCancellationRequested();
+            var data=await client.PostAsync(DungeonRun.TestPath,new{action="enter",downloadTestDungeon=true,layoutSha256=DungeonMap.BundledHash()},token);
+            if(string.IsNullOrWhiteSpace(data.Str("runId")))throw new InvalidOperationException(data.Str("message","The server did not return a Test Dungeon run."));
+            ShowInteractionNotice("Loading the Test Dungeon…");
+            var dungeon=await Task.Run(()=>new DungeonRun(this,client,data,owner,true),token);
+            if(token.IsCancellationRequested||!SamePlayer())return;
+            if(!CanEnterDungeonFixture){ShowInteractionNotice("Test Dungeon access changed. Reopen the System menu.");return;}
+            // BuildWorld starts a fresh roster read. Carry only this character's confirmed party
+            // across the old world's cancellation, without a second blocking request here.
+            var party=partyState!=null&&CanApplyParty(partyState,owner)?partyState:null;
+            switching=true;
+            await EnterWorldAsync(preview,dungeon:dungeon,initialParty:party);
+        }catch(Exception ex){
+            // EnterWorldAsync cancels the old lifetime as part of a normal handoff.
+            if((switching||!token.IsCancellationRequested)&&SamePlayer())
+                ShowInteractionNotice("Test Dungeon entry failed. "+(ex is OperationCanceledException?"The request timed out. Please retry.":ex.Message));
+        }finally{if(!token.IsCancellationRequested)changingRoom=false;}
+    }
     async Task CheckTestDungeon(Action<string,int,int> render,Func<DependencyObject,IEnumerable<AnimatedAvatar>> avatars){
         void Check(bool ok,string why){if(!ok)throw new InvalidOperationException("Test Dungeon / "+why);}
         Check(preview,"fixtures only");
@@ -27,21 +69,28 @@ public sealed partial class MainWindow
             return MercButtons(parent).Single(b=>Equals(b.Tag,tag));
         }
         void Click(DependencyObject parent,string tag)=>ButtonFor(parent,tag).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        var original=api;var saved=dungeonStaffSession;
+        var original=api;var saved=dungeonStaffSession;var savedAccess=assistantAccess;var savedSession=assistantSession;
         var account=JsonNode.Parse("""{"currentSessionId":"fixture","isPrivileged":true,"roles":["Player","Owner"],"authenticatorEnabled":true,"currentSessionMfaSatisfied":true}""")!;
         account["selectedCharacterId"]=MyCharacterId;
-        Check(VerifiedDungeonStaff(account,"fixture")&&!VerifiedDungeonStaff(account,"other"),"session binding");
+        Check(AssistantAccess.VerifiedStaff(account,"fixture")&&!AssistantAccess.VerifiedStaff(account,"other"),"session binding");
         var other=account.DeepClone();other["roles"]=new JsonArray("Player");
-        Check(!VerifiedDungeonStaff(other,"fixture"),"role required");
+        Check(!AssistantAccess.VerifiedStaff(other,"fixture"),"role required");
         other["roles"]=new JsonArray("staff_0123456789abcdef0123456789abcdef");
-        Check(VerifiedDungeonStaff(other,"fixture"),"custom staff role");
+        Check(AssistantAccess.VerifiedStaff(other,"fixture"),"custom staff role");
         other["authenticatorEnabled"]=false;
-        Check(!VerifiedDungeonStaff(other,"fixture"),"authenticator required");
+        Check(!AssistantAccess.VerifiedStaff(other,"fixture"),"authenticator required");
         var ally=new JsonObject{["memberKind"]="party_assistant",["displayName"]="[ai] Sage",["characterId"]="sage",
             ["assistantSummonerCharacterId"]=MyCharacterId,["assistantRoleKey"]="healer",["assistantFormationIndex"]=1,
             ["effectiveAppearance"]=SpineAvatar.PreviewAppearance.DeepClone()};
         var remote=ally.DeepClone();remote["characterId"]="other";remote["assistantSummonerCharacterId"]="River";
-        var party=new JsonObject{["party"]=new JsonObject{["members"]=new JsonArray(ally,remote)}};
+        var self=new JsonObject{["memberKind"]="character",["characterId"]=MyCharacterId};
+        var party=new JsonObject{["serverTimeUtc"]="2026-01-01T00:00:02Z",["party"]=new JsonObject{["partyId"]="staff-party",["revision"]=2,["leaderCharacterId"]=MyCharacterId,
+            ["members"]=new JsonArray(self,ally,remote)}};
+        var earlier=party.DeepClone();earlier["party"]!["revision"]=1;
+        earlier["party"]!["members"]=new JsonArray(self.DeepClone(),remote.DeepClone());
+        int summons=0,partyReads=0;
+        bool delayRoster=false,denyEntry=false;
+        var delayed=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var state=JsonNode.Parse("""{"runId":"staff-run","positionXCm":10300,"positionYCm":-7500,"movementSequence":1,"facingDegrees":90,"open":[],"defeated":[],"quest":{"id":"kill_bob","offerNpcId":"phil_hartman","name":"Kill Bob","description":"Defeat Bob.","required":1,"progress":0}}""")!;
         var fight=DemoData.CombatHunterSession;
         var player=fight.Rows("participants").First();player["characterId"]=MyCharacterId;player["effectiveAppearance"]=SpineAvatar.PreviewAppearance.DeepClone();
@@ -58,7 +107,23 @@ public sealed partial class MainWindow
             var path=request.RequestUri!.AbsolutePath;
             if(path=="/api/auth/login")return SelfTest.Json("""{"accessToken":"mock","refreshToken":"mock","accessTokenExpiresAt":"2099-01-01T00:00:00Z","sessionId":"fixture"}""");
             var body=request.Method==HttpMethod.Post?JsonNode.Parse(await request.Content!.ReadAsStringAsync())!:null;
+            if(path=="/admin/testing/party-assistants/summon"){
+                Check(body.Str("roleKey")=="healer"&&Guid.TryParse(body.Str("clientActionId"),out _),"summon request");
+                summons++;
+                var snapshot=earlier.DeepClone();
+                snapshot["message"]="Authoritative selected-character party state. Party chat is text-only.";
+                return SelfTest.Json(new JsonObject{["result"]="party_assistant_summoned",["snapshot"]=snapshot}.ToJsonString());
+            }
+            if(path=="/api/game/party"){
+                partyReads++;
+                if(delayRoster)await delayed.Task;
+            }
             if(path==DungeonRun.TestPath){
+                if(denyEntry){
+                    var denied=SelfTest.Json("""{"error":"test_denied","message":"Dungeon testing permission required."}""");
+                    denied.StatusCode=System.Net.HttpStatusCode.Forbidden;
+                    return denied;
+                }
                 calls.Add(body!);
                 if(body!.Str("action")=="release"){
                     var parts=body.Str("targetId").Split('|');
@@ -88,7 +153,7 @@ public sealed partial class MainWindow
             return SelfTest.Json(result.ToJsonString());
         }},"offline-dungeon");
         async Task Enter(){
-            ActivateHudButton("system");Click(hudMenu!,"Enter Test Dungeon");await testEntry;movementTimer.Stop();
+            await EnterDungeonFixtureAsync();movementTimer.Stop();
         }
         try{
             api=client;await client.LoginAsync("fixture@example.invalid","fixture");
@@ -98,17 +163,68 @@ public sealed partial class MainWindow
             await Enter();
             Check(run==null&&calls.Count==0&&dungeonStaffSession=="","revoked access on recheck");
             account["currentSessionMfaSatisfied"]=true;dungeonStaffSession=client.SessionId;
-            interactionNotice=null;RefreshStatus();await map!.PrimeTerrainAsync(1440,900);
+            npcBusy=true;
+            try{await Enter();Check(calls.Count==0&&interactionNotice?.Contains("Finish the current action")==true,"busy entry explains block");}
+            finally{npcBusy=false;}
+            denyEntry=true;await Enter();denyEntry=false;
+            Check(run==null&&!changingRoom&&mapStatus!.Text.Contains("Dungeon testing permission required"),"server rejection visible and entry unlocked");
+            assistantSession=client.SessionId;assistantAccess=new(true,true);
+            partyState=new JsonObject{["party"]=null};RenderPartyHud();
+            await map!.PrimeTerrainAsync(1440,900);
+            await AssistantRequest("healer");
+            CloseTradePrompt();LayoutMerc();
+            Check(summons==1&&partyReads==1&&interactionNotice?.Contains("joined")==true,"confirm summon once · "+interactionNotice);
+            Check(!CanApplyParty(earlier,MyCharacterId)&&!CanApplyParty(party,"someone-else"),"ignore older and unrelated party");
+            var solo=new JsonObject{["party"]=null,["serverTimeUtc"]="2026-01-01T00:00:01Z"};
+            Check(!CanApplyParty(solo,MyCharacterId),"late solo response cannot remove the new party");
+            solo["serverTimeUtc"]="2026-01-01T00:00:03Z";
+            Check(CanApplyParty(solo,MyCharacterId),"a newer disband is authoritative");
+            var frame=hudElements.Single(p=>p.Value=="hud_party").Key;
+            foreach(var portrait in avatars(partyHud!))await portrait.PrimeAsync();
+            Capture("summon");
+            // The fixture renders an off-screen tree. Inspect the arranged card and its bounds in the HUD.
+            var card=partyHud!.Children.OfType<Canvas>().Single(p=>p.Tag is PartyCardState saved&&saved.Id=="sage");
+            var box=card.TransformToAncestor(hud!).TransformBounds(new Rect(card.RenderSize));
+            Check(frame.Visibility==Visibility.Visible&&card.Visibility==Visibility.Visible&&partyHud.Children.Count==2&&
+                box.Width>0&&box.Height>0&&new Rect(hud!.RenderSize).Contains(box)&&avatars(card).Single().HasFrame,
+                $"party cards visible after summon · {box} · {frame.Visibility}");
+
+            interactionNotice=null;RefreshStatus();delayRoster=true;
+            var stale=RefreshRosterAsync(worldGeneration,socialRevision,true,worldLifetime!.Token);
+            Check(!stale.IsCompleted&&partyReads==2,"prior world roster request outstanding");
             ActivateHudButton("system");Capture("system");
-            Click(hudMenu!,"Enter Test Dungeon");await testEntry;movementTimer.Stop();
-            Check(run!=null&&indoor!=null&&world==null&&homeHub==null&&!ShowTestDungeon,"staff entry "+interactionNotice);
+            Check(MercButtons(hudMenu!).Select(b=>b.Tag?.ToString()).SequenceEqual(["Home","Settings"]),
+                "verified staff System menu has no direct test entry");
+            CloseHudMenu();
+            try{await EnterDungeonFixtureAsync().WaitAsync(TimeSpan.FromSeconds(8));}
+            finally{delayRoster=false;delayed.TrySetResult(true);}
+            try{await stale;}catch(OperationCanceledException){} // Expected on world transfer.
+            Check(partyReads==2,"no blocking party read during transfer");
+            movementTimer.Stop();
+            Check(run!=null&&indoor!=null&&world==null&&homeHub==null&&!CanEnterDungeonFixture,"staff entry "+interactionNotice);
             var current=run!;var room=indoor!;var mapData=current.Map;
             Check(calls.Count==1&&calls[0].Str("action")=="enter"&&calls[0].At("runId")==null&&calls[0].Str("layoutSha256")==DungeonMap.BundledHash()&&state.Str("layoutSha256")==mapData.Hash,"bundled SHA and no finder run id");
             Check(mapData.Name=="Test Dungeon"&&room.OnFloor("sage")&&!room.OnFloor("other"),"own assistants only");
             await room.PrimeAsync();room.InvalidateVisual();Capture("arrival");
             Check(room.DungeonQuestIndicator("phil_hartman")=="quest","initial quest marker");
             await CheckRoomFormation(room,"test-run-party",render);
+            // Formation restores a different party. Await its own cards and followers before capture.
+            foreach(var portrait in avatars(partyHud!))await portrait.PrimeAsync();
+            await room.PrimeAsync();
+            Check(avatars(partyHud!).Count()==2&&avatars(partyHud!).All(a=>a.HasFrame),"restored test party has both portraits");
             current.RefreshGroup();current.Tick(default);Check(calls.Count==1,"no finder observe");
+            var exit=mapData.Objects.Single(n=>n.Str("name")=="Exit Gate");
+            var exitCell=exit.At("cell");
+            int ex=exitCell.Int("x"),ey=exitCell.Int("y");
+            Check(mapData.StoneFit(ex,ey,0)==(2,1)&&mapData.StoneFit(ex,ey,3)==(-1,0)&&
+                mapData.StoneFit(ex,ey,0,false)==(-1,0),"threshold art fits south frame for presets only");
+            var beforeSurvey=mapData.Survey;
+            var leaf=exit.DeepClone().AsObject();
+            leaf["amount"]=0;leaf["style"]="Wooden";
+            var sample=new JsonObject{["fog"]=false,["markers"]=new JsonArray(leaf)};
+            mapData.ApplySurvey(sample,_=>{});room.InvalidateVisual();Capture("south-door");
+            leaf["amount"]=1;leaf["opening"]=true;mapData.ApplySurvey(sample,_=>{});room.InvalidateVisual();Capture("south-open");
+            mapData.ApplySurvey(beforeSurvey,_=>{});room.InvalidateVisual();
             var gate=mapData.Objects.Single(n=>n.Str("name")=="Gate");
             var boss=mapData.Objects.Single(n=>n.Str("name")=="Bob");
             Check(boss.Int("startsAs")==2 && boss.Int("level")==16,"packed boss hostility and level retained");
@@ -229,6 +345,6 @@ public sealed partial class MainWindow
             Capture("published");
             revised.Command("leave");await revised.Pending;
             Check(run==null&&calls.Last().Str("action")=="leave","leave revision");
-        }finally{api=original;dungeonStaffSession=saved;}
+        }finally{api=original;dungeonStaffSession=saved;assistantAccess=savedAccess;assistantSession=savedSession;}
     }
 }

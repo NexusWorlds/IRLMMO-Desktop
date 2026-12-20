@@ -16,13 +16,10 @@ internal sealed class RadarView : FrameworkElement
     {
         var center = new Point(ActualWidth / 2, ActualHeight / 2);
         var r = PlotRadius(ActualWidth,ActualHeight);
-        if(r<2)return;
-        var ring = new Pen(new SolidColorBrush(Color.FromRgb(172,139,77)), 1);
-        dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(31,50,40)), ring, center, r, r);
-        dc.DrawEllipse(null, new Pen(Brushes.DarkSlateGray, .8), center, r / 2, r / 2);
-        dc.DrawLine(new Pen(Brushes.DarkSlateGray, .8), new Point(center.X-r, center.Y), new Point(center.X+r, center.Y));
-        dc.DrawLine(new Pen(Brushes.DarkSlateGray, .8), new Point(center.X, center.Y-r), new Point(center.X, center.Y+r));
-        dc.PushClip(new EllipseGeometry(center,r,r));
+        DrawCompass(dc,center,r,VisualTreeHelper.GetDpi(this).PixelsPerDip,DrawContacts);
+    }
+    private void DrawContacts(DrawingContext dc,Point center,double r)
+    {
         World?.DrawResourcesOnRadar(dc,center,r);
         foreach (var actor in Actors)
         {
@@ -37,11 +34,25 @@ internal sealed class RadarView : FrameworkElement
             }
             if (Math.Sqrt(north*north + east*east) >= 200) continue;
             var point = new Point(center.X + east*r/200, center.Y - north*r/200);
-            dc.DrawEllipse(actor.Kind == "npc" ? Brushes.Goldenrod : actor.Kind=="player"?Brushes.LightSkyBlue:Brushes.IndianRed, null, point, 3.5, 3.5);
+            DrawActorDot(dc,actor.Kind,point);
         }
+    }
+    internal static void DrawActorDot(DrawingContext dc,string kind,Point point)=>
+        dc.DrawEllipse(kind=="npc"?Brushes.Goldenrod:kind=="player"?Brushes.LightSkyBlue:Brushes.IndianRed,null,point,3.5,3.5);
+
+    internal static void DrawCompass(DrawingContext dc,Point center,double r,double dpi,Action<DrawingContext,Point,double> drawContacts)
+    {
+        if(r<2)return;
+        var ring = new Pen(new SolidColorBrush(Color.FromRgb(172,139,77)), 1);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(31,50,40)), ring, center, r, r);
+        dc.DrawEllipse(null, new Pen(Brushes.DarkSlateGray, .8), center, r / 2, r / 2);
+        dc.DrawLine(new Pen(Brushes.DarkSlateGray, .8), new Point(center.X-r, center.Y), new Point(center.X+r, center.Y));
+        dc.DrawLine(new Pen(Brushes.DarkSlateGray, .8), new Point(center.X, center.Y-r), new Point(center.X, center.Y+r));
+        dc.PushClip(new EllipseGeometry(center,r,r));
+        drawContacts(dc,center,r);
         dc.DrawEllipse(Brushes.LightSkyBlue, new Pen(Brushes.White, 1), center, 4, 4);
         dc.Pop();
-        var text = new FormattedText("N", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12, Brushes.Wheat, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        var text = new FormattedText("N", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12, Brushes.Wheat, dpi);
         dc.DrawText(text, new Point(center.X-text.Width/2, center.Y-r+3));
     }
 }

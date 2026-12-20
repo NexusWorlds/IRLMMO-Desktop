@@ -151,7 +151,6 @@ public sealed partial class MainWindow
             var latest=await Roster();
             if(!Current)return;
             host.assistantSession=session;host.assistantAccess=AssistantAccess.From(me,session);
-            host.dungeonStaffSession=VerifiedDungeonStaff(me,session)?session:"";
             Close();
             if(toHome)host.ShowGameHome(me,latest,message);else host.ChooseAdventurer(me,latest,message);
         }

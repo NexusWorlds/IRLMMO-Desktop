@@ -12,6 +12,8 @@ namespace IRLMMO.Desktop;
 
 internal static class SpineAvatar
 {
+    internal const double MapScale=.385;
+    internal const double BodyHeight=187.15*MapScale*144/270;
     static Process? process;
     static WindowsPacks? rendererPacks;
     static readonly SemaphoreSlim gate=new(1);
@@ -54,7 +56,7 @@ internal static class SpineAvatar
                 Stop();process=Start(selected);rendererPacks=selected;
             }
             var p=process;bool portrait=mode=="portrait",sheet=mode is "sheet" or "equipment",combat=mode.StartsWith("combat");
-            var req=new {key,appearance,animation,actionKey,loop,facing,w,h,scale=portrait||sheet?1:combat?(mode=="combat-compact"?.6475:.77):.385,y=portrait||sheet?0:combat?(mode=="combat-compact"?9:7):15,bx=portrait?-84:sheet?-150:-150,by=portrait?50:-25,bw=portrait?168:300,bh=portrait?168:270};
+            var req=new {key,appearance,animation,actionKey,loop,facing,w,h,scale=portrait||sheet?1:combat?(mode=="combat-compact"?.6475:.77):MapScale,y=portrait||sheet?0:combat?(mode=="combat-compact"?9:7):15,bx=portrait?-84:sheet?-150:-150,by=portrait?50:-25,bw=portrait?168:300,bh=portrait?168:270};
             using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(12));
             await p.StandardInput.WriteLineAsync(JsonSerializer.Serialize(req).AsMemory(),timeout.Token).ConfigureAwait(false);
             await p.StandardInput.FlushAsync(timeout.Token).ConfigureAwait(false);
@@ -88,6 +90,13 @@ internal sealed class AnimatedAvatar : FrameworkElement
         if(mode.StartsWith("combat"))timer.Interval=TimeSpan.FromMilliseconds(33);this.pose=pose;this.facing=facing;
         timer.Tick+=(_,_)=>Refresh(); Loaded+=(_,_)=>{timer.Start();Refresh();};Unloaded+=(_,_)=>timer.Stop();
     }
+    // A new skin needs its own render key. Keep only the last image while
+    // waiting, so PrimeAsync still waits for the new appearance to render.
+    BitmapSource? previousPortrait;
+    internal bool ShowingPreviousPortrait=>frame==null&&previousPortrait!=null;
+    internal void CarryPortrait(AnimatedAvatar old){
+        if(mode=="portrait"&&old.mode=="portrait")previousPortrait=old.frame??old.previousPortrait;
+    }
     public bool HasFrame=>frame!=null;
     public async Task PrimeAsync(){if(frame!=null)return;if(!pending)await UpdateAsync();else for(int i=0;i<120&&pending;i++)await Task.Delay(25);}
     void Refresh(){if(!pending&&DateTime.UtcNow>=retry)_=UpdateAsync();}
@@ -96,7 +105,7 @@ internal sealed class AnimatedAvatar : FrameworkElement
         pending=true;try{var state=motion?.Invoke()??new AvatarMotion(pose?.Invoke()??"Idle");
             // The editor can change a palette or style while a frame is queued on the renderer.
             var skin=mode=="sheet"&&motion!=null?appearance.DeepClone():appearance;
-            frame=await SpineAvatar.FrameAsync(key,skin,state.Name,facing,mode=="portrait"?128:mode=="equipment"?384:240,mode=="portrait"?128:mode=="equipment"?384:mode.StartsWith("combat")?290:240,mode,skipIfBusy:frame!=null&&motion==null,actionKey:state.Key,loop:state.Loop)??frame;if(frame==null)retry=DateTime.UtcNow.AddSeconds(3);InvalidateVisual();}finally{pending=false;}
+            frame=await SpineAvatar.FrameAsync(key,skin,state.Name,facing,mode=="portrait"?128:mode=="equipment"?384:240,mode=="portrait"?128:mode=="equipment"?384:mode.StartsWith("combat")?290:240,mode,skipIfBusy:frame!=null&&motion==null,actionKey:state.Key,loop:state.Loop)??frame;if(frame==null)retry=DateTime.UtcNow.AddSeconds(3);else previousPortrait=null;InvalidateVisual();}finally{pending=false;}
     }
     // Fix the fit once per appearance so animation does not pump or recenter.
     // The map raster includes transparent space for weapons and spell effects.
@@ -124,7 +133,7 @@ internal sealed class AnimatedAvatar : FrameworkElement
             var c=new Point(w/2,h/2);double radius=Math.Max(1,Math.Min(w,h)/2-1.5);
             dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(31,42,37)),null,c,radius,radius);
             dc.PushClip(new EllipseGeometry(c,Math.Max(1,radius-1),Math.Max(1,radius-1)));
-            if(frame!=null)dc.DrawImage(frame,new Rect(0,0,w,h));dc.Pop();
+            if((frame??previousPortrait) is {} image)dc.DrawImage(image,new Rect(0,0,w,h));dc.Pop();
             dc.DrawEllipse(null,new Pen(new SolidColorBrush(Color.FromRgb(190,145,66)),2),c,radius,radius);
         }else if(frame!=null){double s=Math.Min(w/frame.Width,h/frame.Height);dc.DrawImage(frame,mode=="equipment"?SheetFit(frame,w,h):new Rect((w-frame.Width*s)/2,(h-frame.Height*s)/2,frame.Width*s,frame.Height*s));}
         if(frame==null&&!pending&&SpineAvatar.Error!=null)ToolTip="Avatar renderer unavailable: "+SpineAvatar.Error;

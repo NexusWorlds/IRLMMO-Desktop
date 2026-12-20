@@ -21,21 +21,50 @@ public sealed partial class MainWindow
     }
     private static double Ratio(JsonNode? p,string current,string max)=>p.Num(max)>0?Math.Clamp(p.Num(current)/p.Num(max),0,1):0;
     private static string MemberSummary(JsonNode p)=>$"L{p.Int("level",1)} {EquipmentRequirements.Humanize(p.Str("currentClassId"))} • {EquipmentRequirements.Humanize(p.Str("connectionState")=="offline"?"offline":p.Str("worldState","exploring"))}";
-    private IEnumerable<JsonNode> PartyHudMembers=>partyState.At("party").Rows("members").Where(p=>p.Str("characterId")!=MyCharacterId&&run?.ShowPartyMember(p)!=false);
+    private IEnumerable<JsonNode> PartyHudMembers=>partyState.At("party").Rows("members").Where(p=>!p.Str("characterId").Equals(MyCharacterId,StringComparison.OrdinalIgnoreCase)&&run?.ShowPartyMember(p)!=false);
     private bool HasPartyHudMembers=>PartyHudMembers.Any();
     private int socialRevision;
+    bool CanApplyParty(JsonNode snapshot,string owner){
+        if(snapshot is not JsonObject obj||!obj.ContainsKey("party"))return false;
+        // A delayed solo snapshot has no party revision. Compare only server timestamps.
+        if(DateTimeOffset.TryParse(snapshot.Str("serverTimeUtc"),out var stamp)&&
+            DateTimeOffset.TryParse(partyState.Str("serverTimeUtc"),out var prior)&&stamp<prior)return false;
+        if(snapshot.At("party") is not {} incoming)return true; // Confirmed departure or disband.
+        if(!incoming.Rows("members").Any(m=>m.Str("characterId").Equals(owner,StringComparison.OrdinalIgnoreCase)))return false;
+        var current=partyState.At("party");
+        return current==null||current.Str("partyId")==""||!current.Str("partyId").Equals(incoming.Str("partyId"),StringComparison.OrdinalIgnoreCase)||
+            incoming.Num("revision")>=current.Num("revision");
+    }
+    private async Task RefreshRosterAsync(int generation,int revision,bool force,CancellationToken ct){
+        var incoming=SocialApi.Snapshot(await api!.GetAsync("/api/game/party",ct));
+        if(generation!=worldGeneration||revision!=socialRevision||socialBusy||ct.IsCancellationRequested||!CanApplyParty(incoming,MyCharacterId))return;
+        if(!force&&JsonNode.DeepEquals(partyState,incoming))return;
+        partyState=incoming;
+        RenderPartyHud();chat?.Changed();
+        if(socialScene=="Party member")RefreshPartyDetails();
+        if(panels.ContainsKey("Social")&&!TextInputFocused&&socialScene is "Party roster" or "Invitations")RenderSocial(socialScene);
+    }
     private async Task RefreshSocialStateAsync(bool force=false){
         if(worldLifetime==null||socialLoading||socialBusy||!force&&DateTime.UtcNow<nextSocialRefresh)return;
         var revision=socialRevision;socialLoading=true;nextSocialRefresh=DateTime.UtcNow.AddSeconds(6);var gen=worldGeneration;var ct=worldLifetime.Token;
         try{
             if(preview){guildState??=JsonNode.Parse("""{"capabilities":{"canCreate":true}}""");partyState??=JsonNode.Parse("""{"party":null,"incomingInvites":[],"outgoingInvites":[]}""");socialState??=JsonNode.Parse("""{"self":{"socialCode":"PREVIEW","displayName":"Preview adventurer"},"settings":{"clientBadWordFilterEnabled":true},"friends":[],"incomingRequests":[],"outgoingRequests":[]}""");}
             else{
-                var partyTask=api!.GetAsync("/api/game/party",ct);var socialTask=api.GetAsync("/api/game/social/state",ct);await Task.WhenAll(partyTask,socialTask);if(gen!=worldGeneration)return;
-                if(revision!=socialRevision||socialBusy){nextSocialRefresh=DateTime.MinValue;return;}var incoming=SocialApi.Snapshot(await partyTask);var next=SocialApi.Snapshot(await socialTask);
-                if(next.At("self").Str("characterId") is {Length:>0} owner&&owner!=MyCharacterId)throw new InvalidOperationException("Social response belongs to another character.");
-                bool changed=partyState?.ToJsonString()!=incoming.ToJsonString()||socialState?.ToJsonString()!=next.ToJsonString();partyState=incoming;socialState=next;
-                if(changed||force){chat?.Changed();if(socialScene=="Party member")RefreshPartyDetails();}
-                if(changed||force){RenderPartyHud();if(panels.ContainsKey("Social")&&!TextInputFocused&&socialScene is "Party roster" or "Invitations" or "Friends" or "Friend requests")RenderSocial(socialScene);}
+                bool Current()=>gen==worldGeneration&&revision==socialRevision&&!socialBusy&&!ct.IsCancellationRequested;
+                async Task RefreshFriends(){
+                    var next=SocialApi.Snapshot(await api!.GetAsync("/api/game/social/state",ct));
+                    if(!Current())return;
+                    if(next.At("self").Str("characterId") is {Length:>0} owner&&!owner.Equals(MyCharacterId,StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("Social response belongs to another character.");
+                    if(!force&&JsonNode.DeepEquals(socialState,next))return;
+                    socialState=next;chat?.Changed();
+                    if(socialScene=="Party member")RefreshPartyDetails();
+                    if(panels.ContainsKey("Social")&&!TextInputFocused&&socialScene is "Party roster" or "Invitations" or "Friends" or "Friend requests")RenderSocial(socialScene);
+                }
+                // Each response updates its own views even if the other route fails or stalls.
+                await Task.WhenAll(RefreshRosterAsync(gen,revision,force,ct),RefreshFriends());
+                if(gen!=worldGeneration)return;
+                if(!Current()){nextSocialRefresh=DateTime.MinValue;return;}
                 if((socialHub==null||socialHub.State==HubConnectionState.Disconnected)&&!socialConnecting&&DateTime.UtcNow>=nextSocialConnect)_=ConnectSocialAsync(gen,ct);
             }
             if(preview&&force)RenderPartyHud();if(force&&panels.ContainsKey("Social")&&!TextInputFocused&&socialScene is "Party roster" or "Invitations" or "Friends" or "Friend requests")RenderSocial(socialScene);

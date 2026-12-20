@@ -59,6 +59,7 @@ public partial class App : Application
             Shutdown(1);
             return;
         }
+        if(!e.Args.Contains("--preview")&&!e.Args.Contains("--update-preview"))WindowsPacks.RecordSelection();
         var window = new MainWindow();
         MainWindow = window;
         window.Show();

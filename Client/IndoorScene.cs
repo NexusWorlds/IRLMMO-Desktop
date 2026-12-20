@@ -25,6 +25,14 @@ internal sealed partial class IndoorScene
     internal readonly record struct Projection(Point Center,double Scale,double Width,double Height){
         internal Point Screen(Point p)=>new(Width/2+(p.X-Center.X)*Scale,Height/2+(Center.Y-p.Y)*Scale);
     }
+    internal const double DungeonZoom = 1.2;
+    // Only the label is counter-scaled. Its head anchor stays in world space.
+    internal static System.Windows.Media.ScaleTransform LabelTransform(double zoom,double x,double bottom)=>
+        new(1/zoom,1/zoom,x,bottom);
+    internal double WorldZoom => Dungeon == null ? 1 : DungeonZoom;
+    internal Projection WorldCamera(Point player,double w,double h)=>CameraAt(player,w/WorldZoom,h/WorldZoom);
+    internal Point ToDisplay(Point p)=>new(p.X*WorldZoom,p.Y*WorldZoom);
+    internal Point FromDisplay(Point p)=>new(p.X/WorldZoom,p.Y/WorldZoom);
     internal Projection CameraAt(Point player,double width,double height)=>ProjectRoom(Art,Camera,player,width,height);
     internal static Projection ProjectRoom(Rect art,double scale,Point player,double width,double height){
         // HomeSceneView.clampCamera centers each short axis independently.
@@ -149,7 +157,18 @@ internal sealed class IndoorMovement
     }
     // The hub can echo the same step through both the RPC and the broadcast.
     // Match late acknowledgements to that step, not to a newer predicted one.
-    readonly (long Sequence,Point Target)[] predictions=new (long,Point)[4];
+    // Five queued dungeon inputs plus the in-flight post and the last acknowledgement.
+    internal const int QueueLimit=5;
+    readonly (long Sequence,Point Target)[] predictions=new (long,Point)[QueueLimit+2];
+
+    // Never charge time spent in a dialogue, reconnect or full queue to the next step.
+    internal static int Sample(ref long last,long now,bool paused=false){
+        var dt=now-last;
+        if(paused||dt<0){last=now;return 0;}
+        if(dt<100)return 0;
+        last=now;
+        return dt>250?100:(int)dt;
+    }
     internal long Revision,Version,Sequence;
     long acknowledged;
     internal bool Walking,Left;
@@ -162,7 +181,7 @@ internal sealed class IndoorMovement
         if(Id==""||Character==""||Cottage&&Role is not ("owner" or "guest")||!Hall&&!Cottage&&(PlanKey!=(assigned?DungeonMap.Plan:IndoorScene.Plan)||Zone!="interior")||!Accept(instance,true))
             throw new InvalidOperationException("Invalid room session.");
     }
-    internal bool Accept(JsonNode data,bool exact=false){
+    internal bool Accept(JsonNode data,bool exact=false,bool relocated=false){
         long seq=data.Long("movementSequence"),version=data.Long("stateVersion"),revision=data.Long("zoneRevision");
         if(data.Str("instanceId")!=Id||data.Str("characterId")!=Character||data.Str("zoneKey")!=Zone||data.Str("floorId")!=Floor||
            seq<acknowledged||version<Version||revision<Revision||revision<1||version<1||data.At("positionXCm")==null||data.At("positionYCm")==null)return false;
@@ -170,7 +189,8 @@ internal sealed class IndoorMovement
         bool duplicate=seq==acknowledged&&version==Version&&sameFloor&&Position(data)==Server;
         acknowledged=seq;Sequence=Math.Max(Sequence,seq);Revision=revision;Version=version;
         Server=Position(data);var delta=Server-Location;
-        bool correction=data.Bool("corrected");
+        bool correction=relocated||data.Bool("corrected");
+        if(relocated)Walking=false;
         if(!correction&&duplicate&&(!exact||Walking))return true;
         var sent=predictions[seq%predictions.Length];
         if(sameFloor&&!correction&&seq>0&&sent.Sequence==seq&&(Server-sent.Target).Length<=1){
@@ -213,7 +233,7 @@ internal sealed class IndoorMovement
         int elapsed=pressed?Math.Clamp(milliseconds,1,250):0;
         if(pressed){
             direction.Normalize();
-            if(direction.X!=0)Left=direction.X<0;
+            Left=direction.X<0;
             var target=scene.Step(Location,direction*(Speed*.001*elapsed));
             if(target!=Location)visual??=Location;
             Location=target;

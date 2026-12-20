@@ -1,5 +1,78 @@
 # IRLMMO Desktop
 
+**Windows 0.0.119 | Android Alpha 0.1.175 (708) | Editor 0.63.2**
+
+Click a nearby herb patch or ore vein once to start gathering. Releasing off the node or losing mouse capture cancels the click. After a lost response, click the same node to recover the saved request. The original action and interaction session are reused.
+
+Use the first-install ZIP under artifacts/Windows-0.0.119 for local testing. Keep its signed server feed private for Release Manager on the server PC. The previous website and MSI remain on 0.0.118. This client fix requires no game server update. See PORT-PARITY.md for verification and live checks.
+
+**Windows 0.0.118 download package · Android Alpha 0.1.175 (708) · Editor 0.63.2**
+
+Preview artifacts/Website-0.0.118/index.html locally. For hosting, extract the contents of artifacts/IRLMMO-Website-0.0.118.zip at the site root, preserving art/ and downloads/. Test the unsigned MSI before distributing it. The Windows Desktop Runtime 9 x64 and Java 21 on PATH or JAVA_HOME are separate prerequisites. The MSI targets the current user's local Programs folder and adds a Start menu shortcut. The alternative first-install ZIP in artifacts/Windows-0.0.118 should be extracted to its own folder. Launch IRLMMO.Desktop.exe there.
+
+Keep the separate IRLMMO-ServerFeed-0.0.118.zip private for Release Manager on the server PC. No server patch is needed. Offline release verification uses the SDK audit fixture. The server must still complete its own fresh scan for a live publication. See Tools/DownloadPage and PORT-PARITY.md.
+
+**Windows 0.0.118 · Android Alpha 0.1.174 (707) · Editor 0.63.2**
+
+Close the previous client and run Launch-Desktop.cmd. Open Dungeon Finder at the Tavern Wanted Board for published dungeons and any Test or Pre-Release entries the server allows. For staff boss controls, select your own character outdoors and choose Admin → World Bosses. Players still have the Wanted Board and summon alerts. Android also retires fixed test locations and clears the saved override on world startup. No server patch or content export is needed for these changes.
+
+The Windows Release passed 1,445 offline checks and the UI audit. Android passed 306 focused checks. See PORT-PARITY.md for the wider Android failures and outstanding live checks.
+
+## Earlier builds
+
+**Windows 0.0.117 · Android Alpha 0.1.173 (706) · Editor 0.63.2** supports staff invitation acceptance after sign-in. Enter the privately issued code, verify the role and authenticator and save any new recovery codes. Skip leaves the invitation pending. After activation sign in again to use the role.
+
+The standalone Admin portal patch adds /Account/Invitation and links on both login and staff invitation issuance. Portal verification can end an active game session. Install on the GameServer PC, pass the .NET 10 checks and rebuild only irlmmo-admin. Windows passed 1,444 offline checks and the separate .NET 9 Razor fixture passed 14 checks. See PORT-PARITY.md for remaining live checks.
+
+**Windows 0.0.116 · Android Alpha 0.1.173 (706) · Editor 0.63.2** checks the server roster after Summon and keeps confirmed party cards through System → Enter Test Dungeon. Entry shows progress or a reason for a blocked attempt. No new server patch or content export is required.
+
+Run Launch-Desktop.cmd after closing the previous client. With a free party slot, summon one healer and confirm the card appears and follows you into the Test Dungeon. The protected Release passed 1,440 offline checks and the UI audit. Live staff access and party timing still need verification. See PORT-PARITY.md for coverage and outstanding work.
+
+**Windows 0.0.115 · Android Alpha 0.1.173 (706) · Editor 0.63.2** fits the Test Dungeon exit to the painted south doorway without changing the map. Windows keeps a full queue of movement predictions, resets after pauses, handles zoomed arrival effects and selects the nearest eligible object. Party portraits carry over while a new skin loads for the same character. Movement speeds, zoom, fog and nameplate size are unchanged.
+
+The protected Release passed 1,439 checks with zero UI gate failures. The Sam's Town grass probe found no gaps in 96 software frames. Android passed 244 of 245 selected tests with the existing authentication fingerprint mismatch. The editor passed its 26-pack preview. No new server patch or dungeon re-upload. Real network latency, on-device presentation and private rollout checks remain. See PORT-PARITY.md for the movement checks and follow-up work.
+
+**Windows 0.0.114 · Android Alpha 0.1.172 (705) · Editor 0.63.1** recovers completed gathering attempts in the same dungeon run after interrupted replies. Return with the same character and entry route. The client checks the saved action automatically when safe. Tap a resource to retry. Partial strokes are discarded. The server decides the reward.
+
+Patch Notes shows the active pack revision. Release Centre compares the last local Windows build, revision and time with the last verified feed. Android displays its selection on-device. No new server patch. The protected Windows build passed 1,434 checks, the editor preview checked 26 packs and 191 of 192 selected Android tests passed. The existing authentication fingerprint mismatch remains. See PORT-PARITY.md for live checks, release requirements and the movement roadmap.
+
+**Equipment Visuals R5 integration** uses existing Windows 0.0.113 and Android 704 support with Game Editor 0.63.0. Deploy the one-time R5 API patch over World Creation R4 to publish assignments. No runtime or pack update is needed for existing layers. The protected Windows application passed the local release rehearsal, including a resumed download through the API file handler. Production signing, actual release distribution and live verification remain pending.
+
+
+**Alpha 0.0.113** follows Android Alpha 0.1.171 (704) and Game Editor 0.62.0. Interrupted full application downloads can resume from the retained prefix. A server returning the complete package restarts the download. Verification and launch checks still precede activation. No new GameServer installation is required.
+
+Use PowerShell 7 for Build-Desktop.ps1 -Test. After the protected build, self-test and UI audit, it records a local 13-pack preview under artifacts. The companion editor labels this separately from the Windows release baseline recorded by New-WindowsUpdate.ps1. The preview cannot enable signing. See PORT-PARITY.md for offline results, remaining checks and release order.
+
+## Prior release 0.0.112
+
+**Alpha 0.0.112** follows Android Alpha 0.1.171 (704) and Editor 0.58.0. Merrick's room avatar and dialogue portrait now use the published appearance after the tavern roster refreshes. Older servers retain the default bartender. Install World Publishing R2 on the GameServer PC and deploy the API to enable the new look. No content pack rebuild is needed. See PORT-PARITY.md for fixture results and outstanding live checks.
+
+## Prior release 0.0.111
+
+**Alpha 0.0.111** follows Android Alpha 0.1.170 (703) and Editor 0.57.2. Dungeon nameplates and role badges use the regular map size while actors and terrain keep the 20% zoom. Nearby two-tile wall corners stay readable with the existing R3 exploration data. No new server or editor change. Windows Release and targeted Android checks passed. See PORT-PARITY.md for the wider Android failures and live checks.
+
+## Prior release 0.0.110
+
+**Alpha 0.0.110** follows Android Alpha 0.1.169 (702) and Editor 0.57.2. Authored dungeons use 20% zoom over the original, screen-aligned terrain and persistent party portraits during vitals refreshes. No additional server or editor change. Both clients passed offline checks. Live phone testing remains open. See PORT-PARITY.md for the test report.
+
+## Prior release 0.0.109
+
+**Alpha 0.0.109** follows Android Alpha 0.1.168 (701) and Editor 0.57.2. The party sight radius follows the room perimeter and fills in behind pillars. A separate wall layer shows the outer trim, including corners. Both the world and the expanded map have a softer fade. No map edits are needed to upgrade existing fog. Use the cumulative IRLMMO-Dungeon-Interactions-Server-R3.zip on the server PC after Dungeon Releases R3. Deploy only the API after the installer succeeds. See PORT-PARITY.md for tests and remaining checks.
+
+## Prior release 0.0.108
+
+**Alpha 0.0.108** follows Android Alpha 0.1.167 (700) and Game Editor 0.57.0. Authored dungeons have a 50% closer camera, shared tile edges, player-sized rescues at default scale, soft party sight and optional fog-free rooms. The toolbar and compass stay at HUD size. Editor 0.57.0 is installed locally and supersedes the 0.56 launcher below.
+
+Install IRLMMO-Dungeon-Interactions-Server.zip after Dungeon Releases R3 on the GameServer PC. Deploy the API after the installer passes. This enables two-tile interactions, three-second default rescue fades, circular sight and room reveals. In Explore set Party sight radius to 1 through 24 tiles. In Rooms select the named room, check No fog in this room and use Send to Test. The party remembers it after first entry. Use zero sight radius to show the entire dungeon. See PORT-PARITY.md for offline coverage and pending checks.
+
+## Prior release 0.0.107
+
+**Alpha 0.0.107** follows Android Alpha 0.1.166 (699) and Editor 0.56.0. Tap a nearby node to gather, Phil to talk, or a chest or rescue to interact. Mercenary contracts respond on the body. The overworld compass is shared with authored dungeons. Location still opens the large map. Travel markers use map props. The protected release passed 1,425 offline checks. See PORT-PARITY.md for the Android fingerprint failure, release verification and remaining live checks.
+
+Close the editor and run Update-Editor-056.cmd in the project root, then use Send to Test for the updated chest. For simultaneous access, install IRLMMO-Portal-Sessions-Server.zip on the server PC after Dungeon Releases R3 and any planned Navigation R2 patch. Deploy the API first and Admin second after the installer succeeds. Sign back in. Owners can edit Concurrent portal access in Roles. The same account can use the portal alongside either Android or Windows.
+
+## Prior releases
+
 **Alpha 0.0.106** follows Android Alpha 0.1.165 (698) and Editor 0.54.0. The one-time IRLMMO-Dungeon-Releases-Server.zip installer supersedes the previous Test Dungeon update. Run it on the GameServer PC after Dungeon Gathering and deploy both the API and Admin portal after tests pass. The server seeds Test revision d56e0361. Owners grant testing or release management through Roles > Dungeon testing. Use Send to Test in the Dungeon Editor with a one-hour portal key. A changed export replaces that ID, ends its runs and returns it to staff testing. Compare the floating panel revision with the editor receipt after entering via staff or the Wanted Board. Managers can stage or publish from the panel. Test with dedicated characters because rewards are real. Offline release checks passed. Live installation and device comparison remain pending.
 
 **Alpha 0.0.105** follows Android Alpha 0.1.164 (697) and Editor 0.53.0. Install IRLMMO-TestDungeon-Update.zip on the GameServer PC after Dungeon Gathering. Finish active runs before deploying. The verified staff shortcut and Dungeon Finder now read the same server-selected map. Staff progress is private and temporary, with real rewards. The previous server still serves the older staff experience. The new server requires an updated client for staff entry. No import or database migration is needed. Turn in Kill Bob to Phil to reveal the upper chest. Run the usual protected Release tests with IRLMMO_TEST_DUNGEON pointing to a filtered entry response to exercise the real map, or omit it to use the offline marker fixture.
@@ -277,13 +350,13 @@ AI assistants and hired mercenaries follow outdoors and in authored dungeons. In
 
 The loot countdown is centered between Pass and Roll. After a boss victory, authorized staff can open **Fight Stats** and use **Back to Victory** to return without leaving the encounter. The server must grant `gameAccess.canViewRaidReports` for the current MFA session.
 
-## Test Dungeon
+## Dungeon Finder and staff testing
 
-- For a group, approach the Tavern Wanted Board and choose Test Dungeon if the server lists it. Select a role and join the queue. Only the party leader chooses the destination. After completing a dungeon unlock quest, reopen the board to fetch the current list.
-- For direct entry, verified staff can use System → Enter Test Dungeon from the outdoor map. Sign in with an authenticator and select a character. The server checks access. This route loads your own summoned assistants from the party.
+- Approach the Tavern Wanted Board and choose a dungeon from the server list. Select a role and join the queue. Only the party leader chooses the destination. After completing a dungeon unlock quest, reopen the board to fetch the current list.
+- Staff with dungeon testing access can use the same board for Test and Pre-Release entries. The server controls visibility and status changes.
 - To exit, use Location → Leave Dungeon. During combat, Stay cancels the retreat prompt. A confirmed retreat takes three seconds and can be interrupted. An individual casualty can watch for a revival. After a party wipe, wait for the release window or automatic release. Windows reads the server's run state again before resuming movement.
 
-The Windows build imports the same Test Dungeon layout, linked content and five image atlases as Android. Server-published packages are supported. The client never publishes a dungeon or grants an unlock.
+The Windows build imports the same Test Dungeon layout, linked content and five image atlases as Android. Server-published packages are supported. The server validates release transitions and dungeon unlocks.
 
 ## Assigned dungeon encounters
 
@@ -302,7 +375,8 @@ Human replacements come from the server. Windows updates the group, removes disp
 ## World Bosses
 
 - Check **World Boss Ritual Recipes** on the Tavern Wanted Board. Bramble's Cinder Lure summons Cinderback, Hollow Standard calls the Hollow Marshal and Skyward Seal calls Angel. Outdoors, select the item in your bag and choose **Summon World Boss**. Review the warning before confirming. The server checks the site and spends the item.
-- Use the summon alert, **Social > World Bosses** outdoors or **World bosses** on the Tavern board. Pick a role, form a group and respond to the ready check. The server moves accepted groups to staging. If the server permits testing, Social also offers a boss picker while there is no event. **Start Now** locks the roster.
+- Use the summon alert or **World bosses** on the Tavern board. Pick a role, form a group and respond to the ready check. The server moves accepted groups to staging.
+- Verified staff can open **Admin → World Bosses** from their own character outdoors. When no event is active, the server controls access to the summon picker. **Start Now** locks the roster and requires separate permission.
 - Use WASD inside the staging ring. The shield countdown follows server time. **Leave Encounter** offers Stay or Leave. The server starts combat and determines targets, group eligibility, rolls, honors and rewards. After combat the client requests departure and restores the saved outdoor position. A result recovered on login can be dismissed.
 - In Game Editor choose **Finder > World Boss staging** to edit the caption, counts, actions and result controls. The preview shows all editable rows together. The game shows only rows appropriate to the current state and permissions.
 
@@ -391,7 +465,7 @@ The Guild Hall and Tavern keep a fixed scale as the window grows. Larger windows
 
 - Press Enter to type in chat and Enter again to send. Shift+Enter inserts a line break. Click the channel beside the input to change recipients. Use /say, /tell "Character Name" message, /tell CODE2345 message or /reply message. The channel menu reflects server availability. Filter affects the displayed history. Click a sender for player actions.
 - Drag the chat header to move it, resize with the lower right grip, or use the up and down buttons to expand and collapse. Chat preferences persist locally. Local messages can appear over nearby avatars.
-- Social lists Friends, Guild, eligible Guild Hall and Tavern destinations, Party and the overworld World Bosses entry. Friends includes search by name or social code, Tells and Safety. Settings > Privacy controls invitations, visibility and chat preferences. Guild actions follow server permissions and include membership, the message of the day, perks, transfers and history.
+- Social lists Friends, Guild, eligible Guild Hall and Tavern destinations, and Party. Friends includes search by name or social code, Tells and Safety. Settings > Privacy controls invitations, visibility and chat preferences. Guild actions follow server permissions and include membership, the message of the day, perks, transfers and history.
 - Click a party member to see their status and travel options. An eligible teleport takes two seconds. The server controls the destination, tether radius and return. Select a nearby ghost to offer a Lantern Shard or an eligible class revival.
 - Party changes refresh the encounter. Raid views show your group and pets while preserving the boss focus portrait.
 

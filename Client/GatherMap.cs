@@ -89,13 +89,16 @@ internal sealed partial class WorldMap
             double scale=radius*(outer?.91/d:1/250d);
             var p=center+new Vector(Math.IEEERemainder(s.Point.Longitude-Position.Longitude,360)*111320*Math.Cos(Position.Latitude*Math.PI/180),
                 (Position.Latitude-s.Point.Latitude)*111320)*scale;
-            double size=focus?24:outer?15:18;
-            dc.PushOpacity(!s.Ready(GatherNow)?110/255d:outer?175/255d:1);
-            dc.DrawImage(catalog.Art(s.Rock?"fantasy_rocks_tall_01":"hud_gui_resource_leaf"),new Rect(p.X-size/2,p.Y-size/2,size,size));
-            dc.Pop();
-            if(focus)dc.DrawEllipse(null,new Pen(Brushes.Gold,1.5),p,size*.66,size*.66);
-            if(outer)dc.DrawEllipse(null,new Pen(new SolidColorBrush(Color.FromArgb(210,255,207,104)),1.5),p,size*.78,size*.78);
+            DrawRadarNode(dc,catalog,s.Rock?"fantasy_rocks_tall_01":"hud_gui_resource_leaf",p,focus,outer,s.Ready(GatherNow));
         }
+    }
+    internal static void DrawRadarNode(DrawingContext dc,UiCatalog catalog,string icon,Point p,bool focus,bool outer,bool ready){
+        double size=focus?24:outer?15:18;
+        dc.PushOpacity(!ready?110/255d:outer?175/255d:1);
+        dc.DrawImage(catalog.Art(icon),new Rect(p.X-size/2,p.Y-size/2,size,size));
+        dc.Pop();
+        if(focus)dc.DrawEllipse(null,new Pen(Brushes.Gold,1.5),p,size*.66,size*.66);
+        if(outer)dc.DrawEllipse(null,new Pen(new SolidColorBrush(Color.FromArgb(210,255,207,104)),1.5),p,size*.78,size*.78);
     }
     void DrawSites(DrawingContext dc,Point center){
         if(!ShowSites||Sites.Length==0)return;

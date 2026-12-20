@@ -51,14 +51,10 @@ public sealed partial class MainWindow
         };
         if(name=="system"&&procedural!=null)
             choices=[choices[0],..procedural.Menu(),..choices.Skip(1)];
-        if(name=="system"&&ShowTestDungeon)
-            choices=[..choices,("Enter Test Dungeon","hud_gui_location",()=>testEntry=OpenTestDungeon())];
         if(name=="social"&&run==null&&indoor is not {Tavern:true}&&tavernUnlocked)
             choices=[..choices.Take(2),("Teleport to Tavern","fantasy_building_tavern_red_01",()=>_=TravelRoom(true)),..choices.Skip(2)];
         if(name=="social"&&run==null&&indoor?.Hall!=true&&(preview||CanEnterHall(guildState,MyCharacterId)))
             choices=[..choices.Take(2),("Enter Guild Hall","guild_hall_castle_v1",()=>_=TravelRoom(true,hall:true)),..choices.Skip(2)];
-        if(name=="social"&&indoor==null&&finder is {} recruitment)
-            choices=[..choices,("World Bosses","hud_gui_party",()=>recruitment.Notice(true))];
         ShowHudChoices(name,choices);
     }
     void DungeonLeaveMenu(Action leave)=>ShowHudChoices("system",[

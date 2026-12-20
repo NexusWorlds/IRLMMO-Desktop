@@ -32,7 +32,13 @@ static class ReleaseTransfer
                 foreach(string file in new[]{"manifest.json",name})
                     zip.CreateEntryFromFile(Path.Combine(source,"Feed",file),"Feed/"+file,CompressionLevel.NoCompression);
             ZipFile.ExtractToDirectory(pending,work);
-            var win=new MainWindow(work);
+            // This temporary tree contains the transfer, never the operator's GameServer.
+            // Exercise the offline SDK fixture here. The actual manager scans the live projects.
+            var fixture = await AuditChecks.Run(work,(ok,message)=>{
+                if(!ok)throw new InvalidDataException(message);
+            });
+            Console.WriteLine("PASS offline server audit scenarios. Live host scan still required at deployment.");
+            var win=new MainWindow(work,_=>Task.FromResult(fixture));
             win.PinKey(key,hash=>hash==fingerprint);
             win.Tabs.SelectedIndex=0;
             win.Choose(Path.Combine(work,"Feed"));
@@ -40,6 +46,8 @@ static class ReleaseTransfer
             if(!win.Publish.IsEnabled)throw new InvalidDataException(win.Status.Text);
             await win.ApplyAsync(_=>true); // This manager is attached only to the temporary test root.
             string local=Path.Combine(work,"IRLMMO.DesktopReleases");
+            if (!File.Exists(Path.Combine(local,"manifest.json")))
+                throw new InvalidDataException("Local release rehearsal failed. " + win.Status.Text);
             var active=Publishing.Inspect(Path.Combine(local,"manifest.json"),key);
             if(active.Release!=info || active.Levels.WindowsMinimum!=info.Minimum ||
                active.Levels.WindowsRecommended!=version || win.Live.Text!=version)

@@ -59,6 +59,13 @@ internal static class PackTests
             var oldSheets=CombatFeedback.Sheets;
             var oldMedia=MediaArchive.Keys;
             await Stage(first);
+            WindowsPacks.RecordSelection(dir.FullName);
+            using(var observation=JsonDocument.Parse(File.ReadAllBytes(Path.Combine(dir.FullName,"last-selection.json")))){
+                var row=observation.RootElement;
+                check(row.GetProperty("Build").GetString()==build&&row.GetProperty("Revision").GetInt64()==1&&
+                      row.GetProperty("At").GetDateTimeOffset()<=DateTimeOffset.UtcNow&&row.EnumerateObject().Count()==3,
+                      "Local editor observation includes only the active build, revision and time");
+            }
             check(CombatEffectPack.Installed==WindowsPacks.Active!.Effects && oldSheets!=CombatFeedback.Sheets,
                 "Login replaces a warm effects cache");
             WindowsPacks? Read()=>WindowsPacks.Load(dir.FullName,pem);
@@ -84,6 +91,9 @@ internal static class PackTests
             File.WriteAllBytes(Read()!.Resolve("world.irlpak"),[1]);
             check(Read()==null,"Tampered cache falls back to installation");
             await Reject(first,"Damage cannot downgrade a verified revision");
+            await Reject(Sign(2,[]),"Damage cannot replace a revision with different content");
+            await Stage(second);
+            check(Read()?.Revision==2,"An identical offer repairs a damaged pack at the same revision");
             calls=0;
             await Stage(Sign(3,[]));
             check(calls==0&&Read()?.Revision==3,"Signed bundled restore needs no downloads");

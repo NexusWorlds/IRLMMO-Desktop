@@ -83,7 +83,7 @@ public sealed partial class MainWindow
             try{await sessionCleanup;}catch(Exception){ /* Already signed out. Keep login accessible. */ }
             if(closing)return;
             character=sheet=null;
-            assistantSession=dungeonStaffSession="";
+            assistantSession="";
             frame.Children.Remove(sessionOverlay);
             sessionOverlay=null;
             root.IsEnabled=true;

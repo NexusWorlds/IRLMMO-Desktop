@@ -120,12 +120,16 @@ public sealed partial class MainWindow
             Require(view.SiteActions(herb with{Available=false,Until=DateTimeOffset.UtcNow.AddSeconds(-1)})[1].Enabled,"expired cooldown");
             view.Spectral=true;Require(!view.Contacts().Any()&&view.Site("ore")==null,"ghost isolation");view.Spectral=false;
             var anchor=view.ActorScreenPoint(WorldMap.GatherMarker(herb));
-            view.PressAt(anchor);Require(view.SelectedSite==herb,"map selection");
-            var details=anchor-new Vector(0,93);
-            Require(view.PressAt(details),"details radial hit");view.ReleaseAt(details);
-            Require(view.DetailsSite==herb.Id,"details radial action");
+            Require(view.PressAt(anchor)&&view.SelectedSite==herb,"direct gather press");
+            Require(view.FinishLeftPress(anchor+new Vector(120,0))&&work.Surface==null,"drag off node cancels");
+            Require(view.PressAt(anchor),"press before capture loss");
+            view.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0)
+                {RoutedEvent=System.Windows.Input.Mouse.LostMouseCaptureEvent});
+            Require(!view.FinishLeftPress(anchor)&&starts==0,"capture loss cancels node and stale release");
             Capture("herb");
-            await work.Begin(herb);Require(work.Surface!=null,"herbalism opened");
+            Require(view.PressAt(anchor),"second direct gather press");
+            Require(view.FinishLeftPress(anchor)&&!view.FinishLeftPress(anchor)&&starts==1,"only one release starts a gather");
+            Require(work.Surface!=null&&view.DetailsSite=="","direct tap opens herbalism without a radial");
             Click("×");Require(posts==0&&tradePrompt==null,"cancel without submitting");
             await work.Begin(herb);var stage=work.Surface!;
             Capture("sweep");
@@ -136,12 +140,29 @@ public sealed partial class MainWindow
             await Task.Delay(1020);Capture("level");levelUp!.Stop();
             Require(!view.SiteActions(view.Site("herb")!)[1].Enabled,"receipt cooldown");
             view.SelectActor(WorldMap.GatherMarker(view.Site("herb")!));work.Action("herb","details");Capture("cooldown");
-            view.SelectActor(WorldMap.GatherMarker(ore));await work.Begin(ore);
+            var orePoint=view.ActorScreenPoint(WorldMap.GatherMarker(ore));
+            Require(view.PressAt(orePoint)&&view.FinishLeftPress(orePoint)&&work.Surface!=null,"direct click opens mining");
             stage=work.Surface!;Capture("strike");
             for(int i=0;i<3;i++)stage.TestStroke(true);
             stage.TestElapsed(850);Require(posts==2&&view.PendingSites.ContainsKey("ore")&&view.SiteActions(ore)[1].Id=="recover","ambiguous receipt");
             Capture("recover");
             Require(new GatherJournal(client.BaseUri,client.UserId,"other",dir).Read().Length==0,"isolated journal");
+            DungeonGatherRecovery Run(string id="one",string hash="art",bool staff=false)=>
+                new(client.BaseUri,client.UserId,owner,id,hash,staff,folder:dir);
+            var recovery=Run();
+            var finish=JsonNode.Parse("""{"action":"finishHarvest","runId":"one","layoutSha256":"art","targetId":"herb","interactionSessionId":"s","harvestIndex":0,"interactionEvidence":{"strokes":[{},{},{}]}}""")!.AsObject();
+            finish["clientActionId"]=Guid.NewGuid().ToString();
+            Require(!recovery.Save(new JsonObject())&&recovery.Save(finish)&&!recovery.Save(finish),"only one completed harvest is durable");
+            Require(!Run("two").Pending&&!Run(hash:"new").Pending&&!Run(staff:true).Pending,"scope to run, package and entry path");
+            var restart=Run();
+            Require(JsonNode.DeepEquals(restart.Take(0),finish)&&restart.Take(1)==null,"restart resumes original strokes once");
+            restart.Defer(1000);
+            Require(restart.Take(3999)==null&&JsonNode.DeepEquals(restart.Take(4000),finish),"delayed retry preserves id and index");
+            restart.Complete(new JsonObject{["clientActionId"]="other"});
+            Require(Run().Pending,"late unrelated receipt cannot clear another request");
+            restart.Complete(finish);
+            Require(!Run().Pending&&DungeonGatherRecovery.Rejected(new ApiException(HttpStatusCode.Conflict,"test_dungeon_unavailable","ended"))&&
+                !DungeonGatherRecovery.Rejected(new HttpRequestException("lost")),"cleared confirmed harvest and distinguished network loss");
             var journal=new GatherJournal(client.BaseUri,client.UserId,owner,dir);
             var other=new GatherRequest("another",Guid.NewGuid().ToString(),"fixture",new JsonObject());
             journal.Save(other);Require(journal.Read().Length==2,"independent pending nodes");
@@ -149,7 +170,7 @@ public sealed partial class MainWindow
             Require(view.SiteActions(herb)[1].Enabled,"another node can be used while recovery waits");
             view.ClearSelection();work.ShowDetails();
             work=gathering=new Gathering(this,view,dir);
-            view.SelectActor(WorldMap.GatherMarker(ore));work.Action("ore","recover");
+            Require(view.PressAt(orePoint)&&view.FinishLeftPress(orePoint),"click pending ore to recover");
             Require(posts==3&&starts==3&&view.PendingSites.Count==0&&Text("Recovered safely")&&Text("Gemstone"),"recover once without restarting");
             Capture("ore");Click("Done");
             Require(new GatherJournal(client.BaseUri,client.UserId,owner,dir).Read().Length==0,"journal cleared");

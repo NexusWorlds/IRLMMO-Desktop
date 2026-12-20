@@ -18,7 +18,8 @@ public sealed partial class MainWindow
         readonly CancellationToken ct;
         readonly GameApi? api;
         readonly GatherJournal? journal;
-        readonly HashSet<string> attempted=[];
+        readonly Dictionary<string,(long Due,int Failures)> pendingRetries=[];
+        bool connected;
         string cell="",message="",messageId="";
         long nextRead,nextSkills,revision,nextDetails;
         bool reading,skillsLoading,skillsAgain,storageError;
@@ -45,7 +46,10 @@ public sealed partial class MainWindow
         internal void Tick(){
             map.HideSites=!Outdoors;
             if(Environment.TickCount64>=nextDetails){ShowDetails();nextDetails=Environment.TickCount64+100;}
-            if(!Outdoors||host.CombatOwnsInput||host.preview||host.world?.Connected!=true||!host.presenceHealthy||
+            bool healthy=host.world?.Connected==true&&host.presenceHealthy;
+            if(healthy&&!connected){pendingRetries.Clear();nextRead=0;nextSkills=0;}
+            connected=healthy;
+            if(!Outdoors||host.CombatOwnsInput||host.preview||!healthy||
                 host.acceptedCell is not {Length:>0} key)return;
             long now=Environment.TickCount64;
             if(cell!=key){
@@ -53,9 +57,9 @@ public sealed partial class MainWindow
             }
             if(!skillsLoading&&now>=nextSkills)_=ReadSkills();
             if(!Busy&&!reading&&now>=nextRead)_=ReadCell(key);
-            if(CanOpen&&map.PendingSites.Count>0){
+            if(CanOpen&&!reading&&map.PendingSites.Count>0){
                 foreach(var request in map.PendingSites.Values){
-                    if(map.Site(request.Spawn) is not {} site||!attempted.Add(request.ActionId))continue;
+                    if(map.Site(request.Spawn) is not {} site||pendingRetries.GetValueOrDefault(request.ActionId).Due>now)continue;
                     map.SelectActor(WorldMap.GatherMarker(site));_=Submit(site,request,true);
                     break;
                 }
@@ -157,12 +161,14 @@ public sealed partial class MainWindow
             finally{map.GatherBusy=false;map.InvalidateVisual();if(Current)ShowDetails();}
         }
         void Forget(GatherRequest request){
-            map.PendingSites.Remove(request.Spawn);attempted.Remove(request.ActionId);
+            map.PendingSites.Remove(request.Spawn);pendingRetries.Remove(request.ActionId);
             try{journal!.Remove(request);}catch{storageError=true;}
         }
         internal async Task Submit(GatherSite site,GatherRequest request,bool recover){
             if(!CanOpen||journal==null||map.PendingSites.GetValueOrDefault(site.Id)!=request||request.Spawn!=site.Id)return;
-            map.GatherBusy=true;message="";attempted.Add(request.ActionId);
+            map.GatherBusy=true;message="";
+            int attempts=pendingRetries.GetValueOrDefault(request.ActionId).Failures;
+            pendingRetries[request.ActionId]=(long.MaxValue,attempts);
             try{
                 await SyncPosition();
                 if(!Eligible)return;
@@ -183,8 +189,12 @@ public sealed partial class MainWindow
             }catch(Exception ex){
                 if(!Current)return;
                 if(ex is ApiException failure&&GatherRequest.Definitive(failure.Code))Forget(request);
-                if(Outdoors)Error(site,Failure(ex)+(map.PendingSites.ContainsKey(site.Id)?" Saved. Select Recover to retry.":""));
+                if(Outdoors)Error(site,Failure(ex)+(map.PendingSites.ContainsKey(site.Id)?" Saved. Click the node again to retry.":""));
             }finally{
+                if(map.PendingSites.ContainsKey(request.Spawn)){
+                    long now=Environment.TickCount64;
+                    pendingRetries[request.ActionId]=(attempts switch{0=>now+3000,1=>now+12000,2=>now+30000,_=>long.MaxValue},attempts+1);
+                }
                 map.GatherBusy=false;nextRead=0;map.InvalidateVisual();if(Current)ShowDetails();
             }
         }

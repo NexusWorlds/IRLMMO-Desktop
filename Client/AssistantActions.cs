@@ -8,14 +8,23 @@ namespace IRLMMO.Desktop;
 
 // WorldPartyAssistantAdminController and PartyAssistantAdminPresentationPolicy.
 // Windows uses the server's normal authenticated desktop session, never a mobile launch key.
-internal readonly record struct AssistantAccess(bool Summon,bool Dismiss,bool Reports=false,bool Buffs=false)
+internal readonly record struct AssistantAccess(bool Summon,bool Dismiss,bool Reports=false,bool Buffs=false,bool WorldBosses=false)
 {
-    internal bool Any=>Summon||Dismiss||Buffs;
+    internal bool Any=>Summon||Dismiss||Buffs||WorldBosses;
+    // Verified staff may open the lobby. The server separately gates spawning and starting.
+    internal static bool VerifiedStaff(JsonNode account,string session)=>
+        !string.IsNullOrWhiteSpace(session)&&account.Str("currentSessionId")==session&&account.Bool("isPrivileged")&&
+        account.Bool("authenticatorEnabled")&&account.Bool("currentSessionMfaSatisfied")&&
+        account.At("roles") is JsonArray roles&&roles.OfType<JsonValue>().Any(role=>{
+            string name=role.ToString().ToLowerInvariant();
+            return name is "support" or "moderator" or "administrator" or "owner"||
+                name.Length==38&&name.StartsWith("staff_")&&name.AsSpan(6).IndexOfAnyExcept("0123456789abcdef")<0;
+        });
     internal static AssistantAccess From(JsonNode me,string session){
         if(session==""||session!=me.Str("currentSessionId")||!me.Bool("authenticatorEnabled")||!me.Bool("currentSessionMfaSatisfied"))return default;
-        if(me.At("gameAccess") is {} flags)return new(flags.Bool("canSummonPartyAssistants"),flags.Bool("canDismissPartyAssistants"),flags.Bool("canViewRaidReports"),flags.Bool("canManageWorldBuffs"));
+        if(me.At("gameAccess") is {} flags)return new(flags.Bool("canSummonPartyAssistants"),flags.Bool("canDismissPartyAssistants"),flags.Bool("canViewRaidReports"),flags.Bool("canManageWorldBuffs"),VerifiedStaff(me,session));
         bool legacy=me.At("roles") is JsonArray roles&&roles.Any(r=>r?.ToString().ToLowerInvariant() is "administrator" or "owner");
-        return new(legacy,legacy,Buffs:legacy);
+        return new(legacy,legacy,Buffs:legacy,WorldBosses:VerifiedStaff(me,session));
     }
     internal List<MapAction> Actions(JsonNode? party,string character,bool busy){
         bool leader=party==null||party.Str("leaderCharacterId").Equals(character,StringComparison.OrdinalIgnoreCase);
@@ -24,6 +33,7 @@ internal readonly record struct AssistantAccess(bool Summon,bool Dismiss,bool Re
         List<MapAction> result=[];
         if(Summon)result.AddRange([new("tank","Summon Tank\n(Warrior)",canAdd),new("healer","Summon Healer\n(Priest)",canAdd),
             new("dps","Summon DPS\n(Mage)",canAdd),new("support","Summon Support\n(Bard)",canAdd)]);
+        if(WorldBosses)result.Add(new("world_bosses","World Bosses",!busy));
         if(Buffs)result.Add(new("world_buffs","World Buffs",!busy));
         if(Dismiss)result.Add(new("dismiss_all","Dismiss All",leader&&!busy&&party.Rows("members").Any(m=>m.Str("memberKind")=="party_assistant")));
         result.Add(new("back","Back",!busy));
@@ -40,7 +50,7 @@ public sealed partial class MainWindow
     bool CanOpenGameTools=>CanManageAssistants||assistantAccess.Buffs&&api?.SessionId==assistantSession&&
         !changingRoom&&SelfAnchor()!=null;
     // An indoor staff ring may manage world settings without enabling indoor assistant commands.
-    AssistantAccess SelfAccess=>indoor==null?assistantAccess:assistantAccess with {Summon=false,Dismiss=false};
+    AssistantAccess SelfAccess=>indoor==null?assistantAccess:assistantAccess with {Summon=false,Dismiss=false,WorldBosses=false};
     void SelfActions(){
         if(SelfAnchor()!=null&&PetDown&&map?.ActiveClassPet is {} down&&FieldPolicy.CompanionClass(ActiveClassKey)){
             OpenField(down,true);return;
@@ -55,17 +65,25 @@ public sealed partial class MainWindow
         ShowRing(SelfAnchor,actions,
             id=>{if(id=="character")OpenPanel("Character");else if(id=="support")OpenField(null,false);else if(id=="admin")permissionRequest=AssistantRequest(null);},self:true);
     }
-    void ShowAssistantActions(){
+    void ShowAssistantActions(bool hint=true){
         if(!CanOpenGameTools||tradePrompt!=null)return;
         var party=partyState.At("party");
         var actions=SelfAccess.Actions(party,MyCharacterId,assistantBusy||socialBusy);
-        if((SelfAccess.Summon||SelfAccess.Dismiss)&&party!=null&&!party.Str("leaderCharacterId").Equals(MyCharacterId,StringComparison.OrdinalIgnoreCase))
+        if(hint&&(SelfAccess.Summon||SelfAccess.Dismiss)&&party!=null&&!party.Str("leaderCharacterId").Equals(MyCharacterId,StringComparison.OrdinalIgnoreCase))
             ShowInteractionNotice("Party leader authority is required to manage AI Players.");
-        else if(party==null&&SelfAccess.Summon)ShowInteractionNotice("Summoning an AI Player starts a party.");
-        else if(SelfAccess.Summon&&party.Rows("members").Count()>=party.Int("maximumMembers",5))
+        else if(hint&&party==null&&SelfAccess.Summon)ShowInteractionNotice("Summoning an AI Player starts a party.");
+        else if(hint&&SelfAccess.Summon&&party.Rows("members").Count()>=party.Int("maximumMembers",5))
             ShowInteractionNotice($"Party is full ({party.Rows("members").Count()}/{party.Int("maximumMembers",5)}).");
         ShowRing(()=>CanOpenGameTools?SelfAnchor():null,actions,
-            id=>{if(id=="back")SelfActions();else if(id=="world_buffs")OpenWorldBuffs();else _=AssistantRequest(id);},self:true);
+            id=>{
+                if(id=="back")SelfActions();
+                else if(id=="world_buffs")OpenWorldBuffs();
+                else if(id=="world_bosses"){
+                    if(CanOpenGameTools&&SelfAccess.WorldBosses&&!changingRoom&&!assistantBusy&&!socialBusy)
+                        finder?.Notice(true);
+                }
+                else _=AssistantRequest(id);
+            },self:true);
     }
     internal static async Task<JsonNode> AssistantCommand(GameApi client,string id,CancellationToken ct){
         bool dismiss=id=="dismiss_all";
@@ -81,7 +99,10 @@ public sealed partial class MainWindow
         return snapshot;
     }
     async Task AssistantRequest(string? role){
-        if(!CanOpenGameTools||assistantBusy||socialBusy||preview&&api?.IsOfflineFixture!=true||worldLifetime==null||api==null)return;
+        if(assistantBusy||socialBusy||changingRoom){ShowInteractionNotice("Wait for the current party or travel action to finish.");return;}
+        if(!CanOpenGameTools||preview&&api?.IsOfflineFixture!=true||worldLifetime==null||api==null){
+            ShowInteractionNotice("Game tools are unavailable for this session.");return;
+        }
         var ct=worldLifetime.Token;string characterId=MyCharacterId,session=api.SessionId;
         bool Valid()=>!ct.IsCancellationRequested&&characterId==MyCharacterId&&session==api.SessionId;
         assistantBusy=true;
@@ -94,18 +115,40 @@ public sealed partial class MainWindow
                     assistantAccess=default;
                     ShowInteractionNotice("Game tools are unavailable for this session.");return;
                 }
-                if(!preview&&(SelfAccess.Summon||SelfAccess.Dismiss))await RefreshSocialStateAsync(true);
+                if(!preview&&(SelfAccess.Summon||SelfAccess.Dismiss)){
+                    ShowInteractionNotice("Checking your party…");
+                    await RefreshRosterAsync(worldGeneration,socialRevision,true,ct);
+                }
             }else{
-                if(!SelfAccess.Actions(partyState.At("party"),characterId,false).Any(a=>a.Id==role&&a.Enabled))return;
+                if(!SelfAccess.Actions(partyState.At("party"),characterId,false).Any(a=>a.Id==role&&a.Enabled)){
+                    ShowInteractionNotice("Check party leadership, free slots and AI permissions.");return;
+                }
+                bool dismiss=role=="dismiss_all";
+                var before=partyState.At("party").Rows("members").Select(m=>m.Str("characterId")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                bool Confirmed(JsonNode state){
+                    var bots=state.At("party").Rows("members").Where(m=>m.Str("memberKind")=="party_assistant");
+                    return dismiss?!bots.Any():bots.Any(m=>m.Str("characterId")!=""&&!before.Contains(m.Str("characterId"))&&
+                        m.Str("assistantRoleKey").Equals(role,StringComparison.OrdinalIgnoreCase)&&
+                        m.Str("assistantSummonerCharacterId").Equals(characterId,StringComparison.OrdinalIgnoreCase));
+                }
                 socialBusy=true;socialRevision++;
                 ShowInteractionNotice(role=="dismiss_all"?"Dismissing AI Players.":"Summoning an AI Player.");
                 var snapshot=await AssistantCommand(api,role,ct);
                 if(!Valid())return;
-                if(snapshot.At("party") is {} roster&&!roster.Rows("members").Any(m=>m.Str("characterId").Equals(characterId,StringComparison.OrdinalIgnoreCase)))
-                    throw new InvalidOperationException("The party response belongs to another character.");
-                partyState=snapshot;RenderPartyHud();chat?.Changed();
+                if(!CanApplyParty(snapshot,characterId)||!Confirmed(snapshot)){
+                    // A mutation reply can include the previous roster. Reconcile once, never replay the POST.
+                    ShowInteractionNotice("Checking the updated party roster…");
+                    var fresh=SocialApi.Snapshot(await api.GetAsync("/api/game/party",ct));
+                    if(!Valid())return;
+                    if(!CanApplyParty(fresh,characterId))throw new InvalidOperationException("Unable to confirm the party change. Check Social → Party.");
+                    snapshot=fresh;
+                }
+                partyState=snapshot;RenderPartyHud();LayoutHud();chat?.Changed();
                 if(panels.ContainsKey("Social")&&socialScene=="Party roster")RenderSocial(socialScene);
-                ShowInteractionNotice(snapshot.Str("message",role=="dismiss_all"?"AI Players dismissed.":"AI Player joined the party."));
+                var party=snapshot.At("party");
+                var label=role=="dps"?"DPS":EquipmentRequirements.Humanize(role);
+                ShowInteractionNotice(!Confirmed(snapshot)?"The server has not confirmed the AI change. Check Social → Party.":
+                    dismiss?"AI Players dismissed.":$"AI {label} joined · {party.Rows("members").Count()}/{party.Int("maximumMembers",5)} in party.");
                 mercs?.Sync();
             }
         }catch(OperationCanceledException) when(ct.IsCancellationRequested){return;}
@@ -116,7 +159,7 @@ public sealed partial class MainWindow
                 if(role!=null){socialBusy=false;nextSocialRefresh=DateTime.MinValue;}
             }
         }
-        if(Valid()&&(IsActive||preview))ShowAssistantActions();
+        if(Valid()&&(IsActive||preview))ShowAssistantActions(hint:role==null);
     }
 
     // Both the admin and Contract rings use the existing editor theme and hit test.

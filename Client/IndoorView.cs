@@ -8,8 +8,12 @@ namespace IRLMMO.Desktop;
 internal sealed partial class IndoorView : FrameworkElement
 {
     internal readonly IndoorMovement Local;
-    internal Point? SelfPoint=>Scene is {} room&&!Editing&&Ready
-        ?room.CameraAt(Local.DisplayLocation,ActualWidth,ActualHeight).Screen(Local.DisplayLocation)-new Vector(0,43.2):null;
+    internal Point ProjectPlayer(double rise){
+        var room=Scene!;
+        var foot=Local.DisplayLocation;
+        return room.ToDisplay(room.WorldCamera(foot,ActualWidth,ActualHeight).Screen(foot)-new Vector(0,rise));
+    }
+    internal Point? SelfPoint=>Scene!=null&&!Editing&&Ready?ProjectPlayer(43.2):null;
     internal readonly string Home;
     internal IndoorScene? Scene;
     readonly UiCatalog catalog;
@@ -96,7 +100,9 @@ internal sealed partial class IndoorView : FrameworkElement
         double w=ActualWidth,h=ActualHeight;
         dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(16,21,20)),null,new Rect(0,0,w,h));
         if(Scene is not {} room||w<=0||h<=0)return;
-        var camera=room.CameraAt(EditCenter??Local.DisplayLocation,w,h);
+        var camera=room.WorldCamera(EditCenter??Local.DisplayLocation,w,h);
+        w=camera.Width;h=camera.Height;
+        if(room.Dungeon!=null)dc.PushTransform(new ScaleTransform(room.WorldZoom,room.WorldZoom));
         Point Screen(Point p)=>camera.Screen(p);
         Rect Project(Rect r)=>new(Screen(r.BottomLeft),Screen(r.TopRight));
         if(room.Dungeon!=null)DrawDungeon(dc,room.Dungeon,camera);
@@ -153,6 +159,7 @@ internal sealed partial class IndoorView : FrameworkElement
         }
         if(bar!=null)Draw(bar);
         DrawPartyNames(dc,visible,now);
-        room.Dungeon?.Radar(dc,catalog,ActualWidth,ActualHeight);
+        if(room.Dungeon!=null)dc.Pop();
+        room.Dungeon?.Radar(dc,catalog,ActualWidth,ActualHeight,VisualTreeHelper.GetDpi(this).PixelsPerDip);
     }
 }

@@ -26,16 +26,23 @@ internal static class DungeonGateArt
     }
     internal static int Style(string? style)=>style switch{"Portcullis"=>1,"Rock"=>2,"Trapdoor"=>3,"Secret"=>4,_=>0};
     // Stone doorway jambs on the dungeon sheet. The wall supplies the lintel and posts.
-    internal static int Opening(int index,Func<int,int,int,string?> asset)
+    internal static int Opening(int index,Func<int,int,int,string?> asset)=>Fit(index,asset).Facing;
+    internal static (int Facing,int Row) Fit(int index,Func<int,int,int,string?> asset,bool autoAlign=true)
     {
-        if(index is <0 or >2)return -1;
+        if(index is <0 or >2)return (-1,0);
         bool Pair(int first,int cap,int dy)
         {
             var left=asset(-1,0,first);
             return left!=null && left==asset(1,0,first+2) ||
                 asset(0,0,first+1) is {} center && center==asset(0,dy,cap);
         }
-        return Pair(167,152,-1)?0:Pair(215,232,1)?2:-1;
+        if(Pair(167,152,-1))return (0,0);
+        if(Pair(215,232,1))return (2,0);
+        // Some gates block the inner threshold. Fit the leaf to the next row
+        // only for a complete south opening on that very same atlas.
+        if(autoAlign && asset(0,0,200) is {Length:>0} id && asset(0,1,216)==id && asset(0,2,232)==id)
+            return (2,1);
+        return (-1,0);
     }
 
     // Project the leaf once per material. Coordinates are in the 64 px wall tile:

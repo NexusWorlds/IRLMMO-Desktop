@@ -110,6 +110,7 @@ public sealed partial class MainWindow
             audio.Active(IsActive);
             previous.Dispose();
             WindowsPacks.Select(verified);
+            WindowsPacks.RecordSelection();
             updateStatus="Game content updated.";
         }
         catch(Exception ex) when(!ct.IsCancellationRequested)
@@ -207,7 +208,7 @@ public sealed partial class MainWindow
                         retry:()=>_ = RunUpdater(accepted:true),exit:()=>_ = RunUpdater(later:true),optional:true);
                     return;
                 }
-                await UpdateCheck.Install(rootPath, release, token => UpdateCheck.Download(api.BaseUri, release, token),
+                await UpdateCheck.Install(rootPath, release, (offset,token) => UpdateCheck.Download(api.BaseUri, release, offset, token),
                     (path, token) => UpdateCheck.StartRelease(path, release, token), show, ct, result.Envelope);
                 if (!closing) Close();
             }

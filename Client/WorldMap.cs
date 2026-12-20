@@ -218,15 +218,21 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
             bool paddedHit=a.Kind=="npc"&&(body.Contains(point)||label.Contains(point)||(a.Npc?.Quest is "quest" or "quest_active" or "quest_complete"&&quest.Contains(point)));
             return (Actor:a,Hit:labelHit||questHit||bodyHit||paddedHit,Priority:labelHit||questHit?0:bodyHit?1:2,Distance:(point-ActorCenter(a,p)).Length);
         }).Where(x=>x.Hit).OrderBy(x=>x.Priority).ThenBy(x=>x.Distance).ToArray();
-        return candidates.FirstOrDefault().Actor??HitSite(point);
+        return HitSite(point)??candidates.FirstOrDefault().Actor;
     }
+    private string pressedSite="";
     private string pressedId="";
     internal bool PressAt(Point point)
     {
-        if(Selection() is {} active){
+        if(Selection() is {Kind: not "resource"} active){
             var center=ActorCenter(active,ActorScreenPoint(active));var actions=MapActions(active);
             int hit=radial.Hit(point,center,radial.Radius(center,ActualWidth,ActualHeight),actions.Count);
             if(hit>=0){pressedId=actions[hit].Enabled?actions[hit].Id:"";pressedAction=hit;InvalidateVisual();return true;}
+        }
+        pressedSite="";
+        if(HitSite(point) is {} site&&SelectActor(site)){
+            pressedSite=site.Id;
+            return true;
         }
         if(!Spectral&&PetPoint is {} petPoint&&(point-petPoint).Length<=27&&PetClicked!=null){
             ClearSelection();PetClicked();return false;
@@ -250,6 +256,15 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
     }
     internal void ReleaseAt(Point point)
     {
+        if(pressedSite!=""){
+            var id=pressedSite;pressedSite="";
+            if(HitSite(point) is {} target&&target.Id==id&&SelectedSite is {} site&&site.Id==id){
+                var action=SiteActions(site).Single(a=>a.Id is "gather" or "recover");
+                if(action.Enabled)ActorAction?.Invoke(target,action.Id);
+                else InteractionNotice?.Invoke(action.Label);
+            }
+            return;
+        }
         if(pressedEvent!=""){
             string id=pressedEvent;pressedEvent="";
             if(HitEvent(point) is {} e&&e.Str("id")==id)SelectEvent?.Invoke(e);
@@ -261,14 +276,24 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
             return;
         }
         if(pressedAction<0)return;int pressed=pressedAction;pressedAction=-1;
-        if(Selection() is {} active){
+        if(Selection() is {Kind: not "resource"} active){
             var actions=MapActions(active);var center=ActorCenter(active,ActorScreenPoint(active));
             var hit=radial.Hit(point,center,radial.Radius(center,ActualWidth,ActualHeight),actions.Count);
             if(hit==pressed&&hit<actions.Count&&actions[hit].Id==pressedId&&actions[hit].Enabled){string id=actions[hit].Id;if(active.Kind!="resource"||id=="close")ClearSelection();if(id!="close")ActorAction?.Invoke(active,id);}
         }InvalidateVisual();
     }
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e){if(PressAt(e.GetPosition(this)))CaptureMouse();e.Handled=true;}
-    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e){if(pressedAction<0&&pressedEntrance==""&&pressedEvent=="")return;ReleaseAt(e.GetPosition(this));ReleaseMouseCapture();e.Handled=true;}
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        if(FinishLeftPress(e.GetPosition(this)))e.Handled=true;
+    }
+    internal bool FinishLeftPress(Point point)
+    {
+        if(pressedSite==""&&pressedAction<0&&pressedEntrance==""&&pressedEvent=="")return false;
+        try { ReleaseAt(point); }
+        finally { if(IsMouseCaptured)ReleaseMouseCapture(); }
+        return true;
+    }
     protected override void OnMouseRightButtonDown(MouseButtonEventArgs e)
     { base.OnMouseRightButtonDown(e); dragPoint = e.GetPosition(this); dragging = CaptureMouse(); if (dragging) Cursor = Cursors.SizeAll; e.Handled = true; }
     protected override void OnMouseMove(MouseEventArgs e)
@@ -279,7 +304,7 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
     }
     protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
     { base.OnMouseRightButtonUp(e); if (dragging) { dragging = false; ReleaseMouseCapture(); Cursor = Cursors.Arrow; e.Handled = true; } }
-    protected override void OnLostMouseCapture(MouseEventArgs e) { base.OnLostMouseCapture(e); dragging = false; pressedAction=-1;pressedEntrance="";pressedEvent=""; Cursor = Cursors.Arrow; }
+    protected override void OnLostMouseCapture(MouseEventArgs e) { base.OnLostMouseCapture(e); dragging = false; pressedAction=-1;pressedSite="";pressedEntrance="";pressedEvent=""; Cursor = Cursors.Arrow; }
     protected override void OnMouseWheel(MouseWheelEventArgs e) { base.OnMouseWheel(e); ChangeZoom(Math.Sign(e.Delta)); e.Handled = true; }
     internal static Point Pixel(GeoPoint p, int zoom)
     {
@@ -363,7 +388,7 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
             foreach(var item in actors)if(item.Actor.Kind=="player")DrawBubble(dc,item.Actor.Id,item.Point,item.Point.Y-144*.82+54);
             foreach(var b in bubbles)if(b.Value.End<=Environment.TickCount64)bubbles.Remove(b.Key);
         }
-        if(Selection() is {} selectedActor)
+        if(Selection() is {Kind: not "resource"} selectedActor)
         {
             var anchor=ActorCenter(selectedActor,Project(DrawPosition(selectedActor),center));
             if(anchor.X>=0&&anchor.X<=w&&anchor.Y>=0&&anchor.Y<=h)radial.Draw(dc,anchor,radial.Radius(anchor,w,h),MapActions(selectedActor),pressedAction,VisualTreeHelper.GetDpi(this).PixelsPerDip);

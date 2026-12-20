@@ -161,7 +161,7 @@ public sealed partial class MainWindow
         }
         ClosePanel("NPC");OpenPanel("NPC");held.Clear();
         npcObjective=null;
-        npcTarget=new WorldActor("Merrick Copperkeg",default,"npc","merrick_copperkeg",new JsonObject(),Npc:new("Bartender","",5.5,true,false,""));
+        npcTarget=new WorldActor("Merrick Copperkeg",default,"npc","merrick_copperkeg",view.BartenderAppearance.DeepClone(),Npc:new("Bartender","",5.5,true,false,""));
         RenderNpcTalk(JsonNode.Parse("""{"isLanding":true,"speakerText":"A warm seat and a cold drink. What brings you in?","choices":[{"id":"explore_dungeons","label":"I'm looking to explore some dungeons"}]}""")!);
     }
 }

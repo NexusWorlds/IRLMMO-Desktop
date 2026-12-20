@@ -10,9 +10,12 @@ public sealed partial class MainWindow
 {
     sealed partial class AccountSecurity
     {
-        void Dialog(string id,string message,Action submit,Action cancel,FrameworkElement? custom=null){
+        void Dialog(string id,string message,Action submit,Action cancel,FrameworkElement? custom=null,string? title=null,string? positive=null,string? negative=null){
             var ui=Screen(id);var frame=Node(id).DeepClone();
             ui.Values["ui.message"]=message;
+            if(title!=null)ui.Values["ui.title"]=title;
+            if(positive!=null)ui.Values["ui.positive"]=positive;
+            if(negative!=null)ui.Values["ui.negative"]=negative;
             var bounds=ui.Box(frame,PhoneW,PhoneH)!.Value;
             var parent=host.root.Children.OfType<FrameworkElement>().LastOrDefault();
             if(parent!=null)parent.IsEnabled=false;
@@ -55,6 +58,7 @@ public sealed partial class MainWindow
                 if(Clipboard.GetText()==compact)Clipboard.Clear();
             }catch{tell("Windows clipboard unavailable. Check and clear the clipboard manually.");}
         }
+        static TextBox SecurityCodeInput()=>new TextBox{IsUndoEnabled=false,Foreground=Brushes.White,CaretBrush=Brushes.White};
         void Form(string id,JsonNode? setup=null){
             if(!Current||Busy)return;
             var ui=Screen("securityFields");var design=Node("securityFields");
@@ -92,7 +96,7 @@ public sealed partial class MainWindow
             var again=password?Secret("secConfirm"):null;
             TextBox? code=null;
             if(!password&&id!="ui698"){
-                code=new TextBox{IsUndoEnabled=false,Foreground=Brushes.White,CaretBrush=Brushes.White};
+                code=SecurityCodeInput();
                 ui.Controls["secCode"]=code;
                 if(enroll)ui.Values["secCode"]="Current six-digit authenticator code";
                 if(verify)ui.Values["secCode"]="Authenticator or recovery code";

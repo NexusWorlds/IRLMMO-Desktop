@@ -1,6 +1,6 @@
 #Requires -Version 7.0
 [CmdletBinding()]
-param([string]$RecordBundle,[switch]$UsePrepared,[switch]$Aurora,[switch]$WindowsOnly,[switch]$NoOpen)
+param([string]$RecordBundle,[switch]$PreviewBaseline,[switch]$UsePrepared,[switch]$Aurora,[switch]$WindowsOnly,[switch]$NoOpen)
 $ErrorActionPreference='Stop'
 $workspace=Split-Path $PSScriptRoot
 $android="$workspace/IRLMMO.Android"
@@ -26,6 +26,14 @@ if($RecordBundle){
     }
     if((Get-FileHash "$RecordBundle/Content/packs/client.irlpak").Hash -cne (Get-FileHash "$windows/client.irlpak").Hash){throw 'Client data changed.'}
     $json=$hashes|ConvertTo-Json
+    if($PreviewBaseline){
+        $preview="$PSScriptRoot/artifacts/windows-$build-preview.json"
+        [void][IO.Directory]::CreateDirectory((Split-Path $preview))
+        [IO.File]::WriteAllText("$preview.$PID.tmp",$json)
+        [IO.File]::Move("$preview.$PID.tmp",$preview,$true)
+        Write-Host "Checked Windows $build local pack preview. Production baseline unchanged."
+        return
+    }
     if(Test-Path -LiteralPath $baseline){
         if([IO.File]::ReadAllText($baseline) -cne $json){throw "An earlier baseline exists for $build. Bump the version."}
     }else{

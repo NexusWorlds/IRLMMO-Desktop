@@ -175,6 +175,25 @@ internal sealed class GameApi : IDisposable
         }
         return response;
     }
+    // Acceptance rotates the current session. Use its bearer only to end the enrollment
+    // session. A normal Windows login then issues desktop credentials with the new roles.
+    internal async Task<JsonNode> AcceptStaffInvitationAsync(string inviteCode,string? currentPassword,
+        string? enrollmentTicket,string code,CancellationToken ct){
+        int epoch=Volatile.Read(ref sessionEpoch);
+        var proof=Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        var response=await PostAsync("/api/auth/staff-invite/accept",new{inviteCode,currentPassword,enrollmentTicket,code,mobileStaffLaunchKey=proof},ct);
+        ct.ThrowIfCancellationRequested();
+        lock(sessionLock){
+            if(epoch!=sessionEpoch||!SignedIn)throw new OperationCanceledException("Session changed.");
+            var replacement=response.At("replacementSession");
+            if(!response.Bool("authenticatorEnabled")||replacement==null||replacement.Str("userId")!=UserId||
+                replacement.Str("sessionId")!=SessionId||!replacement.Bool("mfaSatisfied"))
+                throw new InvalidDataException("Could not confirm activation for this session. Sign in again to check access.");
+            SaveTokens(replacement);
+            Interlocked.Increment(ref sessionEpoch);
+        }
+        return response;
+    }
     private void SaveTokens(JsonNode result)
     {
         var token = result.Str("accessToken"); var refresh = result.Str("refreshToken");

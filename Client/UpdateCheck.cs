@@ -100,11 +100,61 @@ internal static class UpdateCheck
         }
     }
 
-    internal static async Task<Stream> Download(Uri origin, ReleaseInfo release, CancellationToken ct)
+    internal static async Task<HttpResponseMessage> Download(Uri origin, ReleaseInfo release, long offset,
+        CancellationToken ct, HttpClient? transport=null)
     {
         if (origin.Scheme != Uri.UriSchemeHttps) throw new InvalidDataException();
         var uri = new Uri(origin, "/desktop/releases/" + release.Sha256 + (release.Format==WindowsBundle.Format?".zip":".dll"));
-        return await downloads.GetStreamAsync(uri, ct);
+        using var request = new HttpRequestMessage(HttpMethod.Get,uri);
+        if(offset>0)request.Headers.Range=new System.Net.Http.Headers.RangeHeaderValue(offset,null);
+        return await (transport??downloads).SendAsync(request,HttpCompletionOption.ResponseHeadersRead,ct);
+    }
+
+    // The partial file is private to the version and signed package hash. It is
+    // never a launch candidate. Install verifies the completed bytes before use.
+    internal static async Task FetchPackage(string part, ReleaseInfo release,
+        Func<long,CancellationToken,Task<HttpResponseMessage>> open, Action<UpdateStep> show,CancellationToken ct)
+    {
+        long offset=File.Exists(part)?new FileInfo(part).Length:0;
+        if(offset>=release.Bytes)offset=0;
+        string title=$"Downloading {release.Version}";
+        show(new(title,offset>0?"Resuming interrupted update":"Connecting to the release server",(double)offset/release.Bytes));
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(45));
+        using var response=await open(offset,timeout.Token);
+        if(response.StatusCode==HttpStatusCode.PartialContent)
+        {
+            var range=response.Content.Headers.ContentRange;
+            if(offset==0 || range?.Unit!="bytes" || range.From!=offset || range.To!=release.Bytes-1 || range.Length!=release.Bytes)
+                throw new InvalidDataException("Unexpected update range.");
+        }
+        else
+        {
+            response.EnsureSuccessStatusCode();
+            if(response.StatusCode!=HttpStatusCode.OK)throw new InvalidDataException("Unexpected package response.");
+            offset=0; // Hosts without range support sent the complete file.
+        }
+        if(response.Content.Headers.ContentLength is long actual && actual!=release.Bytes-offset)
+            throw new InvalidDataException("Wrong update size.");
+        await using var input=await response.Content.ReadAsStreamAsync(timeout.Token);
+        await using var output=new FileStream(part,offset==0?FileMode.Create:FileMode.Open,FileAccess.Write,FileShare.None,81920,true);
+        if(output.Length!=offset)throw new InvalidDataException("Update changed while opening.");
+        output.Position=offset;
+        var buffer=new byte[81920];
+        long count=offset,last=0;
+        int n;
+        while((n=await input.ReadAsync(buffer,timeout.Token))>0)
+        {
+            timeout.CancelAfter(TimeSpan.FromSeconds(45));
+            count+=n;
+            if(count>release.Bytes)throw new InvalidDataException();
+            await output.WriteAsync(buffer.AsMemory(0,n),ct);
+            if(Environment.TickCount64-last<75 && count<release.Bytes)continue;
+            last=Environment.TickCount64;
+            double fraction=(double)count/release.Bytes;
+            show(new(title,$"{count / 1048576d:F1} of {release.Bytes / 1048576d:F1} MB    ·    {Math.Floor(fraction * 100)}%",fraction));
+        }
+        if(count!=release.Bytes)throw new EndOfStreamException("The release download stopped early.");
     }
 
     internal static Task<Stream> DownloadEffects(Uri origin, EffectRelease effects, CancellationToken ct)
@@ -185,7 +235,7 @@ internal static class UpdateCheck
         }
     }
 
-    internal static async Task Install(string root, ReleaseInfo release, Func<CancellationToken,Task<Stream>> open,
+    internal static async Task Install(string root, ReleaseInfo release, Func<long,CancellationToken,Task<HttpResponseMessage>> open,
         Func<string,CancellationToken,Task> boot, Action<UpdateStep> show, CancellationToken ct, string? envelope=null)
     {
         Directory.CreateDirectory(root);
@@ -201,6 +251,7 @@ internal static class UpdateCheck
         var target = Path.Combine(folder,full?"client":"IRLMMO.Desktop.dll");
         var part = target + ".part";
         var pending = pointer + ".new";
+        bool keepPartial=false;
         try
         {
             async Task<bool> Matches(string file)
@@ -214,28 +265,12 @@ internal static class UpdateCheck
             if(full)show(new("Verifying update","Checking for a previously verified installation"));
             if (full ? !await Cached(target,release,ct) : !File.Exists(target) || !await Matches(target))
             {
-                string title = $"Downloading {version}";
-                show(new(title, "Connecting to the release server", 0));
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                timeout.CancelAfter(TimeSpan.FromSeconds(45));
-                await using (var input = await open(timeout.Token))
-                await using (var output = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
+                try { await FetchPackage(part,release,open,show,ct); }
+                catch(Exception ex) when (ex is IOException or OperationCanceledException ||
+                    ex is HttpRequestException { StatusCode: not HttpStatusCode.RequestedRangeNotSatisfiable })
                 {
-                    var buffer = new byte[81920];
-                    long count = 0, last = 0;
-                    int n;
-                    while ((n = await input.ReadAsync(buffer, timeout.Token)) > 0)
-                    {
-                        timeout.CancelAfter(TimeSpan.FromSeconds(45));
-                        count += n;
-                        if (count > release.Bytes) throw new InvalidDataException();
-                        await output.WriteAsync(buffer.AsMemory(0, n), ct);
-                        if (Environment.TickCount64 - last < 75 && count < release.Bytes) continue;
-                        last = Environment.TickCount64;
-                        double fraction = (double)count / release.Bytes;
-                        show(new(title, $"{count / 1048576d:F1} of {release.Bytes / 1048576d:F1} MB    ·    {Math.Floor(fraction * 100)}%", fraction));
-                    }
-                    if (count != release.Bytes) throw new InvalidDataException();
+                    keepPartial=full && File.Exists(part) && new FileInfo(part).Length>0 && new FileInfo(part).Length<release.Bytes;
+                    throw;
                 }
                 if (!await Matches(part)) throw new InvalidDataException();
                 if(full) await Expand(part,target,release,show,ct);
@@ -256,7 +291,7 @@ internal static class UpdateCheck
         }
         finally
         {
-            File.Delete(part);
+            if(!keepPartial)File.Delete(part);
             File.Delete(pending);
         }
     }

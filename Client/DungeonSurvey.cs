@@ -19,17 +19,39 @@ internal sealed partial class DungeonMap
     internal string Track=>Survey.Str("music") switch{
         "WORLD"=>"music_reborn","TAVERN"=>"music_lighthold_tavern","BONE_RISING"=>"music_mausoleum",
         "SLIME_BLOOM"=>"music_crystal_caves",_=>"music_necropolis"};
+    readonly DungeonFog veil=new(),chartFog=new(0x101d30);
+    readonly Dictionary<int,List<(int Left,int Right)>> wallArt=[];
+    internal bool ShowTile(int x,int y,bool wall)=>Seen(x,y) || wall && wallArt.TryGetValue(y,out var caps) && caps.Any(r=>x>=r.Left&&x<=r.Right);
     internal bool Seen(int x,int y)=>!Survey.Bool("fog")||rows.TryGetValue(y,out var spans)&&spans.Any(r=>x>=r.Left&&x<=r.Right);
     internal bool ApplySurvey(JsonNode? state,Action<string> sound){
         bool warped=Survey!=null&&state!=null&&Survey.Int("warp")!=state.Int("warp");
         var old=Markers.ToDictionary(m=>m.Str("id"),m=>m.Long("revision"));
         Survey=state;Markers=state.Rows("markers").ToArray();received=Environment.TickCount64;
-        rows.Clear();closed.Clear();
-        foreach(var n in (state.At("seen") as JsonArray??new JsonArray()).OfType<JsonArray>()){
-            int y=n[0]!.GetValue<int>();
-            if(!rows.TryGetValue(y,out var spans))rows[y]=spans=[];
-            spans.Add((n[1]!.GetValue<int>(),n[2]!.GetValue<int>()));
+        var sight=(state.At("sight") as JsonArray??new JsonArray()).OfType<JsonArray>().Where(s=>s.Count==3)
+            .Select(s=>((int)s[0]!, (int)s[1]!, (int)s[2]!)).ToArray();
+        var rooms=(state.At("clearRooms") as JsonArray??new JsonArray()).OfType<JsonArray>().Where(s=>s.Count==4)
+            .Select(s=>((int)s[0]!, (int)s[1]!, (int)s[2]!, (int)s[3]!)).ToArray();
+        int radius=state.Bool("fog")?state.Int("fogRadius"):0;
+        var surface=new List<(int,int,int)>();
+        void ReadSpans(string key,Dictionary<int,List<(int Left,int Right)>> dest){
+            dest.Clear();
+            foreach(var n in (state.At(key) as JsonArray??new JsonArray()).OfType<JsonArray>().Where(n=>n.Count==3)){
+                int y=(int)n[0]!,first=(int)n[1]!,last=(int)n[2]!;
+                if(!dest.TryGetValue(y,out var spans))dest[y]=spans=[];
+                spans.Add((first,last));
+                surface.Add((y,first,last));
+            }
         }
+        ReadSpans("seen",rows);
+        var coverage=surface.ToArray();
+        surface.Clear();
+        ReadSpans("wallArt",wallArt);
+        var art=surface.ToArray();
+        var here=state.At("here");
+        (int,int)? position=here==null?null:(here.Int("x",-1),here.Int("y",-1));
+        veil.Apply(radius,sight,rooms,coverage,art,position);
+        chartFog.Apply(radius,sight,rooms,coverage,art,position);
+        closed.Clear();
         foreach(var m in Markers){
             if(old.TryGetValue(m.Str("id"),out var revision)&&m.Long("revision")>revision&&m.Str("sound") is "OPEN" or "CLOSE" or "TELEPORT")sound(m.Str("sound"));
             if(!m.Bool("blocked"))continue;
@@ -55,7 +77,9 @@ internal sealed partial class DungeonMap
         }
         foreach(var m in Markers){
             var (x,y)=Cell(m);
-            int kind=m.Int("kind");var v=m.At("visual");
+            int kind=m.Int("kind");
+            if(kind is 7 or 8)continue;
+            var v=m.At("visual");
             double amount=Amount(m,Environment.TickCount64-received);
             if(amount>=1&&(v.Bool("hideWhenOpen")||kind==4&&v==null))continue;
             int direction=v.Int("transition");
@@ -67,10 +91,12 @@ internal sealed partial class DungeonMap
             if(direction==5&&v.At("frames") is JsonArray {Count:>0} list&&Art(v.Str("frameAssetId"),list[Math.Min(list.Count-1,(int)(amount*list.Count))]!.GetValue<int>(),box))continue;
             if(kind is 4 or 9 && !atlases.ContainsKey(m.Str("assetId"))&&!atlases.ContainsKey(v.Str("openAssetId"))){
                 int style=kind==9?5:DungeonGateArt.Style(m.Str("style"));
-                DungeonGateArt.Paint(dc,box,style,m.Int("facing"),direction,amount,StoneOpening(x,y,style));
+                var fit=StoneFit(x,y,style,m.Num("verticalOffsetTiles")==0);
+                box.Offset(0,fit.Row*size);
+                DungeonGateArt.Paint(dc,box,style,m.Int("facing"),direction,amount,fit.Facing);
                 continue;
             }
-            var scale=kind==11?Math.Clamp(m.Num("scale",1),.1,10):1;
+            var scale=kind==11?DisplayScale(m,size):1;
             if(scale!=1)dc.PushTransform(new ScaleTransform(scale,scale,box.X+size/2,box.Bottom));
             if(fade)dc.PushOpacity(Math.Clamp(1-amount,0,1));
             foreach(var part in m.Rows("spriteTiles").DefaultIfEmpty(m)){
@@ -105,9 +131,35 @@ internal sealed partial class DungeonMap
                 yield return new(x,y,icon,radar.Bool("objectiveTarget"),radar.Bool("outsideRadar"));
         }
     }
-    internal void Radar(DrawingContext dc,UiCatalog catalog,double w,double h){
+    internal static double DisplayScale(JsonNode m,double tileSize){
+        var asset=m.Str("assetId");
+        var avatar=asset.StartsWith("rescue_npc_",StringComparison.Ordinal)||
+            asset.StartsWith("rescue_",StringComparison.Ordinal)&&!asset.StartsWith("rescue_item_",StringComparison.Ordinal)&&m.Str("style")!="Pickup";
+        return Math.Clamp(m.Num("scale",1),.1,10)*(avatar&&tileSize>0?SpineAvatar.BodyHeight*192/184/tileSize:1);
+    }
+    internal void Radar(DrawingContext dc,UiCatalog catalog,double w,double h,double dpi=1){
         if(Survey.At("here") is not {} here||MainWindow.DesktopHudFrame(catalog,"hud_radar",w,h) is not {} box)return;
-        if(Expanded)box=new Rect(.1*w,.15*h,.8*w,.65*h);
+        if(!Expanded){
+            var center=new Point(box.X+box.Width/2,box.Y+box.Height/2);
+            RadarView.DrawCompass(dc,center,RadarView.PlotRadius(box.Width,box.Height),dpi,(canvas,c,r)=>{
+                Vector Offset(int i,int j)=>new(i-here.Int("x"),j-here.Int("y"));
+                foreach(var node in HarvestContacts().OrderBy(n=>n.Focus)){
+                    var delta=Offset(node.X,node.Y);
+                    bool outer=node.Outer||delta.Length>10;
+                    var at=c+delta*(outer?.91*r/Math.Max(.01,delta.Length):r/10);
+                    WorldMap.DrawRadarNode(canvas,catalog,node.Icon,at,node.Focus,outer,true);
+                }
+                foreach(var actor in Objects){
+                    if(actor.Int("kind") is not (0 or 1)||Defeated.Contains(actor.Str("id")))continue;
+                    var (i,j)=Cell(actor);
+                    var delta=Offset(i,j);
+                    if(!Seen(i,j)||delta.Length>=10)continue;
+                    RadarView.DrawActorDot(canvas,actor.Int("kind")==1?"npc":"creature",c+delta*(r/10));
+                }
+            });
+            return;
+        }
+        box=new Rect(.1*w,.15*h,.8*w,.65*h);
         double x=here.Int("x")+.5,y=here.Int("y")+.5,cols=Bounds.Width/Tile,height=Bounds.Height/Tile;
         double ox=0,oy=0;
         if(Expanded&&rows.Count>0){
@@ -124,8 +176,9 @@ internal sealed partial class DungeonMap
             if(px+step<box.Left||py+step<box.Top||px>box.Right||py>box.Bottom||!Seen(i,j))continue;
             dc.DrawRectangle(ground,null,new Rect(px,py,step+.4,step+.4));
         }
+        chartFog.Draw(dc,new Point(left,top),step,w,h);
         foreach(var m in Markers){
-            if(m.Int("kind")==10||m.Int("kind")==11&&m.Bool("opening"))continue;
+            if(m.Int("kind") is 7 or 8 or 10||m.Int("kind")==11&&m.Bool("opening"))continue;
             var (i,j)=Cell(m);double radius=Math.Max(2,step*.32);
             dc.DrawEllipse(Tint(m.Int("kind") switch{6 or 9=>0xffce60,11=>0xff955d,4=>m.Bool("blocked")?0xef7963:0x84c394,_=>0x68e4da}),null,new Point(left+(i+.5)*step,top+(j+.5)*step),radius,radius);
         }

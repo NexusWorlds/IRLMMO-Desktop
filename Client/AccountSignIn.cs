@@ -92,7 +92,7 @@ public sealed partial class MainWindow
                 else
                 {
                     stage = "Could not load adventurers"; signIn.Content = "Loading adventurers…"; status.Text = "Signed in. Loading your account and adventurers…";
-                    await ShowGameHomeAsync(toRemember, attempt.Token);
+                    await ShowGameHomeAsync(toRemember, attempt.Token,afterLogin:true);
                 }
             }
             catch (OperationCanceledException) when (attempt.IsCancellationRequested)
@@ -175,7 +175,7 @@ public sealed partial class MainWindow
                 }
                 if (closing) return;
                 status.Text = "Verified. Loading your adventurers…";
-                await ShowGameHomeAsync(toRemember, appLifetime.Token);
+                await ShowGameHomeAsync(toRemember, appLifetime.Token,afterLogin:true);
                 toRemember = null;
             }
             catch (ApiException ex) when (!verified && ex.Status == HttpStatusCode.Unauthorized)

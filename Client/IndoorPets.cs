@@ -12,9 +12,9 @@ internal sealed partial class WorldMap
             ActiveClassPet=SheetPet(sheet);
     }
     internal Task<bool> PrimePet(string asset)=>creatures.PrimeIdleAsync(asset);
-    internal bool DrawIndoorPet(DrawingContext dc,WorldActor actor,Point foot,double dpi){
+    internal bool DrawIndoorPet(DrawingContext dc,WorldActor actor,Point foot,double dpi,double zoom){
         if(!DrawActorVisual(dc,actor,foot))return false;
-        creatures.DrawPetNameplate(dc,actor,foot,dpi);
+        creatures.DrawPetNameplate(dc,actor,foot,dpi,zoom);
         return true;
     }
 }
@@ -77,9 +77,9 @@ internal sealed partial class IndoorView
             var actor=new WorldActor(pet.Name,default,pet.ClassPet?"class_pet":"companion",key,null,
                 motion.Right,pet.AssetKey,motion.Walking(now));
             if(owner==player&&pet.ClassPet){
-                PetPoint=camera.Screen(foot)-new Vector(0,22);actor=labels.PresentPet(actor,true);
+                PetPoint=room.ToDisplay(camera.Screen(foot)-new Vector(0,22));actor=labels.PresentPet(actor,true);
             }
-            if(labels.DrawIndoorPet(dc,actor,camera.Screen(foot),VisualTreeHelper.GetDpi(this).PixelsPerDip))DrawnPets++;
+            if(labels.DrawIndoorPet(dc,actor,camera.Screen(foot),VisualTreeHelper.GetDpi(this).PixelsPerDip,room.WorldZoom))DrawnPets++;
         }
         foreach(var key in tracks.Keys.Where(k=>!present.Contains(k)).ToArray())tracks.Remove(key);
     }

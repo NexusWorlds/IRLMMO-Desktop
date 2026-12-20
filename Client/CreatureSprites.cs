@@ -174,7 +174,7 @@ internal sealed partial class CreatureSprites(Action? changed=null) : IDisposabl
         dc.DrawImage(frame,destination);
         if(flip)dc.Pop();return true;
     }
-    public void DrawPetNameplate(DrawingContext dc,WorldActor actor,Point p,double dpi)
+    public void DrawPetNameplate(DrawingContext dc,WorldActor actor,Point p,double dpi,double zoom=1)
     {
         if(!definitions.TryGetValue(ResolveKey(actor.VisualAssetKey),out var definition)||string.IsNullOrWhiteSpace(actor.Name))return;
         bool cosmetic=actor.Kind=="companion";
@@ -187,10 +187,12 @@ internal sealed partial class CreatureSprites(Action? changed=null) : IDisposabl
         var fill=cosmetic?Color.FromArgb(205,34,52,63):Color.FromArgb(220,54,38,22);
         var stroke=cosmetic?Color.FromArgb(220,153,211,230):Color.FromArgb(235,226,177,90);
         var r=new Rect(p.X-f.Width/2-(cosmetic?6:7),y,f.Width+(cosmetic?12:14),height);
+        if(zoom!=1)dc.PushTransform(IndoorScene.LabelTransform(zoom,p.X,r.Bottom));
         if(actor.Ghost)dc.PushOpacity(.78);
         dc.DrawRoundedRectangle(new SolidColorBrush(fill),new Pen(new SolidColorBrush(stroke),1),r,8,8);
         dc.DrawText(f,new Point(p.X-f.Width/2,y+(height-f.Height)/2));
         if(actor.Ghost)dc.Pop();
+        if(zoom!=1)dc.Pop();
     }
     internal static string CreatureLabel(WorldActor actor)=>$"{actor.Name} • Lv {Math.Max(1,actor.Level)}";
     internal (Rect Bounds,FormattedText Text,double HealthY) CreaturePlate(WorldActor actor,Point foot,double dpi,double authoredScale=1)
@@ -201,12 +203,15 @@ internal sealed partial class CreatureSprites(Action? changed=null) : IDisposabl
         var text=new FormattedText(CreatureLabel(actor),CultureInfo.CurrentCulture,FlowDirection.LeftToRight,new Typeface("Segoe UI"),10,Brushes.White,dpi){MaxTextWidth=136,MaxLineCount=1,Trimming=TextTrimming.CharacterEllipsis};
         return(new Rect(foot.X-(text.Width+14)/2,originY+offset,text.Width+14,22),text,originY+Math.Max(0,offset-7-3));
     }
-    public void DrawCreaturePlate(DrawingContext dc,WorldActor actor,Point foot,double dpi,bool selected,double authoredScale=1)
+    public void DrawCreaturePlate(DrawingContext dc,WorldActor actor,Point foot,double dpi,bool selected,double authoredScale=1,double zoom=1)
     {
         var (r,text,healthY)=CreaturePlate(actor,foot,dpi,authoredScale);var info=actor.Creature;var disposition=info?.Disposition??"neutral";
         var fill=disposition switch{"passive"=>Color.FromArgb(218,31,78,49),"hostile"=>Color.FromArgb(224,103,35,35),_=>Color.FromArgb(220,87,70,31)};
         var stroke=selected?Color.FromRgb(255,207,104):disposition switch{"passive"=>Color.FromRgb(143,223,154),"hostile"=>Color.FromRgb(255,124,110),_=>Color.FromRgb(231,202,113)};
-        if(info?.LifeState=="defeated")dc.PushOpacity(.82);dc.DrawRoundedRectangle(new SolidColorBrush(fill),new Pen(new SolidColorBrush(stroke),selected?2:1),r,9,9);dc.DrawText(text,new Point(foot.X-text.Width/2,r.Y+(22-text.Height)/2));
+        if(info?.LifeState=="defeated")dc.PushOpacity(.82);
+        if(zoom!=1)dc.PushTransform(IndoorScene.LabelTransform(zoom,foot.X,r.Bottom));
+        dc.DrawRoundedRectangle(new SolidColorBrush(fill),new Pen(new SolidColorBrush(stroke),selected?2:1),r,9,9);dc.DrawText(text,new Point(foot.X-text.Width/2,r.Y+(22-text.Height)/2));
+        if(zoom!=1)dc.Pop();
         if(selected||info?.HealthRatio<.999||info?.LifeState=="defeated"){
             var health=new Rect(foot.X-41,healthY,82,7);dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(220,35,27,24)),new Pen(new SolidColorBrush(Color.FromArgb(220,235,215,172)),1),health,3,3);
             if((info?.HealthRatio??1)>0)dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(88,192,92)),null,new Rect(health.X+1,health.Y+1,80*(info?.HealthRatio??1),5),2,2);

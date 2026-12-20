@@ -26,18 +26,51 @@ public sealed partial class MainWindow
             label.Text=text;label.Foreground=UiCatalog.Brush(null,"",speaking?"#8BF0B1":"#DAF2F9");
         }
     }
+    sealed record PartyCardState(string Id,JsonNode Member,JsonNode Appearance);
     void RenderPartyHud(){
         run?.SyncTestParty(partyState);
         partyVoices.Clear();
         map?.SetAssistants(MyCharacterId,partyState.At("party"),member=>mercs?.Target(member));
         if(partyHud==null)return;
-        partyHud.Children.Clear();
+        int slot=0;
         foreach(var frame in hudElements.Where(pair=>pair.Value=="hud_party").Select(pair=>pair.Key))
             frame.Visibility=HasPartyHudMembers?Visibility.Visible:Visibility.Collapsed;
         foreach(var m in PartyHudMembers.Take(4)){
-            var card=new Canvas{Width=180,Height=48,Background=Brushes.Transparent,Margin=new Thickness(0,0,0,2),Opacity=m.Str("connectionState")=="offline"?.58:1};
-            card.Children.Add(new System.Windows.Shapes.Path{Data=PartyPanel,Fill=UiCatalog.Brush(null,"","#E2141C22"),Stroke=UiCatalog.Brush(null,"","#5BA9C7"),StrokeThickness=1.2});
-            SharedUi.Put(card,new AnimatedAvatar(m.At("effectiveAppearance")??new JsonObject(),"portrait"),new Rect(1,1,46,46));
+            var id=m.Str("characterId");
+            var skin=m.At("effectiveAppearance")??new JsonObject();
+            var card=partyHud.Children.OfType<Canvas>().Skip(slot).FirstOrDefault(c=>
+                c.Tag is PartyCardState saved && string.Equals(saved.Id,id,StringComparison.OrdinalIgnoreCase));
+            if(card==null){
+                card=new Canvas{Width=180,Height=48,Background=Brushes.Transparent,Margin=new Thickness(0,0,0,2)};
+                card.Children.Add(new System.Windows.Shapes.Path{Data=PartyPanel,Fill=UiCatalog.Brush(null,"","#E2141C22"),Stroke=UiCatalog.Brush(null,"","#5BA9C7"),StrokeThickness=1.2});
+                card.MouseLeftButtonUp+=(_,e)=>{
+                    if(card.Tag is not PartyCardState current)return;
+                    e.Handled=true;
+                    if(mercs?.Owned(current.Member)==true)mercs.Target(current.Member);else OpenSocial("Party roster");
+                };
+            }
+            // Leave the active portrait attached through health, voice and chat refreshes.
+            if(card.Tag is PartyCardState prior && JsonNode.DeepEquals(prior.Appearance,skin)){
+                card.Children.RemoveRange(2,card.Children.Count-2);
+                card.Tag=prior with {Member=m};
+            }else{
+                var appearance=skin.DeepClone();
+                var portrait=new AnimatedAvatar(appearance,"portrait");
+                // The card lookup above is scoped to this character, never its slot.
+                if(card.Children.Count>1){
+                    if(card.Children[1] is AnimatedAvatar old)portrait.CarryPortrait(old);
+                    card.Children.RemoveRange(1,card.Children.Count-1);
+                }
+                SharedUi.Put(card,portrait,new Rect(1,1,46,46));
+                card.Tag=new PartyCardState(id,m,appearance);
+            }
+            card.Opacity=m.Str("connectionState")=="offline"?.58:1;
+            var oldSlot=partyHud.Children.IndexOf(card);
+            if(oldSlot!=slot){
+                if(oldSlot>=0)partyHud.Children.RemoveAt(oldSlot);
+                partyHud.Children.Insert(slot,card);
+            }
+            slot++;
             TextBlock Line(string text,double y,double h,double size,string color){
                 var label=new TextBlock{Text=text,FontSize=size,VerticalAlignment=VerticalAlignment.Center,Foreground=UiCatalog.Brush(null,"",color),TextTrimming=TextTrimming.CharacterEllipsis};
                 SharedUi.Put(card,new Border{Child=label},new Rect(49,y,126,h));return label;
@@ -65,9 +98,8 @@ public sealed partial class MainWindow
                 case "mana": Mini(false,Color.FromRgb(38,83,166),Color.FromRgb(70,145,235));break;
                 case "corruption": Mini(false,Color.FromRgb(91,28,84),Color.FromRgb(211,58,75));break;
             }
-            card.MouseLeftButtonUp+=(_,e)=>{e.Handled=true;if(mercs?.Owned(m)==true)mercs.Target(m);else OpenSocial("Party roster");};
-            partyHud.Children.Add(card);
         }
+        if(partyHud.Children.Count>slot)partyHud.Children.RemoveRange(slot,partyHud.Children.Count-slot);
         UpdatePartySpeakers();
     }
 }

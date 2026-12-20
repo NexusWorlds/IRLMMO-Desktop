@@ -13,7 +13,11 @@ public sealed partial class MainWindow
             if(!ok)throw new InvalidOperationException("World Boss / "+message);
         }
         Check(preview,"offline only");
-        var oldApi=api;var oldFinder=finder;var origin=movement!.Position;
+        var oldApi=api;var oldFinder=finder;
+        var oldTools=(assistantSession,assistantAccess);
+        var staffAccount=JsonNode.Parse("""{"currentSessionId":"demo","authenticatorEnabled":true,"currentSessionMfaSatisfied":true,"isPrivileged":true,"roles":["Administrator"],"gameAccess":{"canSummonPartyAssistants":true,"canDismissPartyAssistants":true,"canManageWorldBuffs":true}}""")!;
+        staffAccount["selectedCharacterId"]=MyCharacterId;
+        var origin=movement!.Position;
         var now=DateTimeOffset.UtcNow;
         var site=origin.Offset(180,180);
         const string path="/api/game/world-bosses",id="angel-test",raid="8aefed61-57aa-4dea-a0de-66663a7ab818";
@@ -42,6 +46,7 @@ public sealed partial class MainWindow
         string state="outside";
         using var client=new GameApi("https://test.invalid",new SelfTest.FakeHandler{Handle=async request=>{
             string url=request.RequestUri!.AbsolutePath;
+            if(url=="/api/auth/me")return SelfTest.Json(staffAccount.ToJsonString());
             if(url=="/api/auth/login")return SelfTest.Json("""{"accessToken":"mock","refreshToken":"mock","accessTokenExpiresAt":"2099-01-01T00:00:00Z","sessionId":"demo"}""");
             var body=request.Content==null?null:JsonNode.Parse(await request.Content.ReadAsStringAsync());
             object reply=empty;
@@ -123,7 +128,25 @@ public sealed partial class MainWindow
                 Capture(key);
             }
             publicMarker=null;await session.ReadMarker();
-            await Current(true);Capture("testing");await Press("ui.option",1);
+            assistantSession=client.SessionId;
+            assistantAccess=AssistantAccess.From(staffAccount,assistantSession);
+            Check(assistantAccess.WorldBosses&&!AssistantAccess.From(staffAccount,"other").WorldBosses,"boss access bound to staff session");
+            var player=staffAccount.DeepClone();player["isPrivileged"]=false;player["roles"]=new JsonArray("Player");
+            Check(!AssistantAccess.From(player,assistantSession).WorldBosses,"ordinary account has no staff boss shortcut");
+            staffAccount["currentSessionMfaSatisfied"]=false;
+            await AssistantRequest(null);
+            Check(!assistantAccess.WorldBosses&&tradePrompt==null,"revoked MFA cannot open boss tools");
+            staffAccount["currentSessionMfaSatisfied"]=true;
+            assistantAccess=AssistantAccess.From(staffAccount,assistantSession);
+            await AssistantRequest(null);
+            Capture("admin");
+            var ring=tradePrompt as ContractRing;
+            var actions=SelfAccess.Actions(partyState.At("party"),MyCharacterId,false);
+            var slot=actions.FindIndex(a=>a.Id=="world_bosses");
+            Check(ring!=null&&slot>=0&&actions[slot].Enabled&&actions.Count(a=>a.Id=="world_bosses")==1,"verified admin radial boss slot");
+            Check(!SelfAccess.Actions(null,MyCharacterId,true).Single(a=>a.Id=="world_bosses").Enabled,"busy radial");
+            ring!.Activate(slot);await session.Pending;
+            Capture("testing");await Press("ui.option",1);
             Check(test.Str("bossKey")=="angel"&&test.At("origin").Num("latitude")==origin.Latitude,"server test choices and joystick origin");
             Capture("staff");await Press("ui.positive");Check(starts==1,"staff start");
             await Current(true);await Press("ui.neutral");
@@ -182,6 +205,7 @@ public sealed partial class MainWindow
         }finally{
             if(CombatOwnsInput)await StopCombatAsync();
             CloseTradePrompt();ClearSocialNotice();finder=oldFinder;api=oldApi;interactionNotice=null;
+            (assistantSession,assistantAccess)=oldTools;
             map!.BossMarker(null);map.Position=origin;map.CenterCamera();RefreshStatus();
         }
     }

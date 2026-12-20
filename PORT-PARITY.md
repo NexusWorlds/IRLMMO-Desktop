@@ -1,3 +1,419 @@
+# Overworld gather clicks | Desktop 0.0.119 | Android Alpha 0.1.175 (708) | Editor 0.63.2
+
+## Android audit
+
+WorldMapSceneController installs ResourceMarkerOverlayView. ACTION_DOWN stores the exact spawn ID, ACTION_UP checks the same marker and ACTION_CANCEL clears it. ResourceSelectionPolicyTest covers exact IDs, disappearing markers and unavailable nodes. WorldMapInteractionController.selectResource hides the radial and rejects ghosts, checks pending recovery first, then checks availability, cooldown and local or server reach through ResourceInteractionPresentationPolicy. WorldResourceGatherController uses the server interaction session and the original action ID for submission or recovery. GatheringAudioController supplies herb swipe, pickaxe strike and reward cues.
+
+WorldHud.editor.json supplies the hud_resource Panel bound to hud.resource. Native map markers and the three-stroke sickle and pickaxe canvases retain the original stage art, existing audio and 850 ms finish delay. No layout, art, binding, reward or API changes. Existing UiContract.json gather captures already cover the HUD control, its alternate states and the two native interactions. Windows must route captured mouse release to the same spawn or cancel it on lost capture. The previous fixture skipped the mouse-up guard.
+
+## Release verification
+
+The Windows mouse-up guard omitted pressedSite. FinishLeftPress now routes captured releases through the existing same-node check, releases capture even on error and ignores stale releases. Lost capture cancels the pending node. The recovery hint describes clicking the node again. The offline fixture exercises the release guard for herbalism, mining, dragging away, lost capture, duplicate release and a lost response recovered with identical evidence.
+
+Build-Desktop.ps1 -Test -NoRestore passed all 1,445 protected Release checks including the final wording change. Reviewed all eight gather captures and the final recovery message. UI-AUDIT.html reports 535 captures, 527 distinct names, 2,819 of 5,238 observed nodes, 36 lookup-only, 2,383 unobserved and zero gate failures. None of the 16 generated occurrences belong to gathering. The existing resource control, native text, images, buttons and map drawing remain covered by the existing contract. NuGet advisory retrieval failed with NU1900. The signed Windows feed passed temporary Release Manager import, readback, payload and boot checks. Nothing was published or installed on the game server.
+
+## What remains
+
+- Known gaps include crowded party labels, local Tavern dialogue, unobserved UI states, historical Android checks and the unsigned 0.0.118 MSI with separate prerequisites. The public download package is unchanged.
+- Live verification includes physical mouse input, server receipts and Android comparison, plus the earlier installer, hosting, Discord, updater, party, movement, dungeon, invitation, device reporting and equipment checks. Android source uses its own ACTION_UP path. No device test was run.
+
+## What's next
+
+Test the 0.0.119 ZIP with an in-range herb and ore. Confirm one click opens each minigame, a drag away cancels and one receipt changes inventory once. No server change is needed for gathering. Release Manager on Geoff's PC needs a fresh host scan before publication. Continue the clean-profile installer check, then crowded party labels and Tavern dialogue.
+
+# Windows download packaging | Desktop 0.0.118 | Android Alpha 0.1.175 (708) | Editor 0.63.2
+
+## Packaging and verification
+
+The unreleased 0.0.118 client now has a versioned first-install ZIP, Windows x64 MSI, static website archive and separate signed update feed. No new in-game screens or mechanics. The site uses the original Account.editor.json valley and compass PNGs from the Android account screens, a local download link under downloads/ and the supplied Discord invite. Static HTML and CSS replace the in-game view layer for web delivery. No analytics, remote fonts or game credentials. Search indexing is discouraged, which provides no access control.
+
+The first package attempt stopped on stale Windows and WorldPrompts assets. Build-Desktop.ps1 -Test -NoRestore synced 34 layouts and 870 art files from Android 708. All 1,445 protected Release checks passed. The 535 captures cover 527 names. UI-AUDIT.html lists 2,819 of 5,238 nodes observed, 36 lookup-only, 2,383 unobserved and 16 generated occurrences, with zero failures. Reviewed login and Settings captures, native image, text and input controls. No generated IDs on those two pages. The 12 additional unobserved nodes are Android-only Troubleshooting buttons in the four Settings scenes. WorldHudMenuFactory, SystemSettingsModal and WorldGpsController attach these only to the outdoor Android activity. No changes to Windows bindings, timing, art, input, API, fixtures or UiContract.json were required. NuGet advisory data was unavailable during the Windows build (NU1900).
+
+New-WindowsUpdate.ps1 protected 1,054 methods. Its original local export rehearsal stopped when attempting a server project scan in an empty temporary directory. ManagerChecks now exercises the existing offline SDK audit scenarios for the disposable rehearsal, including failure and advisory cases. Re-ran the transfer check on the same signed package. Temporary publish, readback, signed tree, packs and boot probe passed. The normal Release Manager still requires its own real host scan. No live server action.
+
+The per-user MSI includes only the 46 files from the signed payload. MsiVerifyPackage, table and shortcut inspection, unpacking the actual embedded cabinet, matching every file hash and launching the unpacked client with --update-boot-probe --verify-bundle passed. No private maps, symbols, secrets or updater feed are in the four-file website archive. All website archive entries matched disk. Local HTTP checks returned 200 for the installer, index and both PNGs. Chrome showed both intended links at desktop, 320, 390 and 760 pixel widths.
+
+## What remains
+
+- **Known limitations** include no Authenticode signature, separate .NET 9 Desktop x64 and Java 21 prerequisites, crowded party labels, local tavern greeting, historical Android source checks and unobserved UI states.
+- **Live verification** still covers install, upgrade, uninstall, prerequisites, hosting, Discord membership and remote update delivery. Windows Installer service access was denied during an administrative extraction probe (1601), so the direct package checks above do not verify registration. Earlier party, movement, dungeon, gathering, invitation, device reporting and equipment checks remain open.
+
+## What's next
+
+Test the MSI in a clean Windows user profile, launch from Start and uninstall. Verify the first-install ZIP as a fallback. Once approved, place the web archive contents at the site root and check the actual hosted file. Use the private server feed only through Release Manager on Geoff's separate PC when ready. No server patch. Next gameplay priorities remain crowded labels and tavern dialogue.
+
+# Dungeon Finder and Admin radial | Windows 0.0.118 | Android Alpha 0.1.174 (707) | Editor 0.63.2
+
+## Changes
+
+Both clients retire the direct System dungeon shortcut and the Social boss shortcut. Enter through the Tavern Wanted Board. The server still supplies the allowed catalogue, stage labels, queue and run, including Test and Pre-Release. The existing staff release controls, encounters, recovery and exit remain. Select your own character outdoors and choose Admin → World Bosses. Players can still discover bosses at the Wanted Board, receive notices and use ritual items. Android drops both fixed-location commands and the synthetic fix. On world startup MainActivity removes the saved override and its cached cell if the override was enabled. Real GPS, joystick mode, diagnostics and outdoor zone mapping remain available.
+
+## Android and shared UI review
+
+- WorldHudMenuFactory, GameplayHudMenuItems, HomeHudMenuController and SocialWindow build the current actions. WorldGpsController and WorldGameplayController no longer direct the player to a fixed position. HomeActivity creates TestDungeonIndoorController for a nonblank FOUND_DUNGEON_RUN_EXTRA from DungeonFinderClient. The legacy staff API is still available on the server. Windows retains the direct entry exercise in the offline fixture only. The normal Finder and run paths still use the assigned run and its layout.
+- WorldPartyAssistantAdminController refreshes the authenticated account on opening Admin and rechecks the local target. WorldSocialConnectionController opens WorldBossLobbyController.refresh(open = true) for verified staff. MobileStaffLaunch retains Android session handling. Windows AssistantActions checks the matching authenticated session, MFA and staff role and routes the enabled world_bosses action to Finder.Notice(true). AI management and world buffs keep their own permissions. Busy and revoked access are covered. Server checks on /api/game/world-bosses still control summoning and early starts. No extra polling, timers, realtime subscriptions, audio or combat changes.
+- SharedHud uses WorldHud.editor.json hud_bar, hud_system and hud_menu, with hud_row_N, hud_art_N and hud_title_N. Social.editor.json scene Social menu uses shortcuts, shortcutN and its social.shortcutArt.N and social.shortcutTitle.N bindings. Home and Settings keep their existing icons. Social retains Friends, Guild, eligible travel and Party. Android NearbyPlayerRadialMenuView, RadialMenuGeometry and RadialMenuStyle draw action wedges dynamically. Windows ActorRadialMenu and ContractRing use the same RadialMenu.editor.json styling and target icon fallback with mouse hit testing. The Windows capture has eight actions. Android can also show Disable Admin This Session. AdventurePrompts.editor.json retains the boss picker body and choice templates.
+
+## Verification
+
+Build-Desktop.ps1 -Test -NoRestore synchronized Android definitions and assets and passed all 1,445 checks against the protected Release, including local pack preview. NU1900 reported an unavailable NuGet vulnerability feed. Inspected the current test-run-system, finder-menu, finder-board, boss-admin and boss-testing screenshots. System has two populated rows in this fixture. Social has five. The staff wedge is legible and activates the picker. UI-AUDIT.html showed zero failures across 535 captures and 527 fixture names. Of 5,226 nodes, 2,819 were observed, 36 lookup only and 2,371 unobserved. Native text, images, buttons and dynamic ring drawing were reviewed. None of the 16 generated occurrences came from these changed menus.
+
+The contract intentionally removes the System third row, art and title from test-run-system and the sixth Social shortcut, art and title from finder-menu. System row 2 is still exercised elsewhere. The unused Social slot accounts for the three fewer observed nodes. The System fixture requires the HUD factory and party control and asserts Home and Settings only. Finder rejects a leftover boss shortcut. New boss-admin requires the HUD factory and character, Social and System controls. The fixture checks mismatched sessions, ordinary players, revoked MFA, busy state, a single enabled staff action and activation into the existing boss-testing collection ui1327 and shared ui1323Body, ui1325Body and ui1326Body.
+
+Offline Gradle on a staged source copy with JDK 21 passed 306 focused Android checks including menu, radial, location, staff, dungeon, finder and boss coverage. A broader selection including historical party-assistant tests passed 328 of 333. Phase121T2, T3B2 and T4 have three old AuthApiClient byte expectations and two CombatEncounterActivity source assertions. Both files match Git. No expectations for those failures were changed. No signed build, live login, release upload, server change or editor export.
+
+## What remains
+
+- **Known issues and unfinished work** include crowded labels, the local Windows tavern greeting, the five historical Android checks, unobserved UI states, remote device reporting and production pack baselines.
+- **Awaiting live or side-by-side checks** include Android upgrade with a saved fixed location, GPS and joystick, staff and ordinary player menus, smaller Android radial layouts, Dungeon Finder entry with a summoned healer, movement, doorway alignment, grass seams, portraits, interrupted gathering, Equipment Visuals R5, Merrick, feed rollback, staff invitation activation and session renewal.
+
+## What's next
+
+First compare staff and player sessions on Android and Windows. Confirm only staff see the Admin boss shortcut, the player board still opens, and an eligible staff group can enter a Test dungeon through Finder with the correct party cards. Verify old Android location settings clear on upgrade. Then tackle crowded party labels followed by server-backed tavern dialogue. No server patch is needed here. The separate portal invitation installer and prior Equipment Visuals R5 checks remain on Geoff's GameServer PC.
+
+# Staff invitation acceptance | Windows 0.0.117 | Android Alpha 0.1.173 (706) | Editor 0.63.2
+
+## Changes
+
+Windows checks the authenticated account for a pending staff invitation after password, remembered or MFA sign-in and before loading the character roster. Skip returns to normal game home for that sign-in and preserves the pending invitation. Existing authenticators remain in place. New enrollment requires the current password, has a locally rendered QR code and manual key, and displays recovery codes once. Start over discards the pending entry on screen. Windows checks the returned account, session and MFA state, uses the rotated credentials to end the temporary session and requests a fresh desktop sign-in.
+
+The separate IRLMMO-Staff-Invitations-Portal.zip adds an Accept staff invitation link on the portal sign-in page and a shareable link beside the issued code in Staff. The URL carries no invitation secrets. The anonymous Razor page uses a temporary game login because ordinary portal sessions require existing staff status and MFA. This may end an active game session. The page uses anti-forgery forms, a short-lived server-side record, a one-use form nonce, an opaque HttpOnly cookie and a local SVG QR. The server retains authority over issuer rights, account eligibility, OTP verification, role and invitation consumption. Portal verification asks for the password again at first enrollment to avoid storing it across requests. Use the normal portal login after activation. An interrupted flow expires after ten minutes and a portal restart requires starting again.
+
+## Android and shared UI review
+
+AuthActivity.afterLogin, showStaffInvitation, showStaffInvitationAuthenticator, showStaffInvitationAccepted and skipStaffInvitation handle the native Android prompts after staff launch checks. AuthModels reads staffInvitation and the invitation role name. AuthSessionManager and AuthApiClient use POST /api/auth/staff-invite/check and /api/auth/staff-invite/accept with the invitation code, optional password and enrollment ticket, authenticator code and launch key. The account-bound setup, confirmation, replacement session and recovery response mirror AuthEndpoints.StaffInvitations and StaffInvitationTests. The temporary proof is generated in memory. Android resumes its mobile session. Both new entry points ask for a normal platform sign-in after acceptance so a mobile launch-bound session is never reused as a persistent desktop or portal login.
+
+Android builds these prompts at runtime. Windows reuses the Account.editor.json valley background and AccountPrompts.editor.json ui799, ui662 and ui772 frames, ui.title, ui.message, ui.custom, ui.positive and ui.negative. The securityFields collection uses secInstructions, secQr, secManual, secCopy, secCurrent, secCode and secHint. Existing WPF password reveal, code input and local QR rendering supply the native children. The manual key and QR support a phone authenticator. Windows omits Android app launching. The same screen capture protection as Account Security is requested. There are no new art, sound, game data, API or Android changes.
+
+## Verification and delivery
+
+Build-Desktop.ps1 -Test synchronized assets before the final -SkipSync -NoRestore protected Release run. Four new contract captures require the invitation, setup, existing authenticator and recovery controls. The initial source review flagged a duplicate native input, now shared with SecurityPrompts. The first fixture selected the password reveal textbox as well as the code field. It now identifies the code field by its accessible label. No existing gate was removed. All 1,444 checks passed. Reviewed the four screenshots and UI-AUDIT.html including the native background, QR, password controls, labels and input hints. All active invitation rows were observed, no generated IDs occurred on those pages and zero UI checks failed. Across 534 captures and 526 names, 2,822 of 5,226 nodes were observed, 36 lookup only, 2,368 unobserved and 16 generated occurrences overall. The local pack preview passed. NU1900 indicated the NuGet vulnerability feed was unreachable.
+
+The isolated .NET 9 Razor harness passed 14 HTTP checks using a mock API, including the link, anonymous access, anti-forgery, account verification, local setup, invalid OTP, retry, rotation, recovery, stale form refusal, existing MFA, cancel and logout. The installer was rehearsed on source copies, with simulated SDK and test outcomes to verify rollback, customization preservation and repeat installation. Geoff must run Install-and-test.cmd on the GameServer PC for the actual .NET 10 Admin build and regression suite. Only after PASS, rebuild irlmmo-admin from deploy. No database change or API deployment. No live account was touched.
+
+## What remains
+
+- **Unfinished or known issues** include crowded labels, the local Windows tavern greeting, historical Android authentication and combat source checks, unobserved UI states, remote device reporting and production pack baselines. This Windows build is local and unsigned.
+- **Awaiting live or side-by-side checks** include the portal deployment, activation with a real invited account, session renewal, previous Test Dungeon and assistant changes, movement, door alignment, grass seams, portraits, interrupted harvesting, Equipment Visuals R5, Merrick and feed recovery.
+
+## What's next
+
+After the portal build and deployment, open the login link, verify the intended role and use one valid invite on one client. Confirm the role appears after normal staff sign-in and the invitation no longer appears on the other client. A second account or separate invitation is needed for another successful activation. Then resume the Windows Test Dungeon healer and movement comparison before the crowded-label and tavern dialogue work. The separate GameServer installation and live account checks remain with Geoff.
+
+# Test Dungeon entry and AI party cards | Windows 0.0.116 | Android Alpha 0.1.173 (706) | Editor 0.63.2
+
+## Findings and changes
+
+The banner reported after Summon is the Message on PartySnapshotResponse. It describes the party service and says nothing about the requested assistant. The previous Windows code used it as the action result. System closed its menu before checking whether another action owned input, and an extra party request could hold up map loading. These are observable code paths. The exact response, timing and busy flags during Geoff's session are unknown.
+
+- Windows checks the requested role, new member ID and summoner against the server roster. If the mutation returns an older or incomplete roster, a single read checks the outcome. Windows never repeats the summon to repair the display. The result remains visible when the radial reopens.
+- Party and friend reads now update independently. Identity, world generation, local action revision, server timestamp and same-party revision protect the roster. A newer server disband still clears it. The first render of the dungeon carries the confirmed party for the selected character. Normal world startup refreshes it without holding up the map.
+- System explains blocked actions, shows access and loading progress and surfaces server failures. Windows still rechecks staff status, session, MFA and selected character. The server checks Dungeon testing permission and supplies the run, package and layout hash. No permissions, art, content, movement or server rules changed. No server install, Android rebuild or editor export is required.
+
+## Android and shared UI review
+
+WorldPartyAssistantAdminController, PartyAssistantAdminPresentationPolicy and GameplayClassApiExtensions use the authenticated summon and dismiss routes with one action ID. PartyModels maps the returned snapshot. Leadership, capacity, permissions and pending actions control availability. Android reopens the role menu with a short action result. WorldGroupController, WorldMapPartyAssistantController, PartyAssistantMapView and PartyMemberHudView provide the party and follower reference. The assistant foundation, world presence, four-role and staff policy fixtures informed the Windows checks.
+
+TestDungeonIndoorController.enter and TestDungeonNpcConversation use the verified staff route with action enter, downloadTestDungeon and layoutSha256. The map and run are required. The initial party is optional. DungeonPartyAssistantActors and the Home HUD limit room followers to the summoner while keeping roster cards. Windows uses its authenticated desktop session and asynchronous room handoff. It preserves the existing input lock, follower formation, movement timing, hash check and separate finder flow.
+
+The WorldHud.editor.json System button uses hud_bar and the existing hud_menu row template, hud_title_N and hud_art_N with hud_gui_location and SELECT. The hud_party panel binds hud.party. Native Windows party cards, animated portraits, ContractRing mouse input and the transient status text are existing adaptations. No new layout or assets. UiContract adds test-run-summon requiring the party control and action bar factory because the old menu and arrival captures did not check the intervening roster. No prior gate was relaxed.
+
+## Release verification
+
+Build-Desktop.ps1 -Test synchronized content from Android. The final protected Release rerun reused the synchronized assets with -SkipSync -NoRestore. All 1,440 checks passed. The initial fixture incorrectly required a shown window for an off-screen render. It now checks the specific healer card, its bounds and loaded portrait. It covers a stale mutation response, one reconciliation read, no duplicate summon, delayed solo and lower revision responses, legitimate disband, a prior-world read pending during handoff, busy and permission errors, entry and summoner-scoped followers. The two fixture assistants use the same display name and distinct member and summoner IDs.
+
+Reviewed UI-AUDIT.html and the assistant-admin, test-run-summon, test-run-system and test-run-arrival captures. Both roster cards remain visible through the menu and arrival. Only the local assistant follows in the room. The three active rows, art and titles are shared. The menu parent is a template lookup and extra rows are unused here. Native party text, portraits and radial input remain. Across 530 captures and 522 fixture names the audit observed 2,821 of 5,226 nodes, 36 lookup only and 2,369 unobserved. No generated ID among the 16 occurrences affected these screens. Zero UI failures. Local pack preview passed. NuGet could not reach its vulnerability feed (NU1900). No live requests or production baseline changes.
+
+## What remains
+
+- **Known issues and unfinished work** include crowded labels, the local Windows tavern greeting, unobserved UI states, historical Android authentication and combat source checks, remote device reporting and production pack baselines. This local build is unsigned.
+- **Awaiting live or side-by-side checks** include Geoff's staff session and party notifications, the private Test Dungeon layout, gate alignment, Phil's click target, grass seams, portrait changes, movement at real latency, interrupted harvesting, Equipment Visuals R5, Merrick and feed recovery and rollback.
+
+## What's next
+
+First verify 0.0.116 with one Summon Healer on a free slot, then System → Enter Test Dungeon. Confirm the named card survives the transition and the healer follows inside. If blocked, record the exact status and whether Social shows the healer. Then compare the south gate and movement on Windows and Android, followed by crowded labels and the remaining shared tavern dialogue work. Live verification and the earlier separate R5 server installation remain with Geoff.
+
+# Movement and dungeon presentation | Windows 0.0.115 | Android Alpha 0.1.173 (706) | Game Editor 0.63.2
+
+## Findings and corrections
+
+The earlier exit note came from a draft preview. The Test Dungeon draft and bundled layout place Exit Gate on the inner threshold at (55,38). The painted doorway occupies (55,39) with the cap at (55,40). Previous detection searched the anchor row. The editor canvas, inspector and both clients now fit the default leaf one row south only for the same-atlas 200/216/232 stack. Same-row north and south openings take priority. An explicit vertical offset disables the inferred shift. The existing custom art, trapdoor, chest and secret styles remain independent. This is a presentation change. The authored exit, movement blockers, interaction distances, map files and server data remain unchanged.
+
+The Windows client could have one posted move and five more queued but remembered only four prediction targets. The new history covers all six plus the prior acknowledgement. A delayed matching reply keeps the current stride. A server correction or warp still resets the visual trail. A stalled queue, a dialogue or a long frame can no longer add a burst of travel to the next input. Arrival feedback now uses the same zoomed projection as the player's feet. A Windows click previously favored the highest numbered kind and tested the square around each radius. Choosing the nearest circular object first leaves the corners available to an NPC. Portrait replacement for the same party member can use its last rendered image while the new skin loads. No image passes between character IDs.
+
+## Android audit and Windows adaptation
+
+- HomeJoystickView uses GameplayJoystickStyle and a central dead zone. HomeMovementController normalizes inputs above unit strength, samples at 100 ms, caps commands at 250 ms and sends one stop. HomeWalkPolicy uses 450 cm/s inside and 300 cm/s outside, a 140 ms correction threshold and a 35 percent small-error blend. Collision uses the 30 cm footprint with X then Y sliding. Windows retains digital WASD or arrow inputs, render-frame interpolation and the same movement speeds. No GPS or overworld position is derived from an instance. Home hub and TestDungeonIndoorController keep separate movement paths. DungeonRun preserves the server sequence, run and layout hash, five-command queue, 650 ms idle observation, combat handoff, failure retry and leave.
+- HomeActivity, HomeSceneView and DungeonSurvey use an authored map scale of 0.40 pixels/cm, 1.2 world zoom, separate axis clamps and inverse nameplate scaling. Windows uses its Android reference density and fills the active viewport. AuthoredDungeonMap projects cells onto adjoining device pixels. DungeonFog retains the soft room-limited radius and adjoining wall art. The same dungeon_gates.png and dungeon_details.png artwork drives the existing inset animation. A portal or exit gains no additional graphic. Existing TELEPORT sound and arrival effects are retained.
+- TestDungeonIndoorController.directTarget checks visible non-opening chest, harvest and rescue contacts at the scaled sprite center with a 14 dp minimum. AuthoredDungeonActors.npcAt tests the 56 by 115 dp NPC area around the foot with a distance anchor 31 dp above it. Windows mouse release uses the same ordering and the displayed camera. Location menu, locked and out-of-range handling, server eligibility and combat confirmation remain intact.
+- WorldGroupController and HomeHudMenuController bind PartyMemberHudView by character ID. PlayerPortraitView applies a changed effective appearance without restarting an unchanged idle pose. Windows PartyHud reuses the card through HP changes. AnimatedAvatar keeps the last frame while the replacement renders, then releases it. Test fixtures wait for freshly restored characters after switching formation. A first-ever portrait still needs an initial render.
+- WorldHud.editor.json retains hud_party control (hud.party), hud_bar factory, hud_menu and its shared action rows. The party card, clipped avatar, projected terrain, gate leaf, actor labels, radar and effects use their existing native renderers. Windows.editor.json ui266 and ui265 retain Patch Notes with the change role. No editor-authored game interface was added. UiContract adds closed and open threshold fixtures and strengthens party coverage for arrival and formation. These require the existing HUD, with no reduced expectations.
+
+## Verification
+
+- Windows Release was built with Build-Desktop.ps1 -Test -NoRestore, including Sync-Content. The final protected run reused those synchronized assets with -SkipSync. All 1,439 checks passed, including the full pending queue, explicit relocation, pauses, arrival projection, circular hit priority, party refresh and both gate states. The suite checks walking at 30, 60, 120 and 144 Hz. 662 inventory mappings matched Android. NuGet could not retrieve vulnerability metadata offline (NU1900).
+- UI-AUDIT.html reports 529 captures, 521 fixture names, 2,821 of 5,226 named nodes observed across 26 documents, 36 lookup only, 2,369 unobserved and zero gate failures. None of the 16 generated occurrences are in the changed dungeon fixtures. Reviewed the native text, buttons and images in the affected trees, both south-door states, Finder arrival and exploration, party formation, Test Dungeon revision and Patch Notes.
+- A local WPF probe loaded the built Windows renderer and Sam's Town from the saved editor draft using its hash-matched Grassland atlas. Across 24 camera positions at each of 100, 125, 150 and 200 percent Windows scaling, 96 software renders had no transparent gaps inside the sampled grass area. Hardware flicker, different GPU drivers and phone rendering still need direct comparison.
+- Android 706 compiled in an isolated source copy. 244 of 245 selected tests passed. The existing Phase92B31 walking test still expects an earlier AuthApiClient.kt fingerprint. That file was unchanged. The stone frame, wall alignment, passage corner, survey, movement and indoor checks passed. No APK was installed.
+- Editor 0.63.2 built cleanly and was installed locally with backup. SceneCheck verified threshold positioning, mixed-atlas rejection, manual offsets, gate presets, draft round trip, 15 achievements and a 26-pack preview. No draft or server record was edited. No new server installer or dungeon upload is required. Use the new clients for the runtime changes.
+
+## What remains
+
+- **Known issues and unfinished work** include historical Android authentication and combat source checks, possible overlapping labels in dense parties, the local Windows tavern greeting, unobserved UI states, remote device reporting and original production pack baselines for the new builds. No production release was signed.
+- **Awaiting live or side-by-side verification** includes an Android phone and Windows hardware comparison of door animation, grass while panning, first-frame portrait loading, corner visibility, overlap selection and movement under real latency. Earlier checks for interrupted harvesting, Equipment Visuals R5, Merrick, feed resume and rollback remain outstanding.
+
+## What's next
+
+First use the same private Test Dungeon revision on Android and Windows. Walk diagonally to the lower gate, stop and reverse under latency, check the open and closed leaf against the jambs and verify the interaction near Phil. Pan across Sam's Town while a party member changes equipment. Then address crowded party labels and the remaining Windows tavern NPC dialogue differences using shared fixtures. Geoff retains control of live testing and the earlier R5 server installation on the separate GameServer PC.
+
+# Synchronization and interrupted gathering | Windows 0.0.114 | Android Alpha 0.1.172 (705) | Editor 0.63.1
+
+## Recovery and Android audit
+
+Android WorldMapInteractionController routes taps directly to gathering. WorldResourceGatherController and GameplayStateCache now keep completed overworld requests by server, account, character and node. Matching older single requests migrate on read. Tapping another node cannot replace a saved action. A delayed receipt can clear only its own action. Recovery waits during a minigame. Replayed inventory quantities can predate a sale, so the forced gameplay refresh supplies current inventory. Windows GatherMap and Gathering use the existing protected per-character journal, delay repeated attempts and retry after a healthy reconnect. Manual Recover remains available for a pending outdoor node.
+
+TestDungeonIndoorController and DungeonGather use the same Android MiningInteractionModal and HerbalismInteractionModal as the outdoor flow. A complete, still-open interaction closes after the 850 ms celebration. Windows GatherCanvas and GatherPanels use mouse strokes, existing artwork, audio and the same three-stroke rules. Android haptics remain device-specific. No client computes a grant. Both persist the full finishHarvest request before sending. One outstanding harvest per dungeon run is scoped to server, account, character, staff or Finder route, run and layout. Android uses private preferences and Windows uses its DPAPI journal. Neither saves a partial minigame. The client keeps the original action ID, target, interaction session, harvest index and stroke evidence. It can retry a dropped response immediately, then after 3, 12 and 30 seconds on eligible foreground ticks, on a tap or on re-entry to the same active run. A receipt or definitive rejection settles the request. A different run cannot inherit it.
+
+The staff test and Dungeon Finder endpoints share DungeonGathering. The existing service checks the prior reward for that action and spawn before a fresh claim. Windows refreshes quests and inventory and invalidates profession data. Android invalidates the dungeon character sheet and refreshes outdoor state. The server owns yield, profession XP, cooldown and quest credit. No new API contract or server installer is required for this pass. The previous Equipment Visuals R5 install over R4 is separate and has not been verified on the GameServer PC.
+
+## Pack and UI audit
+
+GameHomeActivity and Windows GameHome use the existing Patch Notes list. The build shows the active pack revision or bundled fallback. Android ContentStore records a revision only after cold verification, and ContentLoginGate updates it on activation, including a signed return to bundled files. Windows can repair the same verified offer after cache damage and refuses conflicting content at that revision. The Windows client writes only build, revision and UTC time to last-selection.json in its local content folder on normal launch and content switch. Preview, self-test and bundle probes do not record launches. Release Centre compares this observation with the last verified download targets for the selected portal. A match is historical and local. No remote device reporting was enabled. Open Patch Notes on Android to compare the build and pack revision.
+
+Windows.editor.json uses shared frame ui266, children ui263Body and ui264Body, ui265 list factory and scoped roles ui82Body through ui85Body. The new line reuses the change template. WorldHud.editor.json keeps hud_resource and hud_radar controls and the hud_bar factory. AdventurePrompts.editor.json ui1332 retains retry and leave for connection failures. Native text, buttons, images, stroke canvases and receipt rows remain platform-rendered. No imported layout, renderer or UiContract expectation changed. Reviewed notes, resource recovery, sickle and pickaxe, dungeon interaction and both reward captures including the recovered mining receipt. The temporary checking notice can remain behind a fast receipt until the normal four-second HUD timeout.
+
+## Local verification
+
+- Build-Desktop.ps1 -Test -NoRestore ran the content sync and protected Release build. All 1,434 checks passed, including damage repair, conflicting releases, local status, journal restart and two dropped replies followed by tapping the node. Verified 662 Android inventory mappings. The offline NuGet vulnerability lookup emitted NU1900.
+- UI-AUDIT.html recorded 527 captures, 519 distinct fixture names, 2,821 of 5,226 nodes observed across 26 documents, 36 lookup only, 2,369 unobserved and zero gate failures. Reviewed the 16 generated occurrences. None belong to the changed fixtures. No new IDs were needed.
+- An isolated Android debug source build passed 191 of 192 selected tests. The existing walking test still expects a historical AuthApiClient.kt fingerprint. The two authentication sources have no Git diff. Direct node, guarded modal completion, persistence, retry and content checks passed. No production Android build was signed.
+- The Release editor and SceneCheck built cleanly. WPF verified local selection matching and invalid input, draft round trip, 15 achievements, delivery markers, publishing validation and a 26-pack preview. Editor 0.63.1 was installed locally with file verification and a backup. No live operation or production baseline change.
+
+## What remains
+
+- **Unfinished and known defects** include original production baselines for Android 705 and Windows 0.0.114, remote device reporting, historical Android fingerprint assertions and older combat actor and priest effect checks outside this selection. The old resource-menu assertion now covers direct gathering. Lower exit alignment, Windows local tavern greeting, possible label overlap and unobserved UI states remain open.
+- **Awaiting live or side-by-side verification** includes a dropped response and full restart on each client, inventory and quest refresh, R5 and other-player equipment visuals, production feed resume and rollback, Merrick, dungeon portraits, terrain seams, camera panning and corner visibility. An expired or replaced run and an unfinished minigame cannot be resumed with this mechanism.
+
+## What's next
+
+First verify a private mining and herbalism attempt on each client. Interrupt connectivity after the third stroke, reopen the same run and check one server grant, one profession XP change, quest progress, inventory and cooldown. Check the other character has no pending action. Compare Patch Notes with Release Centre after verifying a private feed. The next Windows port priority is movement and dungeon presentation, starting with the lower exit on matching Android and Windows fixtures. Geoff controls the separate GameServer deployment and production release credentials.
+
+# Equipment visuals and release rehearsal | Windows 0.0.113 | Android 704 | Editor 0.63.0
+
+## Scope and Android audit
+
+No Windows or Android runtime code changed. Android CharacterSheetModels reads effectiveAppearance first, then uses CharacterSheetEquipmentAppearanceResolver when older responses supply only baseAppearance and equipment. CharacterSheetItem reads avatarOverrides and slots are applied by display order. SpineAvatarPreview and SpineWorldAvatarView translate the zero-based integers into one-based LayerLab skins. Windows SpineAvatar.SheetAppearance has the same precedence, slot ordering and layer ranges. No client screens, editor JSON bindings, native controls, generated IDs or UiContract baselines changed. The picker runs inside the authoring application only.
+
+## Local results
+
+- All 431 current wearable item mappings validated, including eight left-hand main-hand weapons. The WPF picker retained the existing layer, filtered by slot and usage, rendered the worn sample and isolated artwork, and accepted the selected style. All 552 layers had visible previews. Creation, change, clear, slot changes, capability gating, draft reconciliation and both pack references passed.
+- Thirty Android tests passed from an isolated source copy, including three new appearance checks. The protected Windows binary consumed the generated boots and grimoire mappings, restored the underlying layer after clearing and preferred the authoritative appearance.
+- The R5 test harness passed 23 checks on .NET 9, including applying the editor's new weapon and changed boots together and reversing that release. Installer preflight passed against R4 and the updated files and rejected a changed source. Full .NET 10 tests run on the GameServer PC.
+- The protected Windows build passed its offline startup probe and 1,051 protected method checks. The rehearsal matched all 13 local pack hashes. The route harness passed 185 version checks. The packaged Windows updater resumed a 440,147,377-byte unsigned test ZIP at byte 5,242,893 through the ASP.NET file handler in memory using HTTP 206. The full digest matched. This used the public verification key and no production signing or public listener. NuGet vulnerability metadata was unavailable.
+- Existing Windows 0.0.113 coverage remains 1,431 checks, 527 captures, 2,821 of 5,226 named nodes observed and zero UI gate failures. No new UI suite run was necessary for the unchanged client binary.
+
+## What remains
+
+- **Unfinished** includes the signed Windows production baseline, device reporting, the earlier eight Android source checks, walking fingerprint, interrupted gathering recovery, lower exit alignment, local Windows tavern greeting, possible label overlap and unobserved UI states.
+- **Awaiting verification** includes the full server build, item refresh on both devices and observers, real release host resume and rollback, the prior Merrick checks and dungeon portrait, seam, panning and corner checks.
+
+## What's next
+
+On the GameServer PC install Equipment Visuals R5 after R4. Deploy the API only after the installer passes. Refresh in the editor and verify one private item on both clients through equip, unequip and rollback. Production signing and a controlled release host test are separate steps. Next client port priority is interrupted gathering recovery, then movement and dungeon presentation.
+
+# Windows 0.0.113 | Android Alpha 0.1.171 (704) | Editor 0.62.0
+
+## Synchronization and interrupted transfers
+
+Android AuthActivity and LoginUpdateGate retain a pending sign-in across the update flow. Play handles required executable updates. ContentPacks verifies saved pieces, truncates incomplete data and checks the final pack before use. The Windows bootstrapper owns its executable download. It now keeps incomplete full bundles by version and digest on interrupted transfers. Retry requests the remaining range, validates the returned start, end and total, and starts from zero when the host sends a complete response. The existing size, whole-file digest, extraction, signature and startup checks still guard activation. Offline required updates retain Retry and Exit. Gameplay and sign-in contracts are unchanged.
+
+Account.editor.json is shared with Android. Connecting uses account45, account43, account37, account35, note36Body and account44. Connection error uses account42, account38, note39Body, account40 and account41. Game content update uses account103, account99, account100, account101 and account102. SharedUi keeps the same templates and bindings. Images and text have native children. Windows draws the existing progress indicator and handles desktop startup. No new renderer, scene, generated ID or UiContract baseline change. Reviewed download, required retry/exit and content choice captures. No clipping observed in those fixtures.
+
+Android CharacterSheetModels applies avatarOverrides. SpineAvatarPreview, SpineWorldAvatarView and Windows SpineAvatar use zero-based styles and one-based skin suffixes. The editor reads those assignments separately from icons. Its static renderer follows linked mesh geometry. Results on the open test draft were 552 visible layers, 441 equipment styles, 431 mapped items, 179 styles without an item, including 28 NPC-only and 151 without item or NPC links. No game renderer assets were changed.
+
+## Verification and integration
+
+- Windows protected Release passed 1,431 checks after content sync and on the second test run. Tests cover interrupted downloads, correct and incorrect ranges, full responses and the offline mandatory update gate. UI-AUDIT.html has zero gate failures across 527 captures. Of 5,226 named nodes, 2,821 were observed, 36 were lookup only and 2,369 unobserved. There were 16 generated occurrences across the suite. The updater captures introduced none. NU1900 reports unavailable NuGet vulnerability metadata.
+- Android passed 22 targeted offline tests from a temporary source copy using JDK 21. Existing Gradle deprecations remain. The signed build 704 bundle passed version, signature and SignalR checks. Android runtime code was unchanged.
+- Both pack builders and the WPF preview checked 26 entries. Thirteen matched the signed Android bundle and thirteen matched the tested Windows build. PowerShell 7 Build-Desktop.ps1 -Test writes a local preview. Only the release workflow records the production baseline. No production signing, upload or server deployment was performed.
+- Editor tests covered all layers, item links, reservations, missing dependencies, receipt isolation, archive checks and the 15-entry achievements view. Local server fixtures passed 18 world checks and 12 feed checks, including resumed blocks and lost acknowledgements, using .NET 9 with test data. The full .NET 10 server suite stays on the GameServer PC. No new server installer is required.
+
+## What remains
+
+- **Unfinished** includes the release baseline for Windows 0.0.113, read-only item style assignments and device-level installation reporting. Previous open issues include the eight unrelated Android source checks, walking fingerprint, lower exit alignment, interrupted gathering, possible label overlap, local Windows tavern greeting and uncovered UI states.
+- **Awaiting live verification** includes real host range behavior, update and rollback on clean and cached installations, device comparison for equipment, Merrick and dungeon party portraits, terrain seams, wall corners and panning. A snapshot or portal receipt alone cannot prove installation.
+
+## What's next
+
+Prepare the Windows application release on the build PC, compare its baseline with the tested preview, then verify a controlled feed on both clients. Interrupt and resume a Windows transfer, check the version and artwork after relaunch and verify a restore. Live publication requires the staff release workflow. Next port priority is recovery when gathering is interrupted and the remaining movement and dungeon UI checks.
+
+# Windows 0.0.112 | Android Alpha 0.1.171 (704) | Editor 0.58.0
+
+## Android audit
+
+HomeActivity attaches TavernWantedBoard. MercenarySession receives the authenticated tavern roster. MercenaryBook uses AvatarAppearance.fromJson on the optional bartenderAppearance, with the regular avatar as fallback. TavernWantedBoard binds Merrick through NpcMapView at (220, 1645) and retains the 550 cm interaction distance. The native room avatar uses the existing player parts. No new screen, asset or interaction is required.
+
+Android NpcDialogueActivity gets the landing portrait from the talk response. Windows RoomNavigation opens its existing local greeting and uses the current staff appearance for npcTarget. NpcPanels passes it to AnimatedAvatar via npc.portrait. UiContract.json already requires the merrick scene's Npcs.editor.json portrait factory and its npcFrame, npcName, npcRole, greeting, greetingBody, serviceTitle, dialogue collection and close nodes. Keep that contract unchanged. The tavern fixture tests both missing and published appearance data and opens the dialogue through its normal hit area.
+
+## Verification
+
+Android 704 passed 29 targeted tests in 11 classes from a temporary source copy using the cached Gradle toolchain. The new test reads a roster with Merrick's selected hair, colour, clothing and equipment, verifies the resulting NPC marker and checks older responses. The API planning fixture accepted the ten edits from the saved draft against an empty appearance, then reversed them. It also checked stale values, partially populated records, extension data and custom renderers. World Publishing R2 should update four files over R1. Run the full .NET 10 suite on the GameServer PC before deploying the API.
+
+The protected Windows Release passed all 1,425 reported checks. The tavern scenario also verifies an older server, a custom look, a reset and a click through to the matching portrait. The new hair, beard and outfit appear behind the bar in smoke-tavern-board and in the smoke-merrick portrait. UI-AUDIT.html reports zero failures across 527 captures. All nine expected Merrick nodes were present including the portrait factory. The generated npc.choice.runtime.0 is the existing service choice. Native children include the existing HUD, name and greeting text. No new controls or renderer overrides were introduced. Across the suite 2,821 of 5,226 named nodes were observed, 36 were lookup only and 2,369 remain unobserved, including unrelated NPC objective states. NuGet vulnerability metadata was unavailable during restore. Android reported existing deprecations.
+
+## What remains
+
+- **Known issues and unfinished work** include the earlier eight unrelated Android source checks, walking fingerprint, lower exit alignment, unobserved UI states, interrupted gathering recovery and possible label overlap. See the previous Windows reports for details. This patch changes only the bartender appearance. Windows still uses its local tavern greeting.
+- **Awaiting verification** includes real API publication, the live Android portrait, staff refresh and rollback on both clients, and the previous dungeon checks for party card stability, terrain seams, wall corners and panning.
+
+## What's next
+
+After the GameServer PC passes installation and deploys the API, publish the existing Merrick draft. Enter the tavern on Android 704 and Windows 0.0.112, wait for staff sync, compare both avatars and dialogue portraits, and check an edited look on re-entry. Resume the Windows updater with interrupted transfer recovery and offline launch tests.
+
+# Windows 0.0.111 | Android Alpha 0.1.170 (703) | Editor 0.57.2
+
+Dungeon nameplates keep the same display size as ordinary map labels. The name, assistant role, creature rank and pet labels scale around their head anchors. Class pet label taps follow the visible rectangle. The world and avatars stay at 120%. Existing voice, quest, actor, portrait and radar layouts are unchanged.
+
+The fog mask uses the current server position when the player revisits a tile without expanding exploration. On short sight settings only authorized wall artwork receives enough space for a two-tile diagonal join. An adjacent cap can extend 3.54 tiles from the player's tile centre. The wall fade starts at 3.6 tiles or farther and the last 0.4 tile of exposed trim fades inward. Open floor retains the configured radius. A no-fog room also clears the adjacent authorized trim. Floor, actors and interactions still require the original permissions. Keep the R3 exploration API supplying wallArt. No new server installation, editor revision or re-upload.
+
+## Verification
+
+- Android passed 292 focused tests in 66 classes. The class pet source check now covers the scaled visible rectangle. The previous fog check expected the entire wall face to darken. It now checks a decreasing fade on the outer trim and clear cap and face centres. An intermediate test found a small residual shade through the cap and the final pass removed it. The corner fixture covers an old sight origin, a fresh current position, an unopened neighbor, fog-free rooms and an out-of-range wall.
+- The wider Android selection passed 570 of 578 tests. The eight failures are existing source assertions outside this change. Four compare an older AuthApiClient hash, two expect old CombatEncounterActivity actor code, one checks a priest expression in CombatVfx and one still expects updateSelectedResourceMenu in WorldMapInteractionController. The first three source files match Git HEAD. The resource panel was changed earlier for direct gathering. None of those four files changed in this patch.
+- Reviewed terrain-only software renders using the Test Dungeon entrance survey and a simulated upper-right corner position. In the first iteration distant walls appeared across the dark floor. The revised mask keeps the entrance falloff circular and clears the nearby wall join while preserving the opposite side of the closed gate.
+- The protected Windows Release passed all 1,425 reported tests. Finder fixtures now check counter-scaling, two wall layers, a stale origin, soft outer trim, concealed ground, distant walls and a clear room. Reviewed finder-arrival, finder-explore, finder-map and test-run-revision. Party and actor labels are smaller at the same world scale. UI-AUDIT.html showed zero gate failures in 527 captures with 2,821 of 5,226 named nodes observed. There were 36 lookup-only, 2,369 unobserved and 16 generated occurrences including NPC choices and gear comparison rows. The native hud_party was observed, hud_player remains lookup-only and hud_radarLock unobserved. The existing UI contract is unchanged. NuGet could not retrieve vulnerability data (NU1900).
+
+## What remains
+
+- **Known issues and unfinished work** include the eight checks above, the earlier walking fingerprint issue, the draft lower exit alignment, UI coverage gaps, interrupted gathering recovery and outstanding items in the previous reports. The change keeps existing party formation. Labels can still overlap if several actors occupy the same spot.
+- **Awaiting verification** includes a phone and Windows comparison in a live party, the prior grass and portrait fixes in motion, the corner beside the chest and herb, and tap placement after panning.
+
+## What's next
+
+Rebuild Android 703 and stand at the chest corner in a fresh test run. Compare the party labels to the overworld, check both wall layers while approaching, then leave and return without opening the door. Verify the other room is still hidden. Repeat on Windows 0.0.111. The next major Windows feature is the updater with interrupted transfer recovery and an offline launch check.
+
+# Android audit 702 to 703 | Dungeon nameplates and corners
+
+HomeActivity scales the whole authored world by 1.2. AuthoredDungeonActors binds NpcMapView and CreatureMapView. AuthoredDungeonTeammates uses RemotePlayerMapView with PlayerNameplate. DungeonPartyAssistantActors uses PartyAssistantMapView with an overhead role and name stack. HomeActorPresentationController attaches CompanionMapView and ClassPetMapView. These Android text views and rounded backgrounds are runtime art. Keep their head anchors and inverse-scale just the labels and associated badges. Preserve model scale, conversation markers, health, follower placement and click handling. Mirror in IndoorView, DungeonParty, IndoorPets and CreatureSprites. WorldHud.editor.json hud_party, hud_player and hud_radar stay at display scale. There is no editor nameplate or fog node and no new binding, media, sound or input mode.
+
+DungeonSurvey and AuthoredDungeonMap draw the exploration snapshot with separate seen and wallArt permissions. The R3 server only records sight origins when seen expands. Include a valid current here in the mask even on revisits. A wall face, cap and diagonal join can extend beyond the floor radius. Use wallArt for their falloff and leave unseen floors, markers and actors gated. The expanded chart draws explored ground only. Check DungeonInteractionTest, Windows FinderTests and the imported Test Dungeon revision fixture for clear rooms, ordinary radius, unrevealed ground and unchanged world projection.
+
+# Windows 0.0.110 | Android Alpha 0.1.169 (702) | Editor 0.57.2
+
+The authored dungeon camera uses 1.2 times the original size on both clients. The HUD remains at its normal size. Android draws terrain directly into snapped display rectangles after canceling the parent scale for that pass. Windows snaps shared edges after zoom and DPI and uses aliased, nearest-neighbor terrain. The fog texture, actors and HUD keep their previous filters. No new interface, media, editor change or server installation is required.
+
+Android keeps each party card keyed by character ID through refreshes. Confirmed departures remove their cards, while a failed poll preserves the last roster. The Android source-wiring check previously required clearing every card. It now checks that retained cards are rebound, real departures are removed, failed polls are ignored and mercenary clicks still dispatch correctly. Windows keeps the portrait attached while rebuilding vitals and updates its click target. A new appearance replaces the avatar.
+
+## Verification
+
+- Android passed 260 targeted checks across 59 classes, including 128 fractional pan positions for three tile sizes. A scratch Windows raster test used the actual Sam's Town Grassland tile 69 from a contiguous two-by-two patch. At 20% and 50% zoom across four display scale settings, 256 frames had zero transparent gaps across 589,824 sampled pixels. This measures seams in the software render and does not establish phone GPU behavior.
+- The protected Windows Release passed all 1,425 checks including a health update with the same active portrait, changed appearance and zoomed input. Reviewed finder-arrival, test-run-revision, finder-explore and field-party-health. The party HUD stayed in the upper left with portraits visible. Still images cannot rule out intermittent flicker. UI-AUDIT.html reported 2,821 of 5,226 named nodes observed in 527 captures with 36 lookup-only, 2,369 unobserved and zero gate failures. The native hud_party control was observed. hud_player remains lookup-only and hud_radarLock remains unobserved. The 16 generated occurrences concern existing dynamic UI outside the changed party and terrain code. No UI contract changes. NuGet vulnerability metadata could not be retrieved (NU1900).
+
+## What remains
+
+- **Known issues and unfinished work** include the separately observed lower exit alignment in the draft, the historical Android walking fingerprint check, UI coverage gaps, interrupted gathering recovery and previous open port items.
+- **Awaiting verification** includes panning on the affected phone, an actual roster with changing health and temporary network loss, party reordering and tap alignment on both clients. Keep the existing server fog patch.
+
+## What's next
+
+On Android 702 and Windows 0.0.110, pan slowly across the grass in Sam's Town with a party, pause for several refresh cycles, and check a portrait after a health change. Verify the same node can still be tapped after panning. No new server dependency. The next major Windows feature is the updater with interrupted transfer and offline launch checks.
+
+# Camera and party refresh | Android audit 701 to 702
+
+HomeActivity scales authored terrain, actors, and input together with a top-left pivot. AuthoredDungeonMap now snaps shared edges after zoom and draws terrain in display pixels. Props, actors, radar, chat, touch and menus keep their own projections. Use 1.2 for the WPF camera, inverse pointer mapping and final pixel calculation including DPI. Other indoor scenes retain their original camera.
+
+HomeChatController polls the party and HomeSocialPresentationController forwards successful updates. WorldGroupController already reuses member views. HomeHudMenuController now does the same for the 180 by 48 PartyMemberHudView. PlayerPortraitView skips unchanged effectiveAppearance, leaving idle animation running. Preserve health, resources, leader/connection and voice changes, bad-word filtering, mercenary actions and genuine departures. The WorldHud.editor.json hud_party panel uses hud.party and a 180 by 200 stack. The custom portrait and mini-bars remain native. No new media, sound, endpoint or scene binding. Windows SocialPanels retains the previous state on failed refresh. Keep AnimatedAvatar alive with its current frame on unchanged appearance and test identity through roster updates.
+
+# Windows 0.0.109 | Android Alpha 0.1.168 (701) | Editor 0.57.2
+
+## Room fog
+
+The server fills connected space within the configured sight radius. Crossing a room boundary requires an open passage. Isolated pillars, scenery, and actors do not cast long shadows across the floor. A closed gate hides the other side until the authored passability threshold. The server continues to enforce interaction and secret requirements. Party exploration still persists for the run. Zero sight radius disables fog.
+
+The server also sends wallArt spans for the outer row and corners of a two-tile wall. Only the wall layer can use these extra cells. The seen spans still control objects, actors and terrain. The world, expanded map and playtest use a wider radial falloff and a second inward fade at the edge of the explored area. No new UI controls or contract changes. The local terrain preview uses the Test Dungeon draft, server entrance snapshot, desktop fog draw and gate art without actors or HUD.
+
+## Verification and installation
+
+- Windows protected Release passed all 1,425 checks. Reviewed the Finder exploration, expanded map and Test Dungeon revision captures plus UI-AUDIT.html. There were no gate failures in 527 captures. The audit observed 2,821 of 5,226 nodes, with 36 lookup-only and 2,369 unobserved. The native compass was observed, the lock was unobserved and the player card remained lookup-only. Sixteen generated occurrences include NPC choices and comparison rows. NuGet vulnerability lookup was unreachable (NU1900). Solid architecture and floor outlines on the expanded map retain their shapes. The falloff applies to the fog boundary.
+- Android passed 258 targeted checks. An earlier edge assertion on Android and Windows caught an extra half-sample offset on straight boundaries. The final math measures perpendicular distance from each visible sample to the concealed edge. Test thresholds are unchanged.
+- Editor expansion checks passed. Local installed version 0.57.2. Portable .NET 9 server checks passed 235 assertions and seven exported dungeons parsed. The Test Dungeon geometry checks include both pillars, the outer caps and corners, standing on the pressure plate at (55,32), and the closed exit. The first gate remains opaque at 679 ms and reveals the other side at 680 ms.
+- On the GameServer PC extract IRLMMO-Dungeon-Interactions-Server-R3.zip and run Install-and-test.cmd. Deploy the API after the full .NET 10 build and tests pass. No database or Admin change. This cumulative installer accepted Dungeon Releases R3 and both prior interaction patches. It passed repeat, conflict and simulated rollback checks on scratch copies. Existing maps need no re-upload.
+
+## What remains
+
+- **Unfinished and known issues** include the pre-existing walking-profession Android fingerprint failure, gaps in UI observations, interrupted gathering recovery and earlier unresolved port items below. The lower exit art is offset from the doorway in the terrain-only draft preview. Neither the exit position nor its artwork was changed here.
+- **Awaiting verification** includes viewing the production map on both devices at the same location, confirming time to reveal under real network delay, party sharing and screen-density behavior. The offline preview does not establish on-device parity.
+
+## What's next
+
+After Geoff deploys the API and rebuilds Android, start a fresh party run. Compare the entrance and wall tops from the same tile, then walk onto the pressure plate. Check that the wall and pillars remain readable as the circular edge moves, Bob's room appears when the gate becomes passable, and a hidden floor never gets an early marker. The next major Windows port is the updater, including interrupted downloads and offline launch of the last verified build.
+
+# Room edge fog | Android audit 700 to 701
+
+TestDungeonIndoorController applies exploration snapshots and warp, music and interaction state through DungeonSurvey. The seen spans still gate AuthoredDungeonActors, art props, input, harvest contacts and the expanded map floor. AuthoredDungeonMap draws wallArt spans on layer 1 only. DungeonFog merges that coverage with seen for its two-tile padded edge filter, widens the radial fade, and keeps world and expanded-map textures separate. The compact WorldHud.editor.json hud_radar control, hud_radarLock, quest tracker, Location submenu and hud_player geometry are unchanged. No new control, audio or asset is needed. Use the same native terrain pass in Windows and cover open rooms, narrow edges, caps, hidden actors and changed coverage at fixed position. Preserve the shared HUD bindings and fixture contracts.
+
+# Windows 0.0.108 | Android Alpha 0.1.167 (700) | Editor 0.57.0
+
+The authored dungeon camera enlarges the map, party, actors and effects together by 50%. HUD dimensions stay fixed. The Android radar now uses the player card's safe area. Desktop uses the existing HUD frame. Both clients use the player rig height for rescue avatars at scale 1, respect authored scale overrides and retain the separate pickup sizing. Camera and click projections account for zoom. Android shares rounded terrain edges and disables atlas filtering for terrain. Windows rounds both sides to device pixels after zoom and DPI scaling. The Grassland sheet matches the Sam's Town draft hash and its common grass tile is fully opaque.
+
+Party sight remains a tile radius. The server supplies compressed reveal rows and cleared room rectangles in addition to the authoritative seen cells. Both clients shade terrain and the expanded map with a cached gradient. The editor playtest uses the same falloff. Rooms > No fog in this room reveals the rectangle on first entry for the rest of the party run. It does not grant interactions, secret discovery or quest credit. Existing rooms default to standard sight.
+
+## Verification and server impact
+
+- Protected Release passed all 1,425 checks. The source check first flagged the new terrain mask. The documented inventory addition below addresses it. The NuGet vulnerability service was unreachable (NU1900). Reviewed revision, rescue collection, Finder exploration and expanded map captures. UI-AUDIT.html shows zero gate failures across 527 captures with 2,821 of 5,226 nodes observed, 36 lookup-only and 2,369 unobserved. The radar is an observed native control, its lock is unobserved and the player card is lookup-only. The 16 generated occurrences include NPC choices and comparisons. The room and corridor fixture shows the fade and rectangular override. Open grass and in-motion phone behavior still need comparison.
+- Android compiled offline and passed 257 targeted tests in 58 classes. The editor passed the Release expansion checks, including entry into a clear room and an outside cell that stays hidden. The installed binaries match the build. The local Kill Bob chest was changed to visible while locked. The remainder of that draft including Sam's Town is unchanged.
+- The portable .NET 9 harness passed 177 checks and parsed seven editor exports, including the noFog room. It checked shared visibility after leaving, two-tile distance, pickup exclusivity, the legacy 500 ms rescue fade promoted to 3 seconds, a custom duration, and partial and finished motion.
+- Extract IRLMMO-Dungeon-Interactions-Server.zip on the GameServer PC after Dungeon Releases R3. Run Install-and-test.cmd and deploy only the API after the build and full .NET 10 tests succeed. The installer accepted the baseline and a repeat, rejected a simulated local edit and restored files after a simulated failed test. No migration or portal deployment. Maps with existing fog and old rescue defaults pick up this update automatically. Use Send to Test for room changes or the separate chest edit. A new revision ends active runs.
+
+## What remains
+
+- **Unfinished and known issues** include the older Android walking profession fingerprint mismatch, gaps in UI observation, interrupted gathering recovery, legacy professions, restart-sensitive keys, single-process release and queue state, and temporary test shortcut progress. Staff runs still pay real rewards. Earlier open items below carry forward.
+- **Awaiting verification** includes side-by-side phone and Windows motion over Sam's Town at different screen densities, touch alignment, radar insets, avatar height and fade during lag, and two clients entering and leaving a clear room together. The separate portal login, MFA, mixed-party release and permission checks from the previous report still require live verification.
+
+## What's next
+
+After Geoff installs the API, set sight to four tiles and mark a distant named room clear. Send that dungeon to Test, compare its revision at both entrances, and enter with one party member while the other stays outside. Verify the far corner, nearby corridor, secret gate and two-tile pickup. Walk across the grass and compare both clients. The next major Windows port is the updater. Verify interrupted downloads resume and the last verified installation can launch offline.
+
+# Fog of war audit for build 700
+
+Android receives the exploration object through TestDungeonIndoorController. DungeonSurvey keeps the server seen rows as the visibility gate for AuthoredDungeonActors, map tiles, markers, and harvest contacts. AuthoredDungeonMap applies DungeonFog after terrain and fixed props and before interactive objects. The mask uses inclusive clearRooms rectangles and sight rows in tile space. At radius zero or with an older snapshot, keep the previous visibility checks. Draw the same cached, filtered mask in DungeonMap.Draw before DrawMarkers. Leave the native radar, Location controls, marker actions, music and editor-authored HUD bindings intact. Check a circular edge, shared paths, room limits, and the existing Finder seen and hidden contacts.
+
+The expanded chart in DungeonSurvey.draw also layers a blue-tinted mask over its seen floor tiles before drawing icons. Keep that mask cache separate from the world view on both clients. The compact compass does not draw floor tiles.
+
+Reviewed the additional native DrawImage in DungeonFog.cs. It composites the same noninteractive terrain mask as Android DungeonFog.draw and has no controls, actions, new assets or scene IDs. Added only that draw to the native inventory. All prior limits and binding checks remain. FinderTests checks radial alpha, the exact rectangle limits and fog-hidden harvest contacts.
+
+# Authored dungeon camera review | Android 699 to 700
+
+Before the Windows changes I traced HomeActivity, HomeSceneView, AuthoredDungeonMap, DungeonSurvey, TestDungeonIndoorController, the authored NPC and follower views, ContextRadarView and WorldHudLayout. Android scales the playfield and the inverse touch transform together. The radar and quest tracker sit in the same system-bar-safe area as the card. WorldHud.editor.json still owns hud_radar, the player card and tracker. No new UI nodes or art. Use the existing Windows desktop frame and WPF world transform, including pets, nameplates, VFX and tap coordinates. Keep joystick and map coordinates in world units. The Spine rig has a 187.15-unit setup height, a 270-unit FIT frame and a 144-unit display view. Rescue avatar exports use 184 of 192 pixels. Keep items and props separate. Collection timing comes from server amount, revision and remaining fields, including initial and repeated observations. Exercise the existing Finder and Test Dungeon fixtures, placement tap, fade and camera edges.
+
+# Dungeon interactions and portal sessions | Windows 0.0.107
+
+Android Alpha 0.1.166 (699) is the gameplay reference. Editor 0.56.0 uses the existing passage setting for chest visibility. The application was open during the update. Close it and run Update-Editor-056.cmd at the workspace root. It backs up the installed files, updates the existing Test Dungeon chest by its placement ID and retains kill_bob. Send the map to Test again to update the server copy. Leave other hidden chests unchanged.
+
+## Android review and Windows implementation
+
+Reviewed HomeActivity, HomeSceneView, TestDungeonIndoorController, AuthoredDungeonMap, DungeonSurvey, AuthoredDungeonActors, ContextRadarView, WorldHud, PartyAssistantMapView, WorldMapInteractionController, ResourceInteractionPresentationPolicy and the gathering controllers. Android and Windows use the overworld radar renderer on their own platform in the existing hud_radar frame. The compass covers ten tiles and keeps the expanded exploration map under Location. The server supplies fog, range and resource tracking data. Depleted deposits stay off the compass until reset. Travel and landing triggers have no synthesized markers. Existing props, transitions, sounds, collisions and travel actions are retained.
+
+Dungeon characters and visible interactable markers take priority over followers. The contract hit box covers the body. A world click starts the minigame on release over the same node or recovers its pending transaction. Dungeon use checks the latest server marker. Mining and herbalism keep their evidence, cancellation and reward protocols. Rescue avatars use a 2.4 multiplier on the authored scale with the original foot anchor and fade. Legacy rescue images use their interaction style. New exports identify avatar and item art separately. Pickup art and hand-placed tiles keep their authored scale.
+
+The gather-herb fixture previously required the Details panel opened through the resource radial. It now verifies cancellation when moving off a node and direct entry on a click. The capture still requires hud_radar. Cooldown and recovery continue to require hud_resource. The Finder fixture clicks the projected fern through RoomClick with party members present and checks beginHarvest, cancellation and later submissions. No screen, node identifier, native drawing allowance or new UI document was added.
+
+## Verification
+
+- Ran Build-Desktop.ps1 -Test with content sync, then repeated protected Release tests with the synchronized inputs and local Test Dungeon package fixture. The first gate flagged a duplicated ellipse, resolved by sharing RadarView.DrawActorDot. The old details binding was updated as described above. Final run passed all 1,425 tests. NuGet vulnerability data was unreachable.
+- Reviewed UI-AUDIT.html, native controls, generated IDs, revision, Finder exploration, map, mining, herb and sickle captures. The audit reported zero gate failures across 527 captures. It observed 2,821 of 5,226 named nodes with 36 lookup-only and 2,369 unobserved. Sixteen generated occurrences remain, including NPC choices and gear comparisons. The new compass shares the overworld drawing methods. Offline render checks do not establish device parity.
+- Android focused run passed 202 tests. A wider run passed 232 of 233, including the new rescue sizing check. The older walking profession test expects a different AuthApiClient.kt fingerprint. Both authentication files and the frozen baseline match Git HEAD. No baseline changed. Editor Release and expansion checks passed. A scratch install changed only the intended chest flag in the draft and a repeat left it alone.
+- IRLMMO-Portal-Sessions-Server.zip is a separate one-time API and Admin update after Dungeon Releases R3. The installer accepts both R3 and Navigation R2 Roles pages. Preflight, conflict protection, simulated failure rollback and repeat installation were exercised on copies. Both role page versions compiled in the local .NET 9 portal harness. The .NET 10 API and database migration need the server PC. After success deploy API, then Admin, and sign into the portal again. Owners and Administrators have concurrent access by default. Owners can manage grants on Roles. The two clients still share one game login.
+
+## What remains
+
+- **Known limitations and unfinished work** include the old Android authentication fingerprint failure, unobserved UI states, single-process catalog and queue, restart-sensitive keys, temporary shortcut progress, legacy professions and interrupted gathering recovery. Real staff runs still award loot. Changing a package ends its current runs. Earlier unresolved items below remain open.
+- **Awaiting verification** includes phone and desktop comparison with overlapping hires, radar contacts at the edge, rapid collection and fade, the locked chest before and after Bob, and both entry paths. PostgreSQL migration, live authentication, MFA, permission changes, staff and mixed-group release checks still need the server machine.
+
+## What's next
+
+Verify one browser and one game concurrently in both sign-in orders. Replace each session independently and test logout and forced sign-out. Send the revised chest via Send to Test, compare the receipt at both entrances, tap Phil through followers, gather and complete the quest to open the chest. Next major Windows work is the updater. Verify interrupted downloads resume and the last verified build can launch offline.
+
 # Dungeon releases | Android audit before Windows changes, 697 to 698
 
 Reviewed DungeonFinderClient, FinderSummary, DungeonQueuePanelDrag, SheetSkin, WorldHud, MobileStaffLaunch, HomeActivity, TestDungeonIndoorController, AuthoredDungeonMap and the conversation, gathering and test fixtures. Wanted Board uses Finder.editor.json ui.dungeon rows with the queue's server ID, description and party summary. Keep the existing radio row and label Test and Pre-Release, including level, party and duration. Only the server can admit a party or change a release. It must check membership and MFA, including a fresh check before status changes. No package means no map on either entry. Keep movement, assistants, combat, fog, radar, prompts, 650 ms observer, audio, animation and native canvas unchanged.

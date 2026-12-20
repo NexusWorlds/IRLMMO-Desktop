@@ -23,6 +23,7 @@ if ($Test -or $Publish) {
     if ($p.ExitCode -ne 0) { throw 'Desktop self-test failed.' }
     node $audit
     if ($LASTEXITCODE -ne 0) { throw 'UI audit failed. Review UI-AUDIT.html before publishing.' }
+    & (Join-Path $PSScriptRoot 'New-GameContent.ps1') -RecordBundle (Split-Path $exe) -PreviewBaseline
 }
 if ($Publish) {
     dotnet publish $project -c Release -p:ProtectDesktop=true -r win-x64 --self-contained true -o (Join-Path $PSScriptRoot 'artifacts\win-x64') --nologo

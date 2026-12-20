@@ -49,6 +49,43 @@ public sealed partial class MainWindow
                 var pixels=new byte[450*300*4];target.CopyPixels(pixels,450*4,0);
                 return pixels;
             }
+            var fogMask=new DungeonFog();
+            fogMask.Apply(4,[(5,5,5)],[(10,4,12,6)]);
+            var fogAlpha=fogMask.Raster(0,0,14,14,9);
+            byte Shade(int x,int y)=>fogAlpha[y*126+x];
+            Check(Shade(49,49)==0 && Shade(85,49)==255 && Shade(76,76)==255,"fog radius");
+            Check(Shade(79,49) is >0 and <255 && Shade(79,49)==Shade(67,73) && Shade(80,49)>Shade(79,49),"circular smooth falloff");
+            Check(Shade(116,62)==0 && Shade(117,62)==255 && Shade(116,63)==255,"inclusive clear room");
+            fogMask.Apply(10,[(5,5,5)],[],[(2,1,8),(3,1,8),(4,1,8),(5,1,8),(6,1,8),(7,1,8)]);
+            var edgeAlpha=fogMask.Raster(0,0,10,10,8);
+            byte FogEdge(int y)=>edgeAlpha[y*80+40];
+            Check(FogEdge(15)==255 && FogEdge(16)>245 && FogEdge(20) is >0 and <245 && FogEdge(20)>FogEdge(24) && FogEdge(24)>FogEdge(28) && FogEdge(32)==0,"room edge fades across the wall cap and face");
+            test.ApplySurvey(JsonNode.Parse("""{"fog":true,"seen":[[1,0,2]],"wallArt":[[0,0,2]]}"""),_=>{});
+            Check(test.ShowTile(1,0,true) && !test.ShowTile(1,0,false) && !test.Seen(1,0),"cap art grants no floor, marker or NPC");
+            (int,int,int)[] nearFloor=[(3,4,6),(4,3,7),(5,3,7),(6,3,7),(7,3,7),(8,3,7)];
+            (int,int,int)[] wallJoin=[(2,4,8),(3,4,8),(4,7,8),(5,7,8)];
+            fogMask.Apply(3,[(7,3,3)],[],nearFloor,wallJoin,(6,4));
+            var cornerAlpha=fogMask.Raster(0,0,11,10,8);
+            byte Corner(int x,int y)=>cornerAlpha[(y*8+4)*88+x*8+4];
+            Check(Corner(6,4)==0 && Corner(7,3)==0 && Corner(8,2)==0,"current tile lights both wall layers at an explored corner");
+            Check(Corner(8,1)==255 && Corner(9,4)==255 && Corner(5,5) is >0 and <255,"unopened room hidden and open floor still feathered");
+            Check(cornerAlpha[16*88+52]>cornerAlpha[17*88+52] && cornerAlpha[17*88+52]>0,"soft outer wall trim");
+            fogMask.Apply(3,[(7,3,3)],[],nearFloor,wallJoin);
+            cornerAlpha=fogMask.Raster(0,0,11,10,8);
+            Check(Corner(6,4)==255 && Corner(8,2)==255,"no stray distant wall outside the visible area");
+            fogMask.Apply(3,[(7,3,3)],[(5,4,6,5)],nearFloor,wallJoin);
+            cornerAlpha=fogMask.Raster(0,0,11,10,8);
+            Check(Corner(8,2)==0 && Corner(8,1)==255,"no-fog room includes authorized trim and excludes next floor");
+            var avatarMarker=new JsonObject{["assetId"]="rescue_npc_fixture"};
+            foreach(double tile in new[]{16d,80d/3,64d}){
+                Check(Math.Abs(DungeonMap.DisplayScale(avatarMarker,tile)*tile*184/192-SpineAvatar.BodyHeight)<.001,"rescue uses the same player frame at each tile size");
+                Check(DungeonMap.DisplayScale(new JsonObject{["assetId"]="rescue_item_fixture"},tile)==1,"pickup stays in tile units");
+            }
+            foreach(double dpi in new[]{1d,1.25,1.5,2d}){
+                double pixels=IndoorScene.DungeonZoom*dpi;
+                double physicalEdge=DungeonMap.PixelEdge(-1120.17,52,80d/3,pixels)*pixels;
+                Check(Math.Abs(physicalEdge-Math.Round(physicalEdge))<.0001,"terrain edge snapped after camera zoom and DPI");
+            }
             var visible=RenderRescue(0);
             var half=RenderRescue(.5);
             var gone=RenderRescue(1);
@@ -118,7 +155,7 @@ public sealed partial class MainWindow
         var seat=hero.DeepClone();seat["participantId"]="ally";seat["characterId"]="hire";seat["displayName"]="Sage";
         seat["participantKind"]="party_assistant";seat.AsObject().Remove("activeCompanion");
         fight["participants"]!.AsArray().Add(seat);
-        string harvestBody="";
+        string harvestBody="";int lostReplies=0;
         bool oreRound=false,invalidSession=false;
         string bootstrap="direct";bool failAnswer=false;
         using var client=new GameApi("https://test.invalid",new SelfTest.FakeHandler{Handle=async request=>{
@@ -163,7 +200,11 @@ public sealed partial class MainWindow
                     result["gather"]=JsonSerializer.SerializeToNode(new{profession=oreRound?"mining":"herbalism",interactionSessionId="session",
                         harvestIndex=2,requiredStrokeCount=invalidSession?4:3,interactionType=oreRound?"mining_pickaxe_strike_v1":"herbalism_sickle_sweep_v1"});
                 else{
-                    if(oreRound&&harvestBody==""){harvestBody=body!.ToJsonString();throw new HttpRequestException("dropped receipt");}
+                    if(oreRound && lostReplies<2){
+                        if(lostReplies++==0)harvestBody=body!.ToJsonString();
+                        else if(harvestBody!=body!.ToJsonString())throw new System.IO.InvalidDataException("Changed recovery evidence");
+                        throw new HttpRequestException("dropped receipt");
+                    }
                     result["gather"]=JsonSerializer.SerializeToNode(new{profession=oreRound?"mining":"herbalism",success=true,isReplay=oreRound,
                         reward=new{interactionScore=new{score=87,band="excellent"},yieldItems=new[]{
                             new{itemDefinitionId=oreRound?"iron_ore":"wild_herb",quantityAwarded=4},
@@ -252,7 +293,9 @@ public sealed partial class MainWindow
             notice["activeEvent"]=outdoorEvent;
             session=finder=new(this,client,MyCharacterId,worldLifetime!.Token);
             api=client;assistantAccess=new(true,true);assistantSession="demo";partyState=new JsonObject{["party"]=null};
-            ActivateHudButton("social");Capture("menu");CloseHudMenu();
+            ActivateHudButton("social");Capture("menu");
+            Check(!MercButtons(hudMenu!).Any(b=>Equals(b.Tag,"World Bosses")),"boss shortcut removed from Social");
+            CloseHudMenu();
             session.Notice();await session.Pending;UpdateSocialNotice();Capture("summon");
             notice["state"]="confirm";notice["readyCheckId"]="check-7";notice["readyCheckEndsAt"]=now.AddSeconds(28);
             session.Notice();await session.Pending;UpdateSocialNotice();Capture("review");
@@ -299,6 +342,26 @@ public sealed partial class MainWindow
             var room=indoor!;
             partyState=new JsonObject{["party"]=new JsonObject{["members"]=arrival["assistants"]!.DeepClone()}};
             RenderPartyHud();Check(PartyHudMembers.Count()==3,"all initial AI cards");
+            var firstPartyCard=(Canvas)partyHud!.Children[0];
+            var firstAvatar=firstPartyCard.Children.OfType<AnimatedAvatar>().Single();
+            await firstAvatar.PrimeAsync();
+            Check(firstAvatar.HasFrame,"party portrait ready before vitals update");
+            var members=partyState["party"]!["members"]!.AsArray();
+            var savedMembers=members.DeepClone();
+            members[0]!["currentHealth"]=JsonNode.Parse("17");
+            members[0]!["maximumHealth"]=JsonNode.Parse("100");
+            RenderPartyHud();
+            Check(ReferenceEquals(partyHud.Children[0],firstPartyCard) && firstPartyCard.Children.Contains(firstAvatar) &&
+                descendants(firstPartyCard).OfType<TextBlock>().Any(t=>t.Text=="HP 17/100"),"vitals refresh keeps the loaded party portrait");
+            members[0]!["effectiveAppearance"]=new JsonObject{["hairStyle"]=12};
+            RenderPartyHud();
+            Check(!firstPartyCard.Children.Contains(firstAvatar),"changed appearance replaces the party portrait");
+            var changedAvatar=firstPartyCard.Children.OfType<AnimatedAvatar>().Single();
+            Check(changedAvatar.HasFrame||changedAvatar.ShowingPreviousPortrait,"no blank portrait during skin changes");
+            await changedAvatar.PrimeAsync();
+            Check(changedAvatar.HasFrame&&!changedAvatar.ShowingPreviousPortrait,"new portrait replaces temporary image");
+            partyState["party"]!["members"]=savedMembers;
+            RenderPartyHud();
             await room.PrimeAsync();room.InvalidateVisual();Capture("arrival");
             Check(room.OnFloor("hire")&&room.OnFloor("remote")&&room.OnFloor("bot")&&room.OnFloor("Casey"),"starting roster");
             runState["members"]=new JsonArray(Member("River",10700));
@@ -309,7 +372,7 @@ public sealed partial class MainWindow
             Check(!room.OnFloor("hire"),"delta reactivated hire");
             Check(PartyHudMembers.Single().Str("characterId")=="bot","stale party snapshot cannot restore parked cards");
             await room.PrimeAsync();room.InvalidateVisual();Capture("human");
-            var survey=JsonNode.Parse("""{"fog":true,"here":{"x":51,"y":37},"area":"The Crossing","music":"BONE_RISING","checkpoint":true,"warp":0,"seen":[[35,47,55],[36,46,56],[37,46,56],[38,46,56],[39,47,55]],"markers":[{"kind":4,"id":"gate","name":"Portcullis","cell":{"x":52,"y":37},"use":true,"blocked":true,"amount":0,"style":"Portcullis"},{"kind":7,"id":"travel","name":"Cavern","use":true,"cell":{"x":51,"y":38}},{"kind":6,"id":"camp","name":"Camp","cell":{"x":50,"y":37}}]}""")!;
+            var survey=JsonNode.Parse("""{"fog":true,"fogRadius":4,"sight":[[37,49,52]],"clearRooms":[[52,35,56,39]],"here":{"x":51,"y":37},"area":"The Crossing","music":"BONE_RISING","checkpoint":true,"warp":0,"seen":[[33,49,52],[34,47,54],[35,46,56],[36,46,56],[37,45,56],[38,46,56],[39,46,56],[40,47,54],[41,49,52]],"markers":[{"kind":4,"id":"gate","name":"Portcullis","cell":{"x":52,"y":37},"use":true,"blocked":true,"amount":0,"style":"Portcullis"},{"kind":7,"id":"travel","name":"Cavern","use":true,"cell":{"x":51,"y":38}},{"kind":6,"id":"camp","name":"Camp","cell":{"x":50,"y":37}}]}""")!;
             var contacts=survey["markers"]!.AsArray();
             contacts.Add(JsonNode.Parse("""{"kind":10,"cell":{"x":47,"y":35},"id":"ore","radar":{"resourceDefinitionId":"copper_ore_vein","objectiveTarget":true}}"""));
             contacts.Add(JsonNode.Parse("""{"kind":10,"cell":{"x":55,"y":39},"id":"herb","radar":{"resourceDefinitionId":"wild_herb_patch"}}"""));
@@ -372,7 +435,32 @@ public sealed partial class MainWindow
             Check(posts.Last().Str("action")=="pass"&&posts.Last().Str("targetId")=="offer2","pass next offer");
             survey["reward"]!.AsObject().Remove("offer");
             run.Command("state");await run.Pending;
-            ActivateHudButton("location");LocationClick("Gather · Fern");await run.Pending;
+            room.InvalidateVisual();
+            LayoutMerc();
+            room.UpdateLayout();
+            var tapCamera=room.Scene!.WorldCamera(room.Local.DisplayLocation,room.ActualWidth,room.ActualHeight);
+            var fernPoint=tapCamera.Screen(run.Map.Anchor(run.Map.Markers.Single(m=>m.Str("id")=="fern")));
+            Check(room.Scene.WorldZoom==1.2 && Math.Abs(tapCamera.Width*1.2-room.ActualWidth)<.001,"authored scene zoom preserves HUD width");
+            var nameAnchor=new Point(fernPoint.X,fernPoint.Y-42);
+            var counter=IndoorScene.LabelTransform(room.Scene.WorldZoom,nameAnchor.X,nameAnchor.Y);
+            Check((counter.Transform(nameAnchor)-nameAnchor).Length<.001 &&
+                Math.Abs(counter.TransformBounds(new Rect(0,0,176,46)).Width*room.Scene.WorldZoom-176)<.001 &&
+                Math.Abs(counter.TransformBounds(new Rect(0,0,176,46)).Height*room.Scene.WorldZoom-46)<.001,
+                "regular size for dungeon name and role stack around the head anchor");
+            Check((room.ProjectPlayer(28.8)-room.Scene.ToDisplay(tapCamera.Screen(room.Local.DisplayLocation)-new Vector(0,28.8))).Length<.001,
+                "arrival effect uses the zoomed player projection");
+            var herbHit=new JsonObject{["kind"]=10};
+            var rescueHit=new JsonObject{["kind"]=11};
+            var personHit=new JsonObject{["kind"]=1};
+            var overlap=new (Rect Area,JsonNode Spawn)[]{
+                (new Rect(-10,-10,20,20),herbHit),(new Rect(-2,-10,20,20),rescueHit),
+                (new Rect(-28,-79,56,115),personHit)};
+            Check(IndoorView.DungeonHit(new Point(1,0),overlap)==herbHit&&
+                IndoorView.DungeonHit(new Point(7,0),overlap)==rescueHit&&
+                IndoorView.DungeonHit(new Point(-9,-9),overlap)==personHit,
+                "Nearest circular object wins and its empty corners leave the NPC clickable");
+            room.RoomClick(room.Scene.ToDisplay(fernPoint));
+            await run.Pending;
             Check(posts.Last().Str("targetId")=="fern"&&posts.Last().Str("action")=="beginHarvest","gather by placement");
             void HarvestClick(string text){
                 LayoutMerc();
@@ -401,6 +489,11 @@ public sealed partial class MainWindow
                 work.TestElapsed(849);
                 Check(posts.Last()==begin,"no early finish");
                 work.TestElapsed(850);await run.Pending;
+                if(mine){
+                    Check(lostReplies==2 && gathering.Surface==null && posts.Last().ToJsonString()==harvestBody,"both lost replies retain one completed attempt");
+                    ActivateHudButton("location");LocationClick("Gather · "+label);await run.Pending;
+                    Check(gathering.Surface==null && tradePrompt!=null && MercButtons(tradePrompt).Any(b=>Equals(b.Content,"Done")) && posts.Last().ToJsonString()==harvestBody,"node tap resumes the original finish without starting a second minigame");
+                }
                 var end=posts.Last();
                 Check(end.Str("action")=="finishHarvest" && end.Str("clientActionId")==begin.Str("clientActionId") &&
                     end.Str("targetId")==begin.Str("targetId")&&end.Str("runId")=="run-1"&&end.Str("interactionSessionId")=="session"&&

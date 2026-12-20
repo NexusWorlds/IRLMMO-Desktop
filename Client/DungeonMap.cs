@@ -21,11 +21,12 @@ internal sealed partial class DungeonMap
     readonly HashSet<(int,int)> floor=[];
     readonly List<Sprite> sprites=[];
     readonly Dictionary<(int,int,int),string> doorwayTiles=[];
-    internal int StoneOpening(int x,int y,int index)=>DungeonGateArt.Opening(index,
-        (dx,dy,sprite)=>doorwayTiles.GetValueOrDefault((x+dx,y+dy,sprite)));
+    internal int StoneOpening(int x,int y,int index)=>StoneFit(x,y,index).Facing;
+    internal (int Facing,int Row) StoneFit(int x,int y,int index,bool autoAlign=true)=>DungeonGateArt.Fit(index,
+        (dx,dy,sprite)=>doorwayTiles.GetValueOrDefault((x+dx,y+dy,sprite)),autoAlign);
     readonly long start=Environment.TickCount64;
     internal HashSet<string> Open=[],Defeated=[];
-    sealed record Sprite(double X,double Y,BitmapSource[] Frames,int Period);
+    sealed record Sprite(double X,double Y,BitmapSource[] Frames,int Period,bool Wall);
     internal Point Anchor(JsonNode n)=>new((n.At("cell").Int("x")+.5)*Tile,-(n.At("cell").Int("y")+.5+n.Num("verticalOffsetTiles"))*Tile);
     static (int X,int Y) Cell(JsonNode n)=>(n.At("cell").Int("x"),n.At("cell").Int("y"));
     internal static string BundledHash()=>ClientData.Text("test_dungeon/layout.sha256");
@@ -62,14 +63,14 @@ internal sealed partial class DungeonMap
             }
             var animation=n.At("animation");
             BitmapSource[] frames=animation.At("frames") is JsonArray list&&list.Count>0?list.Select(v=>Frame(v!.GetValue<int>())).ToArray():[Frame(n.Int(key))];
-            sprites.Add(new(x,y,frames,Math.Max(1,animation.Int("frameMilliseconds"))));
+            sprites.Add(new(x,y,frames,Math.Max(1,animation.Int("frameMilliseconds")),key=="index" && n.Int("layer")==1));
         }
         var tiles=map.Rows("tiles").OrderBy(n=>n.Int("layer") switch{0=>0,3=>1,4=>n.Bool("shadowOverWalls")?4:2,1=>3,_=>5}).ToArray();
         foreach(var n in tiles){
             var (x,y)=Cell(n);
             int index=n.Int("index");
             string asset=n.Str("assetId");
-            if(n.Int("layer")!=4 && index is 152 or 167 or 168 or 169 or 215 or 216 or 217 or 232 && atlases.ContainsKey(asset))
+            if(n.Int("layer")!=4 && index is 152 or 167 or 168 or 169 or 200 or 215 or 216 or 217 or 232 && atlases.ContainsKey(asset))
                 doorwayTiles[(x,y,index)]=asset;
             Add(n,asset,"index",x,y);
         }
@@ -99,14 +100,25 @@ internal sealed partial class DungeonMap
         return !closed.Contains(cell)&&floor.Contains(cell)&&(!blockers.TryGetValue(cell,out var ids)||ids.All(Open.Contains));
     }
     internal bool Allowed(Point p)=>Clear(p.X-30,p.Y-30)&&Clear(p.X-30,p.Y+30)&&Clear(p.X+30,p.Y-30)&&Clear(p.X+30,p.Y+30);
-    internal void Draw(DrawingContext dc,IndoorScene.Projection camera){
+    internal static double PixelEdge(double start,double index,double tile,double pixelsPerUnit) =>
+        Math.Round((start+index*tile)*pixelsPerUnit)/pixelsPerUnit;
+    internal void Draw(DrawingContext dc,IndoorScene.Projection camera,double pixelsPerUnit=1){
         long elapsed=Environment.TickCount64-start;
         var origin=camera.Screen(default);double size=Tile*camera.Scale;
-        foreach(var s in sprites){
-            double x=origin.X+s.X*size,y=origin.Y+s.Y*size;
-            if(x+size<0||y+size<0||x>camera.Width||y>camera.Height||!Seen((int)s.X,(int)s.Y))continue;
-            dc.DrawImage(s.Frames[elapsed/s.Period%s.Frames.Length],new Rect(Math.Round(x),Math.Round(y),Math.Round(x+size)-Math.Round(x),Math.Round(y+size)-Math.Round(y)));
+        var terrain=new DrawingGroup();
+        RenderOptions.SetEdgeMode(terrain,EdgeMode.Aliased);
+        RenderOptions.SetBitmapScalingMode(terrain,BitmapScalingMode.NearestNeighbor);
+        using(var tiles=terrain.Open()){
+            foreach(var s in sprites){
+                double x=origin.X+s.X*size,y=origin.Y+s.Y*size;
+                if(x+size<0||y+size<0||x>camera.Width||y>camera.Height||!ShowTile((int)s.X,(int)s.Y,s.Wall))continue;
+                var topLeft=new Point(PixelEdge(origin.X,s.X,size,pixelsPerUnit),PixelEdge(origin.Y,s.Y,size,pixelsPerUnit));
+                var bottomRight=new Point(PixelEdge(origin.X,s.X+1,size,pixelsPerUnit),PixelEdge(origin.Y,s.Y+1,size,pixelsPerUnit));
+                tiles.DrawImage(s.Frames[elapsed/s.Period%s.Frames.Length],new Rect(topLeft,bottomRight));
+            }
         }
+        dc.DrawDrawing(terrain);
+        veil.Draw(dc,origin,size,camera.Width,camera.Height);
         DrawMarkers(dc,origin,size);
     }
 }

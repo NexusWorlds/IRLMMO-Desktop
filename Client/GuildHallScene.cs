@@ -86,14 +86,33 @@ internal sealed partial class IndoorView
         if(Roster!=null)Occupants(Roster);
         InvalidateVisual();
     }
-    internal void RoomClick(Point p){
-        if(PetPoint is {} pet&&(p-pet).Length<=27&&labels.PetClicked!=null){labels.PetClicked();return;}
-        if(Scene?.Dungeon!=null){
-            var target=dungeonTargets.LastOrDefault(t=>t.Area.Contains(p));
-            if(target.Spawn!=null)SelectDungeon?.Invoke(target.Spawn);
-            return;
+    // TestDungeonIndoorController.directTarget checks circular object areas first.
+    // The NPC priority point is 31 dp above its foot, as in AuthoredDungeonActors.npcAt.
+    internal static JsonNode? DungeonHit(Point point,IEnumerable<(Rect Area,JsonNode Spawn)> targets){
+        JsonNode? best=null;
+        int priority=0;
+        double nearest=double.PositiveInfinity;
+        foreach(var (area,spawn) in targets){
+            if(!area.Contains(point))continue;
+            int kind=spawn.Int("kind");
+            bool marker=kind is >=9 and <=11;
+            int rank=marker?3:kind==1?2:1;
+            if(rank<priority)continue;
+            var center=new Point(area.X+area.Width/2,kind==1?area.Bottom-36:area.Y+area.Height/2);
+            double distance=(point-center).LengthSquared;
+            if(marker&&distance>area.Width*area.Width/4)continue;
+            if(rank==priority&&distance>=nearest)continue;
+            best=spawn;priority=rank;nearest=distance;
         }
-        if(!Ready||Scene==null)return;
+        return best;
+    }
+    internal void RoomClick(Point p){
+        if(Scene?.Dungeon is {Expanded:false}){
+            var logical=Scene.FromDisplay(p);
+            if(DungeonHit(logical,dungeonTargets) is {} target){SelectDungeon?.Invoke(target);return;}
+        }
+        if(PetPoint is {} pet&&(p-pet).Length<=27&&labels.PetClicked!=null){labels.PetClicked();return;}
+        if(!Ready||Scene==null||Scene.Dungeon!=null)return;
         // An empty hit list is normal for staff, furnishings and the room floor.
         IndoorScene.Door? door=null;
         double best=38*38;

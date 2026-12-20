@@ -6,49 +6,16 @@ namespace IRLMMO.Desktop;
 public sealed partial class MainWindow
 {
     DungeonRun? run;
-    bool CanEnterRun=>!InProcedural&&!AtBoss&&run==null&&!changingRoom&&!changingFloor&&!CombatOwnsInput&&!housingBusy&&bank?.Busy!=true&&
-        indoor?.Editing!=true&&!tetherBusy&&!villageBusy&&!gameplayBusy&&!tradeWriting&&!npcBusy&&lanternDialog==null;
-    // StaffConsolePolicy.hasVerifiedStaffAccess plus the current desktop session.
-    // An invitation, remembered login or assistant permission alone grants no access.
-    string dungeonStaffSession="";
-    Task testEntry=Task.CompletedTask;
-    static bool VerifiedDungeonStaff(JsonNode account,string session)=>
-        !string.IsNullOrWhiteSpace(session)&&account.Str("currentSessionId")==session&&account.Bool("isPrivileged")&&
-        account.Bool("authenticatorEnabled")&&account.Bool("currentSessionMfaSatisfied")&&
-        account.At("roles") is JsonArray roles&&roles.OfType<JsonValue>().Any(role=>{
-            string name=role.ToString().ToLowerInvariant();
-            return name is "support" or "moderator" or "administrator" or "owner"||
-                name.Length==38&&name.StartsWith("staff_")&&name.AsSpan(6).IndexOfAnyExcept("0123456789abcdef")<0;
-        });
-    bool ShowTestDungeon=>!InProcedural&&indoor==null&&run==null&&dungeonStaffSession!=""&&api?.SessionId==dungeonStaffSession&&
-        (!preview||api.IsOfflineFixture);
-    async Task OpenTestDungeon(){
-        if(!ShowTestDungeon||!CanEnterRun||api==null||worldLifetime==null)return;
-        var client=api;var token=worldLifetime.Token;var session=client.SessionId;var owner=MyCharacterId;
-        changingRoom=true;held.Clear();
-        try{
-            var account=await client.GetAsync("/api/auth/me",token);
-            if(token.IsCancellationRequested||session!=client.SessionId||owner!=MyCharacterId||client!=api)return;
-            if(!VerifiedDungeonStaff(account,session)||account.Str("selectedCharacterId")!=owner){
-                dungeonStaffSession="";
-                ShowInteractionNotice("Verify your staff session and selected character before entering the Test Dungeon.");
-                return;
-            }
-            if(voice!=null)await LeaveVoice();
-            token.ThrowIfCancellationRequested();
-            var data=await client.PostAsync(DungeonRun.TestPath,new{action="enter",downloadTestDungeon=true,layoutSha256=DungeonMap.BundledHash()},token);
-            if(string.IsNullOrWhiteSpace(data.Str("runId")))throw new InvalidOperationException("Install the Test Dungeon server patch before entering.");
-            JsonNode? party=null;
-            try{party=SocialApi.Snapshot(await client.GetAsync("/api/game/party",token));}
-            catch(Exception)when(!token.IsCancellationRequested){ /* Normal social refresh retries independently. */ }
-            var dungeon=await Task.Run(()=>new DungeonRun(this,client,data,owner,true),token);
-            if(token.IsCancellationRequested||!ShowTestDungeon||owner!=MyCharacterId||client!=api||session!=client.SessionId)return;
-            await EnterWorldAsync(preview,dungeon:dungeon);
-            if(run==dungeon&&party!=null&&(partyState==null||preview)){partyState=party;RenderPartyHud();}
-        }catch(Exception ex){
-            if(!token.IsCancellationRequested)ShowInteractionNotice(ex.Message);
-        }finally{if(!token.IsCancellationRequested)changingRoom=false;}
-    }
+    string? DungeonEntryBlock =>
+        InProcedural||run!=null ? "Leave your current dungeon first." :
+        AtBoss ? "Leave the world boss staging area first." :
+        changingRoom||changingFloor ? "A room change is already in progress." :
+        CombatOwnsInput ? "Finish combat before entering a dungeon." :
+        housingBusy||bank?.Busy==true||indoor?.Editing==true ? "Finish your housing or bank action first." :
+        tetherBusy||villageBusy ? "Finish the current travel action first." :
+        gameplayBusy||tradeWriting||npcBusy||lanternDialog!=null ? "Finish the current action before entering a dungeon." :
+        assistantBusy ? "Wait for the AI party update before entering a dungeon." : null;
+    bool CanEnterRun=>DungeonEntryBlock==null;
     async Task EnterRun(GameApi client,string id,CancellationToken token){
         if(!CanEnterRun||token.IsCancellationRequested)return;
         changingRoom=true;held.Clear();SetVoice("release");
@@ -77,15 +44,17 @@ public sealed partial class MainWindow
         readonly bool test;
         bool dialogueOpen;
         bool harvesting;
+        readonly DungeonGatherRecovery recovery;
         bool InHarvest=>harvesting||host.gathering?.Surface!=null;
         void GatherResponse(JsonObject body,JsonNode response){
             if(host.gathering is not {} gather || response.At("gather") is not {} data)
                 throw new InvalidOperationException("Gathering is unavailable. Refresh the dungeon.");
             bool mine=data.Str("profession")=="mining";
             if(body.Str("action")=="finishHarvest"){
-                if(data.At("reward") is not {} reward || reward.At("interactionScore")==null)
+                if(!data.Bool("success") || data.At("reward") is not {} reward || reward.At("interactionScore")==null || data.Str("profession") is not ("mining" or "herbalism"))
                     throw new InvalidOperationException("Missing gathering receipt.");
-                gather.DungeonReward(mine,reward,data.Bool("isReplay"));
+                recovery.Complete(body);
+                gather.DungeonReward(mine,reward,data.Bool("isReplay")||recovery.Recovering);
                 return;
             }
             if(host.tradePrompt!=null || host.panels.Count>0)return;
@@ -101,6 +70,10 @@ public sealed partial class MainWindow
                 finish["interactionEvidence"]=evidence.DeepClone();
                 finish["interactionSessionId"]=data.Str("interactionSessionId");
                 finish["harvestIndex"]=data.Int("harvestIndex");
+                if(!recovery.Save(finish)){
+                    host.ShowInteractionNotice("Unable to save the harvest. Nothing was submitted. Re-enter the dungeon to check recovery.");
+                    return;
+                }
                 priority=finish;harvesting=true;Dispatch();
             });
         }
@@ -125,6 +98,7 @@ public sealed partial class MainWindow
             Instance=new JsonObject{["instanceId"]=data.Str("runId"),["characterId"]=character,["role"]="tester",
                 ["activeFloorPlanDefinitionKey"]=DungeonMap.Plan,["zoneKey"]="interior",["floorId"]="test_dungeon",
                 ["zoneRevision"]=1,["stateVersion"]=1};
+            recovery=new(client.BaseUri,client.UserId,character,data.Str("runId"),Map.Hash,test,host.preview);
             CopyPosition(data);
             _=new IndoorMovement(Instance,true);
         }
@@ -137,8 +111,7 @@ public sealed partial class MainWindow
             view.SelectDungeon=Select;
             if(!host.preview)host.Dispatcher.BeginInvoke(new Action(()=>{
                 if(!Current)return;
-                var foot=view.Scene!.CameraAt(view.Local.Location,view.ActualWidth,view.ActualHeight).Screen(view.Local.Location);
-                var center=foot-new Vector(0,144*.2);
+                var center=view.ProjectPlayer(144*.2);
                 host.audio.Play("TELEPORT");host.worldFeedback?.Show("ASTRAL",center,false);host.worldFeedback?.Show("HEALING",center,false,delay:180);
             }),System.Windows.Threading.DispatcherPriority.Loaded);
             ApplyMap(initial);ApplyRoster(initial);waiting=initial.Bool("encounterInProgress");
@@ -207,7 +180,7 @@ public sealed partial class MainWindow
             if(reward.At("offer") is JsonObject offer && offer.Str("id")!=prior.At("offer").Str("id"))
                 host.ShowInteractionNotice($"Location · Roll or pass on {offer.Str("itemName")} ({offer.Int("seconds")}s)");
             var warped=Map.ApplySurvey(data.At("exploration"),s=>host.audio.Play(s));
-            if(warped){moves.Clear();view.ResetTrails();host.audio.Play("TELEPORT");}
+            if(warped){stepAt=Environment.TickCount64;moves.Clear();view.ResetTrails();host.audio.Play("TELEPORT");}
             if(!host.CombatOwnsInput)host.audio.Music(Map.Track);
             return warped;
         }
@@ -234,7 +207,9 @@ public sealed partial class MainWindow
         }
         internal void RefreshGroup()=>observeAt=0;
         internal void Tick(Vector direction){
-            if(!Current||InHarvest||host.CombatOwnsInput||fighting||failed||host.panels.ContainsKey("NPC")||leaving||host.changingRoom)return;
+            if(!Current||InHarvest||host.CombatOwnsInput||fighting||failed||host.panels.ContainsKey("NPC")||leaving||host.changingRoom){
+                stepAt=Environment.TickCount64;return;
+            }
             if(dialogueOpen){
                 dialogueOpen=false;waiting=true;Command("state");return;
             }
@@ -245,8 +220,12 @@ public sealed partial class MainWindow
             }
             long now=Environment.TickCount64;
             host.RefreshStatus();
-            if(now-stepAt>=100&&moves.Count<5&&!waiting&&priority==null){
-                int elapsed=(int)Math.Min(250,now-stepAt);stepAt=now;
+            if(!busy&&!waiting&&priority==null&&moves.Count==0&&host.panels.Count==0&&host.tradePrompt==null&&
+               recovery.Take(now) is {} retry){
+                ResumeHarvest(retry);return;
+            }
+            int elapsed=IndoorMovement.Sample(ref stepAt,now,moves.Count>=IndoorMovement.QueueLimit||waiting||priority!=null);
+            if(elapsed>0){
                 if(direction.LengthSquared>0)direction.Normalize();
                 if(view.Local.Move(view.Scene!,direction,elapsed)!=null){
                     var move=Body("move");
@@ -260,9 +239,20 @@ public sealed partial class MainWindow
             }
             Dispatch();view.InvalidateVisual();
         }
+        void ResumeHarvest(JsonObject retry){
+            moves.Clear();view.Local.Walking=false;
+            harvesting=true;priority=retry;Dispatch();
+        }
         internal void Command(string action,string? id=null){
             if(!Current||InHarvest||host.CombatOwnsInput||fighting||leaving)return;
             if(!host.panels.ContainsKey("NPC"))dialogueOpen=false;
+            if(action=="beginHarvest"){
+                if(recovery.Blocked){host.ShowInteractionNotice("Harvest storage unavailable. Re-enter this run before gathering.");return;}
+                if(recovery.Take(Environment.TickCount64,true) is {} retry){
+                    host.ShowInteractionNotice("Checking your previous harvest…");
+                    ResumeHarvest(retry);return;
+                }
+            }
             leaving=action=="leave";
             moves.Clear();priority=Body(action);
             if(action=="beginHarvest"){
@@ -284,7 +274,7 @@ public sealed partial class MainWindow
             try{
                 JsonNode data;
                 try { data=await client.PostAsync(test?TestPath:Path,body,ct); }
-                catch(System.Net.Http.HttpRequestException) when(action=="finishHarvest"&&Current&&!ct.IsCancellationRequested){
+                catch(System.Net.Http.HttpRequestException) when(action=="finishHarvest"&&!recovery.Recovering&&Current&&!ct.IsCancellationRequested){
                     data=await client.PostAsync(test?TestPath:Path,body,ct);
                 }
                 if(action is "beginHarvest" or "finishHarvest")harvesting=false;
@@ -297,9 +287,10 @@ public sealed partial class MainWindow
                 if(warped||!body.Bool("observe")||data.At("combat")!=null){
                     CopyPosition(data);
                     Instance["stateVersion"]=view.Local.Version+1;
-                    if(!view.Local.Accept(Instance,warped||action!="move"||body.Int("elapsedMs")==0||data.At("combat")!=null))
+                    if(!view.Local.Accept(Instance,warped||action!="move"||body.Int("elapsedMs")==0||data.At("combat")!=null,relocated:warped))
                         throw new InvalidOperationException("Dungeon position is out of date. Refresh the run.");
                 }
+                if(action=="finishHarvest" && (waiting || data.At("combat")!=null || data.Bool("completed")))recovery.Defer(Environment.TickCount64);
                 if(waiting){moves.Clear();view.Local.Walking=false;}
                 if(data.Bool("completed"))Command("leave");
                 else if(data.At("combat") is {} combat)await Launch(combat,ct);
@@ -308,6 +299,10 @@ public sealed partial class MainWindow
             }catch(Exception ex){
                 if(!Current)return;
                 if(action is "beginHarvest" or "finishHarvest")harvesting=false;
+                if(action=="finishHarvest"){
+                    if(DungeonGatherRecovery.Rejected(ex))recovery.Complete(body);
+                    else recovery.Defer(Environment.TickCount64);
+                }
                 if(leaving&&action!="leave")return;
                 leaving=false;moves.Clear();
                 if(action is "state" or "move"||failed){
@@ -315,7 +310,8 @@ public sealed partial class MainWindow
                     host.TradeQuestion("ui1332",()=>Command("state"),Map.Name,ex.Message,doc:"AdventurePrompts.editor.json",cancel:()=>Command("leave"));
                     host.promptDismissed=()=>{if(failed&&Current&&!busy&&!leaving)failed=false;};
 
-                }else host.ShowInteractionNotice(ex.Message);
+                }else host.ShowInteractionNotice(action=="finishHarvest"&&recovery.Pending?
+                    "Harvest saved. Reconnect or tap a node to check the previous result.":ex.Message);
             }finally{
                 busy=false;
                 if(Current)Dispatch();
@@ -369,6 +365,15 @@ public sealed partial class MainWindow
         void Select(JsonNode spawn){
             if(!Current||waiting||leaving||failed||host.tradePrompt!=null||host.CombatOwnsInput||host.panels.ContainsKey("NPC"))return;
             var id=spawn.Str("id");
+            if(spawn.Int("kind") is 9 or 10 or 11){
+                if(InHarvest||priority!=null)return;
+                var marker=Map.Markers.FirstOrDefault(m=>m.Str("id")==id&&!m.Bool("opening"));
+                if(marker==null)return;
+                if(marker.Bool("locked"))host.ShowInteractionNotice("Locked. Requirements have not been met.");
+                else if(!marker.Bool("use"))host.ShowInteractionNotice("Move closer to interact.");
+                else Command(marker.Int("kind")==10?"beginHarvest":"use",id);
+                return;
+            }
             if(spawn.Int("kind")==1){Converse(id,null,true,null);return;}
             host.TradeQuestion("ui1313",()=>Command("engage",id),$"{spawn.Str("name")} · Level {spawn.Int("level")}","",doc:"AdventurePrompts.editor.json");
         }

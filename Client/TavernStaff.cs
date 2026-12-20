@@ -50,12 +50,19 @@ internal sealed partial class IndoorView
             roles[post.Role]=post.Label+"  [ai]";
         }
     }
+    internal JsonNode BartenderAppearance => staff["merrick"].Appearance;
     internal void BindOffers(JsonNode data){
         var offers=data.Rows("roster").ToArray();
         if(Hall||data.Int("hireGold")<=0||data.Int("renewGold")<=0||data.Int("minutes")<=0||data.Int("maxPeriods")<=0||
            Posts.Any(p=>!offers.Any(o=>o.Str("role")==p.Role&&o.Str("name").Trim()!=""&&o.At("lines") is JsonArray)))
             throw new InvalidOperationException("The Tavern could not load the mercenary roster.");
         StaffRetrying=false;
+        var bartender=staff["merrick"];
+        var look=data.At("bartenderAppearance") as JsonObject??new JsonObject();
+        if(!JsonNode.DeepEquals(look,bartender.Appearance)){
+            staff["merrick"]=new("merrick",bartender.Name,look,bartender.To){Right=bartender.Right};
+            InvalidateVisual();
+        }
         foreach(var post in Posts){
             var row=offers.First(o=>o.Str("role")==post.Role);
             var g=staff[post.Role];var face=row.At("appearance")??post.Appearance;

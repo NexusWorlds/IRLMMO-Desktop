@@ -86,10 +86,18 @@ public sealed partial class MainWindow
             var list=new StackPanel{Width=w};
             void Release(string version,string text,bool current=false){
                 list.Children.Add(skin.Text("section","Desktop "+version));
-                if(current)list.Children.Add(skin.Text("status",skin.Part("status").Str("text")));
+                if(current){
+                    list.Children.Add(skin.Text("status",skin.Part("status").Str("text")));
+                    list.Children.Add(skin.Text("change",WindowsPacks.Active is {} packs ? $"Pack revision {packs.Revision}" : "Bundled game packs"));
+                }
                 list.Children.Add(skin.Text("change",text));
             }
-            Release(UpdateCheck.Current.ToString(),"Graphical startup checks, verified downloads and server version requirements.",true);
+            Release(UpdateCheck.Current.ToString(),"Find dungeons through the Wanted Board. Staff can open World Bosses from the Admin radial menu.",true);
+            Release("0.0.117","Accept a staff invitation at sign-in, set up an authenticator or skip until next login.");
+            Release("0.0.116","Summon checks your party cards. Test Dungeon entry shows progress and explains blocked attempts.");
+            Release("0.0.115","Smoother indoor movement and more precise dungeon clicks. South-facing gates fit their painted doorways.");
+            Release("0.0.114","Completed gathers can recover after a disconnect. Return to the same run or tap a node to check the result.");
+            Release("0.0.113","Graphical startup checks, verified downloads and server version requirements.");
             Release("0.0.76","Character and account progress, achievement notices and adventure tutorials. Replay lessons in Settings.",false);
             Release("0.0.75","Corrected crafted armor and jewelry icons in the character sheet, inventory and storage.",false);
         Release("0.0.74","Change class with safe retries, cast self support and recover your class companion from the player or pet card.",false);

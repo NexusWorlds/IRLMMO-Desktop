@@ -57,6 +57,24 @@ internal sealed class WindowsPacks(string root,WindowsCatalog catalog)
         catch(Exception){return null;} // A damaged local cache must never block login.
     }
     internal static void Activate() => Select(Load(Cache,UpdateCheck.PublicKey()));
+
+    // Last local launch or login switch. Purely diagnostic, never an installation pointer.
+    internal static void RecordSelection(string? folder=null)
+    {
+        string? temp=null;
+        try{
+            var dir=folder??Path.GetDirectoryName(Cache)!;
+            Directory.CreateDirectory(dir);
+            var path=Path.Combine(dir,"last-selection.json");
+            temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+            File.WriteAllText(temp,System.Text.Json.JsonSerializer.Serialize(new {
+                Build=UpdateCheck.Current.ToString(),Revision=Active?.Revision??0L,At=DateTimeOffset.UtcNow
+            }));
+            File.Move(temp,path,true);
+        }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){
+            if(temp!=null)try{File.Delete(temp);}catch(Exception){ }
+        }
+    }
     internal static void Select(WindowsPacks? packs)
     {
         CombatEffectPack.SelectForLaunch(packs?.Effects);
@@ -150,8 +168,10 @@ internal sealed class WindowsPacks(string root,WindowsCatalog catalog)
         {
             // A damaged pack may be repaired at the same revision, never downgraded.
             WindowsCatalog? saved=null;
-            try{saved=WindowsCatalog.Verify(File.ReadAllBytes(Pointer(dir)),pem,next.Build);}catch(Exception){}
-            if(saved!=null&&saved.Revision>next.Revision)throw new InvalidDataException("Stale pack revision.");
+            var original=File.ReadAllBytes(Pointer(dir));
+            try{saved=WindowsCatalog.Verify(original,pem,next.Build);}catch(Exception){}
+            if(saved!=null && (saved.Revision>next.Revision || saved.Revision==next.Revision&&!original.AsSpan().SequenceEqual(envelope)))
+                throw new InvalidDataException("Stale or conflicting pack revision.");
         }
         var packs=new WindowsPacks(dir,next);
         long total=packs.Needed(),done=0;

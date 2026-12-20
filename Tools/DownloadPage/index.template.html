@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0b1326">
+<meta name="description" content="Download the IRLMMO Windows alpha and join our community on Discord.">
+<title>IRLMMO • Windows Download</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;background:#0a1224;color:#f9efd8;font-family:"Segoe UI",system-ui,sans-serif}
+body{margin:0;min-height:100svh;display:grid;grid-template-columns:49% 51%;background:radial-gradient(ellipse at 27% 32%,#182b4b 0%,#0d1930 32%,#080f20 70%)}
+main{display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;isolation:isolate;padding:56px clamp(22px,5vw,85px);text-align:center}
+.scenery{position:relative;isolation:isolate;background:url("art/valley.png") center 55% /cover no-repeat}
+.scenery:after{position:absolute;content:"";inset:0;background:linear-gradient(90deg,#09132659,transparent 10%),linear-gradient(180deg,#08112a33,transparent 23%,transparent 85%,#06102240)}
+.scenery:before{position:absolute;content:"";inset:0 auto 0 0;width:1px;background:linear-gradient(transparent,#ac8448 22%,#fada8a 50%,#ac8448 78%,transparent);z-index:1}
+.seal{position:absolute;top:50%;left:0;transform:translate(-50%,-50%) rotate(45deg);width:22px;height:22px;background:#122540;border:2px solid #efc670;box-shadow:0 0 0 3px #101a30,0 0 0 4px #bc914d;z-index:2}
+.seal:after{position:absolute;content:"";inset:4px;background:#48ddc6;box-shadow:0 0 10px #34c7b8}
+h1{margin:0;max-width:480px;width:100%}
+h1 img{display:block;width:100%;height:auto;filter:drop-shadow(0 8px 17px #0005)}
+.release{display:flex;gap:12px;align-items:center;justify-content:center;color:#edce90;font-size:12px;font-weight:600;letter-spacing:.19em;text-transform:uppercase;margin:22px 0 35px}
+.release:before,.release:after{content:"";height:1px;width:40px;background:linear-gradient(90deg,transparent,#ad884d)}
+.release:after{transform:scaleX(-1)}
+.actions{width:min(100%,362px);display:grid;gap:14px}
+.action{min-height:60px;display:flex;align-items:center;justify-content:center;gap:13px;padding:12px 8px;border-radius:10px;font-size:18px;font-weight:650;text-decoration:none;transition:filter .15s,background-color .15s}
+.action svg{width:23px;height:23px;fill:currentColor}
+.download{color:#261909;background:linear-gradient(#ffe59a,#f3b451);border:1px solid #ffdf92;box-shadow:inset 0 1px #fff6d0,0 3px #96612c,0 8px 22px #050b1a66}
+.download:hover{filter:brightness(1.09)}
+.discord{color:#e5eaff;background:#1b2947;border:1px solid #556989;font-size:17px;min-height:54px}
+.discord:hover{background:#293c63}
+.discord svg{width:26px;height:21px;color:#aebcff}
+a:focus-visible{outline:3px solid #65ebdb;outline-offset:5px}
+.meta{color:#b4c3dc;font-size:14px;margin:19px 0 0}
+.help{margin:33px 0 0;color:#c6d1e1;font-size:14px;line-height:1.9}
+.help a{color:#f4d499;text-decoration-color:#ab874e;text-underline-offset:4px}
+.help a:hover{color:white}
+footer{position:absolute;bottom:24px;font-size:12px;letter-spacing:.12em;color:#889ab4}
+@media(max-height:660px) and (min-width:761px){main{padding-block:32px}footer{position:static;margin-top:32px}.help{margin-top:21px}}
+@media(max-width:760px){
+body{display:flex;flex-direction:column;background:linear-gradient(#101e36,#081021)}
+.scenery{order:-1;min-height:clamp(190px,36svh,400px);background-position:center 39%}
+.scenery:after{background:linear-gradient(transparent 52%,#101e36)}
+.scenery:before,.seal{display:none}
+main{margin-top:-52px;padding:0 24px 22px;z-index:1;flex:1;justify-content:flex-start;background:linear-gradient(transparent,#101e36 52px,transparent)}
+h1{width:min(92%,368px)}
+.release{margin:16px 0 24px}
+.action{font-size:17px}.help{margin-top:22px;font-size:13px}
+footer{margin-top:auto;padding-top:26px;position:static}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1><img src="art/compass.png" alt="IRLMMO" width="1000" height="336"></h1>
+  <p class="release">Alpha {{VERSION}}</p>
+  <div class="actions">
+    <a class="action download" href="downloads/{{MSI}}" download>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M1 1h10.2v10.2H1zm11.8 0H23v10.2H12.8zM1 12.8h10.2V23H1zm11.8 0H23V23H12.8z"/></svg>
+      Download for Windows
+    </a>
+    <a class="action discord" href="https://discord.gg/5E5eDwwgHs" target="_blank" rel="noopener noreferrer">
+      <svg aria-hidden="true" viewBox="0 0 32 25"><path d="M26.8 2.3A25 25 0 0 0 20.4.4l-.8 1.7a24 24 0 0 0-7.2 0l-.9-1.7a25 25 0 0 0-6.4 1.9C1.5 7.7.2 13.3.7 18.9A27 27 0 0 0 8.6 23l1.6-2.6a16 16 0 0 1-2.6-1.3l.6-.5c5 2.3 10.5 2.3 15.5 0l.7.5a18 18 0 0 1-2.7 1.3l1.6 2.6a27 27 0 0 0 7.9-4.1c.7-6.5-1.1-12-4.4-16.6ZM11.1 16.1c-1.6 0-2.8-1.4-2.8-3.2s1.2-3.2 2.8-3.2 2.9 1.4 2.8 3.2c0 1.8-1.2 3.2-2.8 3.2Zm9.8 0c-1.6 0-2.8-1.4-2.8-3.2s1.2-3.2 2.8-3.2 2.9 1.4 2.8 3.2c0 1.8-1.2 3.2-2.8 3.2Z"/></svg>
+      Join our Discord
+    </a>
+  </div>
+  <p class="meta">Windows x64 &nbsp;·&nbsp; {{SIZE}} MB &nbsp;·&nbsp; MSI installer</p>
+  <p class="help">Requires <a href="https://dotnet.microsoft.com/en-us/download/dotnet/9.0/runtime" target="_blank" rel="noopener noreferrer">.NET 9 Desktop Runtime</a> and <a href="https://adoptium.net/temurin/releases/?version=21&amp;os=windows&amp;arch=x64&amp;package=jre" target="_blank" rel="noopener noreferrer">Java 21</a>.<br>After installation, open IRLMMO from Start.</p>
+  <footer>© Nexus Worlds</footer>
+</main>
+<div class="scenery" aria-hidden="true"><span class="seal"></span></div>
+</body>
+</html>

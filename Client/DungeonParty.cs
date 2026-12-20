@@ -59,7 +59,7 @@ internal sealed partial class WorldMap
 {
     internal void DungeonPlate(DrawingContext dc,WorldActor actor,Point foot,double scale){
         double dpi=VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        creatures.DrawCreaturePlate(dc,actor,foot,dpi,false,scale);
+        creatures.DrawCreaturePlate(dc,actor,foot,dpi,false,scale,IndoorScene.DungeonZoom);
     }
 }
 
@@ -164,7 +164,7 @@ internal sealed partial class IndoorView
     internal Action<JsonNode>? SelectDungeon;
     readonly List<(Rect Area,JsonNode Spawn)> dungeonTargets=[];
     void DrawDungeon(DrawingContext dc,DungeonMap map,IndoorScene.Projection camera){
-        map.Draw(dc,camera);
+        map.Draw(dc,camera,VisualTreeHelper.GetDpi(this).PixelsPerDip * (Scene?.WorldZoom??1));
         dungeonTargets.Clear();
         foreach(var n in map.Objects.Where(n=>n.Int("kind") is 0 or 1)){
             var id=n.Str("id");
@@ -187,10 +187,25 @@ internal sealed partial class IndoorView
             }
             if(npc){
                 var plateTop=foot.Y-64;
+                dc.PushTransform(IndoorScene.LabelTransform(IndoorScene.DungeonZoom,foot.X,plateTop+22));
                 labels.NameplateText(dc,n.Str("name"),foot.X,plateTop,id);
+                dc.Pop();
                 labels.DrawQuestIndicator(dc,DungeonQuestIndicator(n.Str("contentId")),new Point(foot.X,plateTop+80));
             }
-            if(n.Bool("interactable"))dungeonTargets.Add((new Rect(foot.X-40*scale,foot.Y-80*scale,80*scale,95*scale),n));
+            if(n.Bool("interactable"))dungeonTargets.Add((npc ? new Rect(foot.X-28,foot.Y-110,56,115) : new Rect(foot.X-40*scale,foot.Y-80*scale,80*scale,95*scale),n));
+        }
+        var origin=camera.Screen(default);
+        double size=map.Tile*camera.Scale;
+        foreach(var m in map.Markers){
+            int kind=m.Int("kind");
+            if(kind is <9 or >11 || m.Bool("opening"))continue;
+            var cell=m.At("cell");
+            int x=cell.Int("x"),y=cell.Int("y");
+            if(!map.Seen(x,y))continue;
+            double scale=kind==11?DungeonMap.DisplayScale(m,size):1;
+            double radius=Math.Max(14,size*.53*Math.Min(1.4,scale));
+            var center=new Point(origin.X+(x+.5)*size,origin.Y+(y+m.Num("verticalOffsetTiles")+1-scale/2)*size);
+            dungeonTargets.Add((new Rect(center.X-radius,center.Y-radius,2*radius,2*radius),m));
         }
     }
     async Task PrimeDungeon(DungeonMap dungeon){
@@ -205,15 +220,23 @@ internal sealed partial class IndoorView
     internal string DungeonQuestIndicator(string contentId)=>contentId==questNpc?questState:"none";
     string questNpc="",questState="none";
     void DrawPartyNames(DrawingContext dc,(Guest g,Point foot)[] visible,long now){
+        double zoom=Scene?.WorldZoom??1;
         foreach(var (g,q) in visible){
             if(staff.ContainsKey(g.Id)){DrawStaff(dc,g,q,now);continue;}
             if(roomTracks.TryGetValue(g.Id,out var track)){
                 var member=assistants.First(m=>m.Str("characterId")==g.Id);
-                labels.DrawAssistantBadges(dc,g.Name,member.Int("level"),member.Str("assistantRoleKey","AI"),q,track.Placement.Overhead);
+                bool overhead=track.Placement.Overhead;
+                var stack=FollowerSpace.Badge(q,0,overhead);
+                if(zoom!=1)dc.PushTransform(IndoorScene.LabelTransform(zoom,q.X,overhead?stack.Bottom:stack.Top));
+                labels.DrawAssistantBadges(dc,g.Name,member.Int("level"),member.Str("assistantRoleKey","AI"),q,overhead);
+                if(zoom!=1)dc.Pop();
                 continue;
             }
             double top=namesBelow.Contains(g.Id)?q.Y+5:q.Y-144*.82+54;
-            labels.NameplateText(dc,g.Name,q.X,top,g.Id);labels.DrawBubble(dc,g.Id,q,top);
+            if(zoom!=1)dc.PushTransform(IndoorScene.LabelTransform(zoom,q.X,top>q.Y?top:top+22));
+            labels.NameplateText(dc,g.Name,q.X,top,g.Id);
+            if(zoom!=1)dc.Pop();
+            labels.DrawBubble(dc,g.Id,q,top);
         }
     }
     readonly Dictionary<string,Guest> dungeonNpcs=[];

@@ -49,7 +49,7 @@ public sealed partial class MainWindow
 
     async Task CheckSecurity(Action<string,int,int> render,Func<DependencyObject,IEnumerable<DependencyObject>> descendants){
         static void Check(bool ok,string note){if(!ok)throw new InvalidOperationException("Account security / "+note);}
-        var saved=(api,assistantSession,assistantAccess,dungeonStaffSession,watchedApi);
+        var saved=(api,assistantSession,assistantAccess,watchedApi);
         const string uri="otpauth://totp/IRLMMO%3APreview?secret=JBSWY3DPEHPK3PXP&issuer=IRLMMO";
         var fake=new SelfTest.FakeHandler();
         using var client=new GameApi("https://test.invalid",fake,"offline-security");
@@ -167,7 +167,7 @@ public sealed partial class MainWindow
             await Home();await Tap("Logout");SignedOut();Check(last.EndsWith("/logout")&&unexpected==0,"sign out or unexpected token/request");
         }finally{
             security?.Close();client.SessionEnded-=NotifySessionEnded;
-            (api,assistantSession,assistantAccess,dungeonStaffSession,_)=saved;
+            (api,assistantSession,assistantAccess,_)=saved;
             watchedApi=null;if(saved.watchedApi!=null)WatchSession(saved.watchedApi);
         }
     }

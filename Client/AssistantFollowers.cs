@@ -64,7 +64,7 @@ internal sealed partial class WorldMap
         foreach(var actor in presentedActors.Where(a=>a.Kind=="assistant")
             .OrderBy(a=>(ActorScreenPoint(a)-new Vector(0,22)-point).LengthSquared)){
             var p=ActorScreenPoint(actor);
-            if(!new Rect(p.X-80,p.Y-144*.82,160,194).Contains(point))continue;
+            if(!new Rect(p.X-21,p.Y-52,42,56).Contains(point))continue;
             var member=AssistantMember(actor);
             if(member==null||!member.Str("displayName").StartsWith("[ai] ",StringComparison.Ordinal)||
                 !assistantOwner.Equals(member.Str("assistantSummonerCharacterId"),StringComparison.OrdinalIgnoreCase))continue;
