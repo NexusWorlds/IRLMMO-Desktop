@@ -31,6 +31,7 @@ public sealed partial class MainWindow : Window
     private TextBlock? mapStatus;
     private JsonNode? character, sheet;
     private GeoPoint lastSent;
+    private GeoPoint? lastBossPresence;
     private DateTime lastHeartbeat, lastActors, lastVillageRoster;
     private TimeSpan? lastMovementFrame;
     private DateTime lastRadarDraw;
@@ -444,6 +445,20 @@ public sealed partial class MainWindow : Window
             if(!e.IsRepeat&&e.Key is Key.Enter or Key.Space)_=AcknowledgeSessionAsync();
             e.Handled=true;return;
         }
+        if(e.Key==Key.F12 && Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift) && !e.IsRepeat){
+            e.Handled=true;
+            try{
+                if(ClientTraffic.Current.Start()){
+                    if(map!=null)ShowInteractionNotice("Traffic counters started. Press Ctrl+Shift+F12 again to save.");
+                    return;
+                }
+                ClientTraffic.Current.Export();
+                if(map!=null)ShowInteractionNotice("Saved traffic counters in %LOCALAPPDATA%\\IRLMMO\\Traffic.");
+            }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){
+                if(map!=null)ShowInteractionNotice("Unable to save traffic counters.");
+            }
+            return;
+        }
         if (e.Key == Key.F11 && !e.IsRepeat)
         {
             fullScreen = !fullScreen; WindowState = WindowState.Normal;
@@ -542,13 +557,19 @@ public sealed partial class MainWindow : Window
         }
         if(villageBusy)return;
         if(finder is {Positioned:true} raid){
-            if(preview||CombatOwnsInput||sending||world?.Connected!=true||(now-lastHeartbeat).TotalMilliseconds<450)return;
+            var bossPoint=map.Position;
+            if(preview||CombatOwnsInput||sending||world?.Connected!=true||
+                (now-lastHeartbeat).TotalMilliseconds<(lastBossPresence==bossPoint?2000:450))return;
             sending=true;lastHeartbeat=now;
-            try{await world.SendPresenceAsync(map.Position,0,worldLifetime.Token,boss:true);}
+            try{
+                await world.SendPresenceAsync(bossPoint,0,worldLifetime.Token,boss:true);
+                if(finder==raid&&raid.Positioned)lastBossPresence=bossPoint;
+            }
             catch(Exception ex){if(finder==raid&&raid.Positioned)ShowInteractionNotice(ex.Message);}
             finally{if(finder==raid)sending=false;}
             return;
         }
+        lastBossPresence=null;
         if(villageWalk is {} localVillage){_=VillageTick(localVillage);return;}
         if(tether!=null&&!CombatOwnsInput&&!preview&&!tetherBusy)_=MoveTether();
         if(!preview&&!CombatOwnsInput&&world is {Connected:true,MovementBlock:not null}&&acceptedCell!=null&&
@@ -559,7 +580,7 @@ public sealed partial class MainWindow : Window
         sending = true; var connection = world; var gen = worldGeneration; var position = tether==null?movement.Position:map.Position; var ct = worldLifetime.Token;var sessionId=tether.Str("sessionId");
         try
         {
-            var cell = tether==null?await connection.SendPresenceAsync(position,movement.Heading,ct):await connection.TetherCellAsync(position,ct);
+            var cell = tether==null?await connection.SendPresenceAsync(position,movement.Heading,ct,heartbeat:true):await connection.TetherCellAsync(position,ct);
             if (gen != worldGeneration||AtBoss||sessionId!=tether.Str("sessionId")) return;
             lastSent = position; lastHeartbeat = now; moved = movement.Position != position; presenceHealthy = true;
             acceptedCell=cell;procedural?.Presence();
@@ -567,7 +588,7 @@ public sealed partial class MainWindow : Window
             // NPC/creature HTTP refreshes can take seconds. Keep them off the
             // one-second presence send lane so other clients see our movement.
             if(!refreshingActors&&!checkingReturn&&(actorRequestCell!=cell||(now-lastActors).TotalSeconds>(eventWake?1:8)))
-                _=RefreshActorsAsync(connection,cell,gen,ct);
+                _=RefreshActorsAsync(connection,cell,gen,ct,eventWake&&lastActors!=DateTime.MinValue);
         }
         catch (Exception ex)
         {
@@ -579,22 +600,26 @@ public sealed partial class MainWindow : Window
         }
         finally { if (gen == worldGeneration) sending = false; }
     }
-    private async Task RefreshActorsAsync(WorldConnection connection,string cell,int generation,CancellationToken ct)
+    private async Task RefreshActorsAsync(WorldConnection connection,string cell,int generation,CancellationToken ct,bool urgent)
     {
         var epoch=connection.StateEpoch;
         refreshingActors=true; actorRequestCell=cell; lastActors=DateTime.UtcNow;
         try
         {
             var revision=recovery.Revision;
-            var actors=await connection.ActorsAsync(cell,ct);
-            if(VillageMode||AtBoss||epoch!=connection.StateEpoch)return;
+            var actors=await connection.ActorsAsync(cell,ct,urgent);
+            if(VillageMode||AtBoss||epoch!=connection.StateEpoch){
+                ClientTraffic.Current.Mark(ClientTraffic.Item.StaleWorld);
+                return;
+            }
             if(generation!=worldGeneration||map==null)return;
             if(acceptedCell!=cell){actorRequestCell=null;return;}
             if(revision==recovery.Revision&&!CombatOwnsInput&&!recovery.Busy&&Veilkeeper.Ghost(connection.WorldStatus)&&!map.Spectral){
                 SetGhost(true);recovery.NextRead=0;UpdateRecoveryHud();
             }
             map.Actors=actors;map.ActiveCompanion=connection.ActiveCompanion;map.ActiveClassPet=connection.ActiveClassPet;map.ApplyPetSheet(sheet);map.RefreshActorPositions(Environment.TickCount64);
-            _=RefreshHomesAsync(connection,generation,ct);
+            if(connection.ShouldRefreshHomes(cell))_=RefreshHomesAsync(connection,generation,ct);
+            else ClientTraffic.Current.Mark(ClientTraffic.Item.DeferredHome);
             
             if(connection.ActiveEncounter.Length>0&&!map.Spectral&&!CombatOwnsInput)_=ResumeEncounterAsync(connection.ActiveEncounter);
             RefreshStatus();

@@ -36,6 +36,7 @@ internal static class SelfTest
         ActorArchive.Test(Check);
         await UpdaterTests.Run(Check);
         await EventContinuityTests.Run(Check);
+        await ClientTrafficTests.Run(Check);
         SessionEndTests.CheckCasts(Check);
         void Check(bool condition, string name) { if (!condition) throw new Exception("FAIL: " + name); tests.Add("PASS: " + name); }
         var origin = new GeoPoint(48.4284, -123.3656);

@@ -14,7 +14,10 @@ public sealed partial class MainWindow
         if(pendingAllyAbility!=""&&combatDefinitions.Rows("abilities").Any(a=>a.Str("id")==pendingAllyAbility&&a.Str("targetRule")=="ally_downed")){
             ClearAllyTargeting();CombatNotice("Party changed. Select a target again.");
         }
-        nextTether=0;nextSocialRefresh=DateTime.MinValue;
+        nextTether=0;
+        // Chat and social hubs may deliver the same change. Party actions still
+        // invalidate targets immediately. Let the next tick read one fresh roster.
+        nextSocialRefresh=DateTime.UtcNow.AddMilliseconds(150);
         if(!CombatOwnsInput){lastActors=lastHeartbeat=DateTime.MinValue;}
     }
     private void MultiplayerTick(){

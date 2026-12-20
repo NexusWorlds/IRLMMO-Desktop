@@ -1,5 +1,16 @@
 # IRLMMO Desktop
 
+**Windows 0.0.120 | Android Alpha 0.1.176 (709) | Editor 0.63.2**
+
+This local build reduces repeated world, movement, party and combat requests. Windows keeps the initial fight snapshot while joining realtime combat. A failed join or a missing first snapshot triggers HTTP recovery. Android keeps checking creatures during nearby hostility while refreshing the rest of the world less often. Both versions use the existing server contracts.
+
+## Measuring client traffic
+
+- On Windows press **Ctrl+Shift+F12** once to start, then again for each CSV snapshot in `%LOCALAPPDATA%\IRLMMO\Traffic`. On Android open **Settings → Troubleshooting → Show nearby-player diagnostics** to start and reopen it to read totals. Share only the traffic section. The existing player diagnostics include character details.
+- Counters are off until activated and restart with the process. They stay local. Take a reading before and after a fixed route and subtract. Compare 60 seconds stationary, walking, crossing a cell and standing near a hostile event, followed by a fight and return on the same character. Check server encounter timing and one inventory receipt for each gather.
+- Each HTTP category reports responses, decoded body bytes, starts and non-2xx responses. Starts without a completed response include in-flight, interrupted and cancelled requests. Hub and scheduling rows are counts. Names ending in Ms or _MS are elapsed milliseconds. Windows combat readiness measures preparation after the session response. Android measures the whole bootstrap. Byte totals exclude SignalR, headers, compression effects, assets and media. Use a separate network measurement for bandwidth.
+- The earlier ZIP, website and installer described below are unchanged. No server installation or publication is included.
+
 **Windows 0.0.119 | Android Alpha 0.1.175 (708) | Editor 0.63.2**
 
 Click a nearby herb patch or ore vein once to start gathering. Releasing off the node or losing mouse capture cancels the click. After a lost response, click the same node to recover the saved request. The original action and interaction session are reused.

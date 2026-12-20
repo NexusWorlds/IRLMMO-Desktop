@@ -1,3 +1,36 @@
+# Client network pass | Windows 0.0.120 | Android Alpha 0.1.176 (709) | Editor 0.63.2
+
+## Android audit
+
+Reviewed the 708 working paths before implementation. WorldGameplayController, WorldEventStateController and WorldPresenceController own outdoor projection, hostility wake, shared anchors and nearby roster timing. WorldGpsController and WorldNoGpsController accept input, while WorldHomeStateController reconciles home and visitable markers. WorldSocialConnectionController and WorldChatController both receive party signals. CombatEncounterActivity uses REST bootstrap, CombatSessionSnapshot and CombatActionResult, CombatSessionRecovery and CombatProgressMonitor. The progress watchdog uses advancing simulation ticks, a silent 8 s window, 5 s retry and 2 s recovery probe. The group loot poll and server command receipts remain independent. The Android fixtures include CombatProgressMonitorTest, RemotePlayerMotionInterpolatorTest, nearby presence continuity and world event polling isolation. Windows fixtures include EventContinuityTests, PresentationTests, GatherTests, CombatLootTests and WorldBossTests.
+
+The WorldHud.editor.json overworld HUD retains hud_player (hud.player), hud_player_health (hud.player.health) and hud_resource (hud.resource). Social.editor.json retains friends (social.friends), partyTabs (social.partyTabs) and friendRow0. Combat.layout.json keeps CombatActorLayoutPolicy, partyActor (party.appearance), partyCard (party.participant) and CombatBattlebackCatalog. WorldMap and Android native actor drawing still use the same creature sprites, follower art, battlebacks, sounds, input and selection rules. No editor node, artwork, renderer or UiContract change. Windows adapts WASD and the dispatcher timer to the existing Android movement and recovery rules.
+
+## Client changes
+
+- Android checks nearby creatures separately during pursuit and hostile events. The fast path needs the same owner, cell and party mode, a successful full update less than 12 seconds old and less than 20 m of displacement. State transitions bring in the revival and world projections together. The existing interaction and encounter checks run on both paths. Windows can reuse same-cell NPCs for eight seconds and one fresh unlocked creature response after combat. A new movement block invalidates that response.
+- Both clients reuse a matching acknowledged outdoor fix for less than 950 ms on eligible sends. Movement, turns, boss transitions and direct interaction sends still publish. A valid 350 m roster delays the scheduled request. Presence retries distinguish a rate limit from other server rejections. Unchanged boss positions have a two-second presence interval. The separate stage and readiness logic continues.
+- Android limits walking-triggered home reads to ten seconds per cell and combines short bursts of party signals. Windows separates home reads from urgent actor updates and extends the loaded, connected, solo social refresh from six to eighteen seconds while the panel is closed. Direct actions still refresh. Indoor movement command semantics are unchanged.
+- Windows uses the initial combat response while joining. A failed join can poll on the next tick, a missing snapshot can poll after two seconds and a snapshot that arrives before join completion prevents an immediate duplicate request. Android already starts from its acknowledgement. Both retain progress recovery, loot deadlines and server authority.
+- The first Ctrl+Shift+F12 starts local measurement on Windows. Repeat to save CSV snapshots. On Android open nearby-player diagnostics to start and reopen it for totals. README.md explains the categories, elapsed times and limitations. The counters exclude raw messages, coordinates, player IDs and credentials. No server installation, simulator change or public release.
+
+## Release verification
+
+Windows 0.0.120 from f469323 passed 1,462 protected Release checks including 17 new checks. Ran Build-Desktop.ps1 -Test -NoRestore with sync, then repeated with -SkipSync -NoRestore after the final counter and join changes. Verified local packs. NuGet vulnerability data was unavailable offline (NU1900). No baseline or contract was relaxed.
+
+Reviewed nine final captures covering outdoor movement, party health, staging, boss and multiple-enemy fights, result, friends, party and ore. No new layout issue was evident. UI-AUDIT.html shows 535 captures, 527 distinct fixture names, 2,819 of 5,238 observed nodes, 36 lookup-only, 2,383 unobserved and zero gate failures. Native combat images and text remain. The 16 generated occurrences include Discord rows, NPC controls and equipment comparisons. Examples without rendered evidence include partyCast, socialMenu and hud_radarLock. A fixture capture cannot establish device parity.
+
+Android Alpha 0.1.176 (709) assembled a debug APK offline using the local JDK in a separate build directory. All 16 changed project files matched the working tree by SHA-256. The full suite passed 3,413 of 3,451 tests. The 38 failures match the test names, exception types and source locations on 6de5943 (3,407 of 3,445 passed). The six new tests passed, as did the combat watchdog, remote interpolation, resource selection, identity reset, gameplay and transport suites. A deterministic one-minute pursuit fixture qualified for 5 full updates and 55 creature-only checks. Real traffic savings and server capacity remain unmeasured.
+
+## What remains
+
+- Known gaps include the 38 baseline Android failures, crowded party labels, local Tavern dialogue, missing UI evidence and the older unsigned 0.0.118 MSI with separate prerequisites. Existing ZIP, public site and installer are unchanged. Wire bytes, server fan-out and indoor queue behaviour under latency need separate measurement.
+- Awaiting live or side-by-side verification are movement and final stops, boss readiness, event pursuit, party targeting, reconnect, combat and loot recovery, mouse and touch gathering receipts, dungeon and invitation flows, device reporting, equipment, Discord, hosting and updater checks.
+
+## What's next
+
+First compare one-minute stationary, walking and hostile-event segments, a cell crossing and a fight on both clients. Check that the first encounter arrives promptly, one healthy Windows join has no extra opening GET, a failed join recovers and each herb or ore gather has one receipt. Verify the clean-profile installer next, then address crowded party labels followed by Tavern dialogue. Geoff's server team can compare request profiles with the simulator separately. Release Manager still needs a fresh host scan before publication.
+
 # Overworld gather clicks | Desktop 0.0.119 | Android Alpha 0.1.175 (708) | Editor 0.63.2
 
 ## Android audit

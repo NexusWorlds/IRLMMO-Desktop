@@ -23,6 +23,7 @@ internal sealed class PresenceGate(Func<long>? clock=null,Func<int,CancellationT
                 try{return await write();}
                 catch(HubException ex) when(attempt==0&&ex.Message.Contains("presence_rate_limited",StringComparison.Ordinal)){
                     // A previous connection can still own the interval. Retry only presence.
+                    ClientTraffic.Current.Mark(ClientTraffic.Item.PresenceRetry);
                 }
                 finally{completed=now();}
             }

@@ -134,6 +134,7 @@ public sealed partial class MainWindow
     }
     async Task RoomCommand(IndoorView view,HubConnection hub,object? move,CancellationToken ct){
         try{
+            ClientTraffic.Current.Mark(move==null?ClientTraffic.Item.HomeHeartbeat:ClientTraffic.Item.HomeMove);
             if(move==null)await hub.InvokeAsync("Heartbeat",view.Local.Id,ct);
             else{
                 movingInRoom++;

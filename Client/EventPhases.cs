@@ -28,6 +28,7 @@ public sealed partial class MainWindow
         void ObserveEvents(JsonNode response,long now){
             var all=map.FieldEvents;
             var before=encounters.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool wasWaking=Waking;
             if(all.Length>0){encounters.Clear();observedAt=now;}
             Waking=false;
             foreach(var id in phases.Keys.ToArray()){
@@ -56,7 +57,7 @@ public sealed partial class MainWindow
                 }
             }
             if(phaseEvent!=""&&!all.Any(e=>e.Str("id")==phaseEvent))ClearPhase();
-            if(!host.preview&&!host.InProcedural&&(Waking||all.Length>0&&!before.SetEquals(encounters.Keys))){
+            if(!host.preview&&!host.InProcedural&&(Waking&&!wasWaking||all.Length>0&&!before.SetEquals(encounters.Keys))){
                 // Wake the ordinary heartbeat and cell read. Never initiate combat by proximity here.
                 host.lastActors=host.lastHeartbeat=DateTime.MinValue;
             }

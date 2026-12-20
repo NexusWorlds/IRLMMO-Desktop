@@ -6,7 +6,7 @@
     <PlatformTarget>x64</PlatformTarget>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.0.119</Version>
+    <Version>0.0.120</Version>
     <AssemblyName>IRLMMO.Desktop</AssemblyName>
     <RootNamespace>IRLMMO.Desktop</RootNamespace>
     <!-- Local builds verify the same signed feed without access to the signing directory. -->

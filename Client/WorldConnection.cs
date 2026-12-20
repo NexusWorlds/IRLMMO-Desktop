@@ -20,6 +20,9 @@ internal sealed class WorldConnection(GameApi api, string characterId) : IAsyncD
     private CancellationTokenSource lifetime=new();
     private bool disposed,requestingNearby,pumpingVisuals,refreshingHomes,refreshingVillage;
     private long nextNearby;
+    private readonly WorldReadSchedule reads=new();
+    private (GeoPoint Point,double Heading,long Time)? lastOutdoor;
+    private (string Cell,int Epoch,long Time,JsonNode Data)? npcCache,reconciled;
     private GeoPoint publicPosition=new(double.NaN,double.NaN);
     public NearbyPlayers Nearby {get;}=new(characterId);
     public GeoPoint? HomeAnchor {get;private set;}
@@ -63,7 +66,16 @@ internal sealed class WorldConnection(GameApi api, string characterId) : IAsyncD
             var name=eventName;
             hub.On<JsonNode>(name,payload=>dispatcher.BeginInvoke(new Action(()=>{
                 if(disposed||!Connected||!publicPosition.Valid)return;
-                Nearby.Accept(name,payload,publicPosition,Environment.TickCount64);_=PumpVisualsAsync();
+                var now=Environment.TickCount64;
+                Nearby.Accept(name,payload,publicPosition,now);
+                if(name=="NearbyStateUpdated"&&payload.Str("updateKind")=="roster"&&
+                   payload.Str("characterId").Equals(characterId,StringComparison.OrdinalIgnoreCase)&&
+                   payload.Num("radiusMeters")==350&&payload.At("players") is JsonArray)
+                    {
+                    ClientTraffic.Current.Mark(ClientTraffic.Item.RosterReceived);
+                    nextNearby=now+20000;
+                }
+                _=PumpVisualsAsync();
             })));
         }
         hub.Closed+=_=>{dispatcher.BeginInvoke(new Action(()=>Nearby.Clear()));return Task.CompletedTask;};
@@ -109,24 +121,38 @@ internal sealed class WorldConnection(GameApi api, string characterId) : IAsyncD
     private Task<JsonNode> Transition(string anchor, CancellationToken ct) =>
         hub!.InvokeAsync<JsonNode>("TransitionLocationMode", new { characterId, noGpsEnabled = true, joystickAnchor = anchor }, ct);
     readonly PresenceGate presenceGate=new();
-    public Task<string> SendPresenceAsync(GeoPoint p,double heading,CancellationToken ct,bool boss=false)=>
-        presenceGate.SendAsync(()=>WritePresenceAsync(p,heading,ct,boss),ct);
+    public Task<string> SendPresenceAsync(GeoPoint p,double heading,CancellationToken ct,bool boss=false,bool heartbeat=false)
+    {
+        ct.ThrowIfCancellationRequested();
+        if(heartbeat&&Connected&&lastOutdoor is {} last&&cellKey!=null&&
+           WorldReadSchedule.CanReuseFix(last.Point,p,last.Heading,heading,Environment.TickCount64-last.Time,boss)){
+            ClientTraffic.Current.Mark(ClientTraffic.Item.ReusedPresence);
+            return Task.FromResult(cellKey);
+        }
+        return presenceGate.SendAsync(()=>WritePresenceAsync(p,heading,ct,boss),ct);
+    }
     async Task<string> WritePresenceAsync(GeoPoint p,double heading,CancellationToken ct,bool boss)
     {
         if (!Connected || !p.Valid) throw new InvalidOperationException("World connection lost.");
+        lastOutdoor=null;
         await ResolveCellAsync(p,ct);
+        ClientTraffic.Current.Mark(ClientTraffic.Item.Presence);
         await hub!.InvokeAsync("UpdatePresence", new
         {
             characterId, latitude = p.Latitude, longitude = p.Longitude,
             accuracyMeters = boss?10.0:20.0, speedMetersPerSecond = 0.0, headingDegrees = boss?0:heading,
             movementState = boss?"stationary":"no_gps", currentWorldCellId = cellKey, worldBossPresence = boss
         }, ct);
-        if(!boss&&!ct.IsCancellationRequested)RememberOutdoor(p);
+        if(!boss&&!ct.IsCancellationRequested){
+            lastOutdoor=(p,heading,Environment.TickCount64);
+            RememberOutdoor(p);
+        }
         return UpdateNearby(p);
     }
     // The tether endpoint owns this position. Never send a tether coordinate
     // through the outdoor joystick presence method.
     public async Task<string> TetherCellAsync(GeoPoint p,CancellationToken ct){
+        lastOutdoor=null;
         await ResolveCellAsync(p,ct);
         return UpdateNearby(p);
     }
@@ -165,16 +191,34 @@ internal sealed class WorldConnection(GameApi api, string characterId) : IAsyncD
     {
         var epoch=++stateEpoch;
         var response=await api.GetAsync($"/api/game/world/cells/{Uri.EscapeDataString(cell)}/creatures",ct);
-        if(epoch==stateEpoch&&!disposed&&!ct.IsCancellationRequested)ApplyState(response);
+        if(epoch==stateEpoch&&!disposed&&!ct.IsCancellationRequested){
+            ApplyState(response);
+            reconciled=MovementBlock==null?(cell,epoch,Environment.TickCount64,response):null;
+        }
     }
-    public async Task<IReadOnlyList<WorldActor>> ActorsAsync(string cell, CancellationToken ct)
+    public async Task<IReadOnlyList<WorldActor>> ActorsAsync(string cell, CancellationToken ct,bool urgent=false)
     {
+        ct.ThrowIfCancellationRequested();
         var epoch=stateEpoch;
-        var key = Uri.EscapeDataString(cell);
-        var npcs = api.GetAsync($"/api/game/world/cells/{key}/npcs", ct);
-        var enemies = api.GetAsync($"/api/game/world/cells/{key}/creatures", ct);
-        var results = await Task.WhenAll(npcs, enemies);
-        if(epoch==stateEpoch)ApplyState(results[1]);
+        if(urgent)ClientTraffic.Current.Mark(ClientTraffic.Item.EventWake);
+        var key=Uri.EscapeDataString(cell);
+        var now=Environment.TickCount64;
+        Task<JsonNode> npcs,enemies;
+        if(urgent&&npcCache is {} cached&&cached.Cell==cell&&cached.Epoch==epoch&&now-cached.Time<8000){
+            ClientTraffic.Current.Mark(ClientTraffic.Item.ReusedNpcs);
+            npcs=Task.FromResult(cached.Data);
+        }else npcs=api.GetAsync($"/api/game/world/cells/{key}/npcs",ct);
+
+        if(reconciled is {} fresh&&fresh.Cell==cell&&fresh.Epoch==epoch&&now-fresh.Time<950){
+            ClientTraffic.Current.Mark(ClientTraffic.Item.ReusedCreatures);
+            enemies=Task.FromResult(fresh.Data);
+        }else enemies=api.GetAsync($"/api/game/world/cells/{key}/creatures",ct);
+        reconciled=null;
+        var results=await Task.WhenAll(npcs,enemies);
+        if(epoch==stateEpoch&&!disposed&&!ct.IsCancellationRequested){
+            if(npcCache?.Data!=results[0])npcCache=(cell,epoch,now,results[0]);
+            ApplyState(results[1]);
+        }
         return results.SelectMany((r, i) => r.Rows(i == 0 ? "npcs" : "creatures")
             .Where(a => a.At("latitude") != null && a.At("longitude") != null)
             .Select(a => new WorldActor(a.Str("displayName", a.Str("name")), new(a.Num("latitude"), a.Num("longitude")), i == 0 ? "npc" : "creature", a.Str("npcSpawnId",a.Str("creatureSpawnId",a.Str("spawnId"))), SpineAvatar.Appearance(a), ((a.Num("facingDegrees",270)%360+360)%360)<180, a.Str("visualAssetKey"),Moving:i==1&&a.Str("mapAnimationState")=="walk",Npc:i==0?NpcActorInfo.Parse(a):null,Level:i==1?Math.Max(1,a.Int("level",1)):a.Int("level"),Creature:i==1?CreatureActorInfo.Parse(a):null)))
@@ -183,8 +227,15 @@ internal sealed class WorldConnection(GameApi api, string characterId) : IAsyncD
     async Task RequestNearbyAsync()
     {
         if(disposed||!Connected||requestingNearby||Environment.TickCount64<nextNearby)return;
-        requestingNearby=true;nextNearby=Environment.TickCount64+20000;
-        try{await hub!.InvokeAsync("RequestNearbyState",new{characterId,radiusMeters=350.0},lifetime.Token);}
+        requestingNearby=true;
+        try{
+            // An automatic full roster can already be waiting on the dispatcher.
+            await Task.Delay(150,lifetime.Token);
+            if(disposed||!Connected||Environment.TickCount64<nextNearby)return;
+            nextNearby=Environment.TickCount64+20000;
+            ClientTraffic.Current.Mark(ClientTraffic.Item.Roster);
+            await hub!.InvokeAsync("RequestNearbyState",new{characterId,radiusMeters=350.0},lifetime.Token);
+        }
         catch{ /* Nearby visibility is optional; never interrupt accepted movement. */ }
         finally{requestingNearby=false;}
     }
@@ -203,6 +254,7 @@ internal sealed class WorldConnection(GameApi api, string characterId) : IAsyncD
             }
         }finally{pumpingVisuals=false;}
     }
+    internal bool ShouldRefreshHomes(string cell)=>reads.HomesDue(cell,Environment.TickCount64);
     public async Task RefreshVisitableHomesAsync(CancellationToken ct)
     {
         if(disposed||refreshingHomes)return;refreshingHomes=true;

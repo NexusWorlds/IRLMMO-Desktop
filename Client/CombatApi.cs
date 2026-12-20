@@ -136,7 +136,8 @@ internal static class CombatApi
     public static async Task<HubConnection> Connect(GameApi api,string id,Action<JsonNode> receive,CancellationToken ct)
     {
         var hub=new HubConnectionBuilder().WithUrl(api.Resolve("/realtime/combat"),api.ConfigureHub).Build();
-        hub.On<JsonNode>("CombatSessionSnapshot",n=>receive(n));hub.On<JsonNode>("CombatActionResult",n=>receive(n));
+        hub.On<JsonNode>("CombatSessionSnapshot",n=>{ClientTraffic.Current.Mark(ClientTraffic.Item.Snapshot);receive(n);});
+        hub.On<JsonNode>("CombatActionResult",n=>{ClientTraffic.Current.Mark(ClientTraffic.Item.ActionResult);receive(n);});
         try{await hub.StartAsync(ct);await hub.InvokeAsync("JoinCombatSession",Guid.Parse(id),ct);return hub;}
         catch{await hub.DisposeAsync();throw;}
     }

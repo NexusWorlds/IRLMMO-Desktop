@@ -46,7 +46,11 @@ public sealed partial class MainWindow
     }
     private async Task RefreshSocialStateAsync(bool force=false){
         if(worldLifetime==null||socialLoading||socialBusy||!force&&DateTime.UtcNow<nextSocialRefresh)return;
-        var revision=socialRevision;socialLoading=true;nextSocialRefresh=DateTime.UtcNow.AddSeconds(6);var gen=worldGeneration;var ct=worldLifetime.Token;
+        var revision=socialRevision;socialLoading=true;
+        var interval=WorldReadSchedule.SocialSeconds(socialHub?.State==HubConnectionState.Connected,
+            panels.ContainsKey("Social")||socialState==null||partyState==null,partyState.At("party")!=null);
+        if(interval>6)ClientTraffic.Current.Mark(ClientTraffic.Item.DeferredSocial);
+        nextSocialRefresh=DateTime.UtcNow.AddSeconds(interval);var gen=worldGeneration;var ct=worldLifetime.Token;
         try{
             if(preview){guildState??=JsonNode.Parse("""{"capabilities":{"canCreate":true}}""");partyState??=JsonNode.Parse("""{"party":null,"incomingInvites":[],"outgoingInvites":[]}""");socialState??=JsonNode.Parse("""{"self":{"socialCode":"PREVIEW","displayName":"Preview adventurer"},"settings":{"clientBadWordFilterEnabled":true},"friends":[],"incomingRequests":[],"outgoingRequests":[]}""");}
             else{
@@ -73,7 +77,7 @@ public sealed partial class MainWindow
     }
     private async Task ConnectSocialAsync(int gen,CancellationToken ct){
         socialConnecting=true;nextSocialConnect=DateTime.UtcNow.AddSeconds(20);var previous=socialHub;socialHub=null;
-        try{if(previous!=null)await previous.DisposeAsync();var hub=await SocialApi.Connect(api!,(eventName,payload)=>Dispatcher.BeginInvoke(new Action(()=>{if(gen==worldGeneration){if(eventName.StartsWith("Dungeon")){procedural?.Signal(eventName,payload);return;}if(eventName is "WorldBossLobbyChanged" or "WorldBossReadyCheck"){finder?.Notice();return;}if(eventName.StartsWith("Trade")){TradeSignal(eventName,payload);return;}if(eventName=="GuildStateChanged")nextGuild=0;nextSocialRefresh=DateTime.MinValue;if(eventName=="PartyStateChanged"){socialRevision++;RequestPartySync();procedural?.Signal(eventName,payload);finder?.PartyChanged();mercs?.Sync();}_=RefreshSocialStateAsync(true);}})),ct);if(gen==worldGeneration){socialHub=hub;procedural?.Connect();finder?.Notice();}else await hub.DisposeAsync();}
+        try{if(previous!=null)await previous.DisposeAsync();var hub=await SocialApi.Connect(api!,(eventName,payload)=>Dispatcher.BeginInvoke(new Action(()=>{if(gen==worldGeneration){if(eventName.StartsWith("Dungeon")){procedural?.Signal(eventName,payload);return;}if(eventName is "WorldBossLobbyChanged" or "WorldBossReadyCheck"){finder?.Notice();return;}if(eventName.StartsWith("Trade")){TradeSignal(eventName,payload);return;}if(eventName=="GuildStateChanged")nextGuild=0;nextSocialRefresh=DateTime.MinValue;if(eventName=="PartyStateChanged"){socialRevision++;RequestPartySync();procedural?.Signal(eventName,payload);finder?.PartyChanged();mercs?.Sync();return;}_=RefreshSocialStateAsync(true);}})),ct);if(gen==worldGeneration){socialHub=hub;procedural?.Connect();finder?.Notice();}else await hub.DisposeAsync();}
         catch(Exception){}finally{if(gen==worldGeneration)socialConnecting=false;}
     }
     private void ResetSocialState(){var hub=socialHub;socialHub=null;if(hub!=null)_=hub.DisposeAsync();partyState=socialState=null;socialLoading=socialBusy=socialConnecting=false;nextSocialRefresh=nextSocialConnect=DateTime.MinValue;socialStatus="";partyHud=null;}

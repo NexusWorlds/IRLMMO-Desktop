@@ -17,6 +17,7 @@ public sealed partial class MainWindow
     private DispatcherTimer? combatTimer;private bool combatStarting,combatSending,combatPolling,combatConnecting,combatRecovered;
     private DateTime nextCombatPoll,nextCombatConnect,nextCombatRecovery;private string combatEnemy="",combatAlly="",combatMessage="";
     private CombatProgress combatProgress=new();
+    private CombatJoinWatch? joinWatch;
     private readonly CombatClock combatClock=new();private DateTime combatMessageUntil;
     private bool CombatOwnsInput=>training!=null||combatStarting||combatOverlay!=null;
     private async Task BeginCreatureCombatAsync(WorldActor creature,bool assist)
@@ -92,7 +93,10 @@ public sealed partial class MainWindow
             combatRecovered=false;ShowInteractionNotice(notice);return;
         }
         combatDefinitions=defs;combatLoadout=loadout;combatLearned=learned;
-        ShowCombat(session,System.Diagnostics.Stopwatch.GetElapsedTime(received));if(learned==null)_=LoadCombatLearnedAsync(gen,ct);if(!preview)_=ConnectCombatAsync(gen,ct);
+        var elapsed=System.Diagnostics.Stopwatch.GetElapsedTime(received);
+        ShowCombat(session,elapsed);
+        ClientTraffic.Current.CombatReady((long)elapsed.TotalMilliseconds);
+        if(learned==null)_=LoadCombatLearnedAsync(gen,ct);
     }
     private async Task LoadCombatLearnedAsync(int gen,CancellationToken ct){try{var data=await api!.GetAsync("/api/game/abilities/active",ct);if(gen==worldGeneration)combatLearned=data.At("abilities") is JsonArray?data:data.At("snapshot")??data;}catch{}}
     private void ShowCombat(JsonNode session,TimeSpan elapsed=default)
@@ -100,6 +104,8 @@ public sealed partial class MainWindow
         CloseHudMenu();CloseLantern();recovery.Revision++;
         combatProgress=new CombatProgress();combatProgress.Observe(session,Environment.TickCount64);
         chat?.Suspend();CloseTradePrompt();ClearSocialNotice();held.Clear();combatSnapshot=CombatApi.WithLoadout(session,MyCharacterId,combatLoadout);combatClock.Reset();combatClock.Observe(session.At("serverTimeUtc")!=null?session:combatDefinitions,session.At("serverTimeUtc")!=null?elapsed:default);ClearAllyTargeting();combatEnemy=combatAlly=combatMessage="";nextCombatPoll=nextCombatConnect=DateTime.MinValue;
+        partySync=false;
+        joinWatch=new CombatJoinWatch(Environment.TickCount64);
         map?.ClearSelection();combatView=new CombatView(catalog,MyCharacterId,combatDefinitions,CombatSelect,slot=>_=CombatSlotAsync(slot),()=>_=FinishCombatAsync(),()=>SpineAvatar.SheetAppearance(sheet,character),id=>_=SubmitCombatAbilityAsync(id),()=>combatClock.Now,()=>combatLearned,()=>combatLoadout,audio);
         if(api is {} client&&assistantAccess.Reports&&assistantSession==client.SessionId&&(!preview||client.IsOfflineFixture)){
             var sessionId=client.SessionId;
@@ -149,6 +155,7 @@ public sealed partial class MainWindow
         var result=payload.At("combat")??payload.At("combatConsumable")??payload;
         bool accepted=CombatLoot.Accepts(combatSnapshot,session,MyCharacterId);
         if(accepted){
+            joinWatch?.Received(Environment.TickCount64);
             combatSnapshot=CombatApi.WithLoadout(session!,MyCharacterId,combatLoadout);
             combatClock.Observe(session);
             combatProgress.Observe(session!,Environment.TickCount64,fromPoll);
@@ -176,7 +183,12 @@ public sealed partial class MainWindow
         if(preview||worldLifetime==null||CombatApi.Terminal(combatSnapshot))return;
         var gen=worldGeneration;var ct=worldLifetime.Token;
         bool connected=combatHub?.State==HubConnectionState.Connected;
-        if(!combatPolling&&(partySync||(connected?IsActive&&combatProgress.ShouldPoll(combatSnapshot,Environment.TickCount64):DateTime.UtcNow>=nextCombatPoll))){
+        bool missingFirst=!combatPolling&&joinWatch?.Due(Environment.TickCount64)==true;
+        bool regular=!combatPolling&&joinWatch?.Waiting!=true&&(connected
+            ? IsActive&&combatProgress.ShouldPoll(combatSnapshot,Environment.TickCount64)
+            : joinWatch?.DisconnectedPollAllowed(combatConnecting,Environment.TickCount64)!=false&&DateTime.UtcNow>=nextCombatPoll);
+        if(!combatPolling&&(partySync||missingFirst||regular)){
+            if(missingFirst)ClientTraffic.Current.Mark(ClientTraffic.Item.CombatFallback);
             partySync=false;_=PollCombatAsync(gen,ct);
         }
         if(!combatConnecting&&combatHub?.State!=HubConnectionState.Connected&&DateTime.UtcNow>=nextCombatConnect)_=ConnectCombatAsync(gen,ct);
@@ -192,9 +204,17 @@ public sealed partial class MainWindow
     private async Task ConnectCombatAsync(int gen,CancellationToken ct)
     {
         if(combatConnecting||combatSnapshot==null||preview)return;combatConnecting=true;nextCombatConnect=DateTime.UtcNow.AddSeconds(10);string id=combatSnapshot.Str("combatSessionId");var old=combatHub;combatHub=null;
-        try{if(old!=null)await old.DisposeAsync();var hub=await CombatApi.Connect(api!,id,n=>Dispatcher.BeginInvoke(new Action(()=>{if(gen==worldGeneration&&combatSnapshot.Str("combatSessionId")==id)AcceptCombat(n);})),ct);
-            if(gen==worldGeneration&&combatSnapshot.Str("combatSessionId")==id)combatHub=hub;else await hub.DisposeAsync();}
-        catch{}finally{if(gen==worldGeneration)combatConnecting=false;}
+        var watch=joinWatch;
+        bool Current()=>gen==worldGeneration&&watch==joinWatch&&combatSnapshot.Str("combatSessionId")==id;
+        try{
+            if(old!=null)await old.DisposeAsync();
+            var hub=await CombatApi.Connect(api!,id,n=>Dispatcher.BeginInvoke(new Action(()=>{
+                if(Current())AcceptCombat(n);
+            })),ct);
+            if(Current())combatHub=hub;else await hub.DisposeAsync();
+        }
+        catch{if(Current())watch?.Failed();}
+        finally{if(Current())combatConnecting=false;}
     }
     Task retreatRequest=Task.CompletedTask;
     private async Task CombatSlotAsync(int index)

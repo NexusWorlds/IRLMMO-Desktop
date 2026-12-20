@@ -96,8 +96,10 @@ internal sealed class GameApi : IDisposable
         req.Headers.CacheControl = new CacheControlHeaderValue { NoStore = true };
         if (auth) req.Headers.Authorization = new("Bearer", await TokenAsync(ct));
         if (body != null) req.Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
+        var route=ClientTraffic.Current.Begin(path);
         using var response = await client.SendAsync(req, ct);
         var content = await response.Content.ReadAsStringAsync(ct);
+        ClientTraffic.Current.Response(route,content,response.IsSuccessStatusCode);
         JsonNode? json = null;
         try { if (content.Length > 0) json = JsonNode.Parse(content); } catch (JsonException) { }
         if (response.IsSuccessStatusCode && auth) LastAccepted=Environment.TickCount64;
