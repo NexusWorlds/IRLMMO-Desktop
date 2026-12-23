@@ -46,7 +46,29 @@ internal sealed partial class CombatView : Canvas, IDisposable
     }
     SharedUi Ui(string scene="Always")=>new(catalog,Doc,"Phone",scene);
     JsonNode Node(string id)=>catalog.Node(Doc,id)!;
-    void PutRoot(SharedUi ui,string id){var box=ui.Box(Node(id),W,H)!.Value;SharedUi.Put(this,ui.Render(id,box.Width,box.Height),box);}
+    FrameworkElement? backdrop;
+    bool frost;
+    void PutRoot(SharedUi ui,string id){
+        var box=ui.Box(Node(id),W,H)!.Value;
+        var element=ui.Render(id,box.Width,box.Height);
+        SharedUi.Put(this,element,box);
+        if(id=="background")backdrop=element;
+    }
+    void Battlefield(){
+        var goat=snapshot.Rows("participants").FirstOrDefault(p=>p.Str("creatureRank")=="world_boss"&&p.Str("visualAssetKey")=="enemy.boss.demon_goat");
+        if(frost!=(goat!=null)){
+            frost=goat!=null;
+            var ui=Ui();
+            if(frost)ui.Images["background"]=catalog.Graphic(Doc,"combat_battleback_frostlight");
+            if(backdrop!=null)Children.Remove(backdrop);
+            PutRoot(ui,"background");
+            Panel.SetZIndex(backdrop!,-1);
+        }
+        if(frost&&backdrop!=null){
+            double hp=goat.Num("currentHealth")/Math.Max(1,goat.Num("maximumHealth"));
+            backdrop.Opacity=hp<=0?1:hp<=.35?.68:hp<=.7?.84:1;
+        }
+    }
     void DynamicText(SharedUi ui,string id,Func<string> value,List<Action>? changes=null)
     {
         var list=changes??update;ui.Factories[id]=(w,h)=>{var label=SharedUi.Text(Node(id),value());list.Add(()=>{var v=value();if(label.Text!=v){label.Text=v;}});return label;};
@@ -160,19 +182,30 @@ internal sealed partial class CombatView : Canvas, IDisposable
                 var template=Node(prefix).DeepClone();var parts=template.Rows("children").ToDictionary(n=>n.Str("id"));var card=parts[prefix+"Card"];
                 bool dense=foe&&height<160;
                 double rowWidth=foe?aw:aw+20;
-                double cardWidth=foe?Math.Min(156,rowWidth-18-(dense?44:2)):compact?122:150;
-                Absolute(card,foe?rowWidth-cardWidth-18:(aw-cardWidth)/2,foe?2:compact?1:18,cardWidth,65);
+                const double enemyGutter=31;
+                double cardWidth=foe?Math.Min(156,rowWidth-enemyGutter-(dense?44:2)):compact?122:150;
+                double cardX=foe?rowWidth-cardWidth-enemyGutter:compact?aw-cardWidth+3:(aw-cardWidth)/2;
+                Absolute(card,cardX,foe?2:compact?1:18,cardWidth,65);
                 var cardParts=card.Rows("children").ToDictionary(n=>n.Str("id"));
                 foreach(var n in cardParts.Values)n["when"]="Always";
                 if(dense)cardParts["enemyName"]["h"]=15;
                 var ui=Ui();ui.Hidden.UnionWith(["classBadge","focus","target","partyCosmetic","partyClassPet"]);
-                var effectsNode=parts[prefix+"Buff"];effectsNode["when"]="Always";Absolute(effectsNode,foe?rowWidth-28:0,foe?34:compact?24:86,28,Math.Max(36,height-92));ui.Factories[prefix+"Buff"]=(w,h)=>EffectStack(id,h);
+                var effectsNode=parts[prefix+"Buff"];
+                effectsNode["when"]="Always";
+                bool hasCompanion=!foe&&player.At("activeCompanion").Str("visualAssetKey").Length>0;
+                var strip=EffectBounds(foe,compact,rowWidth,height,hasCompanion);
+                Absolute(effectsNode,strip.X,strip.Y,strip.Width,strip.Height);
+                ui.Factories[prefix+"Buff"]=(w,h)=>EffectStack(id,w,h);
                 string visual=player.Str("visualAssetKey");
                 bool orb=foe&&visual is "enemy.angel.teal_orb" or "enemy.angel.purple_orb";
                 bool boss=foe&&!orb&&(player.Str("creatureRank")=="world_boss"||sprites.BossArt(visual));
                 double actorH=boss?height-(dense?48:56):dense?Math.Min(height-2,104):126;
                 double actorW=boss?rowWidth-8:actorH;
                 double actorY=boss?height-actorH-4:height-actorH-(dense?0:36);
+                if(foe&&visual.StartsWith("enemy.frostlight.")){
+                    double scale=visual=="enemy.frostlight.bell"?.56:.68;
+                    actorY+=actorH*(1-scale)/2;actorW*=scale;actorH*=scale;
+                }
                 if(orb){
                     actorY+=actorH*(1-.35)/2;actorW*=.35;actorH*=.35;
                 }
@@ -188,7 +221,7 @@ internal sealed partial class CombatView : Canvas, IDisposable
                 // The original Android vertical stack collapses absent meters
                 // and casts. The example JSON's fixed card height clips casts.
                 if(!foe){
-                    var cosmetic=player.At("activeCompanion");if(cosmetic.Str("visualAssetKey").Length>0){ui.Hidden.Remove("partyCosmetic");double size=compact?34:42;Absolute(parts["partyCosmetic"],2,height-size-(compact?14:18),size,size);var pet=new CreatureBattleSprite(sprites,()=>P().At("activeCompanion"),true);actors.Add(pet);ui.Factories["partyCosmetic"]=(w,h)=>pet;}
+                    var cosmetic=player.At("activeCompanion");if(cosmetic.Str("visualAssetKey").Length>0){ui.Hidden.Remove("partyCosmetic");double size=CompanionSize(compact,height);Absolute(parts["partyCosmetic"],2,height-size-CompanionInset(compact,height),size,size);var pet=new CreatureBattleSprite(sprites,()=>P().At("activeCompanion"),true);actors.Add(pet);ui.Factories["partyCosmetic"]=(w,h)=>pet;}
                     var petPlayer=CombatApi.OwnedPet(snapshot,player);
                     if(petPlayer!=null){string petId=petPlayer.Str("participantId");ui.Hidden.Remove("partyClassPet");double petSize=petPlayer.Str("visualAssetKey").StartsWith("enemy.skeleton.")?(compact?77:94):(compact?70:86);var panel=parts["partyClassPet"];double petW=Math.Max(84,petSize),petH=petSize+30;Absolute(panel,rowWidth-petW,height-petH-(compact?10:12),petW,petH);
                         var petParts=panel.Rows("children").ToDictionary(n=>n.Str("id"));Absolute(petParts["partyPetSprite"],(petW-petSize)/2,0,petSize,petSize);Absolute(petParts["partyPetName"],0,petSize-1,petW,14);Absolute(petParts["partyPetHealth"],2,petSize+14,petW-4,9);Absolute(petParts["partyPetShield"],3,petSize+24,petW-6,4);petParts["partyPetShield"]["when"]="Always";
@@ -273,7 +306,7 @@ internal sealed partial class CombatView : Canvas, IDisposable
                 double rowX=foe?W-rowWidth-8:8;SharedUi.Put(stage,border,new Rect(rowX,Math.Max(0,rowY),rowWidth,height));
                 double y=Math.Max(0,rowY);
                 if(foe&&snapshot.At("encounterMechanic").Rows("protectionRules").Any(r=>r.Str("protectedParticipantId").Equals(id,StringComparison.OrdinalIgnoreCase)))
-                    BindProtection(id,rowX+rowWidth-cardWidth-18,y+3,()=>ui.Elements[prefix+"Card"].Height);
+                    BindProtection(id,rowX+cardX,y+3,()=>ui.Elements[prefix+"Card"].Height);
                 if(foe)BindHoldMark(id,rowX+rowWidth/2,y+height);
                 anchors[id]=foe?new Point(rowX+rowWidth/2,y+actorY+actorH*.54):new Point(rowX+aw/2-(compact?10:12),y+height*(compact?.68:.66));
                 auraBounds[id]=foe?(anchors[id],actorH*.27):(new Point(anchors[id].X,y+height*.62),Math.Min(37,height*.27));
@@ -440,7 +473,7 @@ internal sealed partial class CombatView : Canvas, IDisposable
     bool waitingForServer;
     public void Update(JsonNode s,string enemy,string ally,string message,bool connected,bool busy,bool stalled=false)
     {
-        waitingForServer=stalled;snapshot=s;this.enemy=enemy;this.ally=ally;this.message=message;this.connected=connected;this.busy=busy;
+        waitingForServer=stalled;snapshot=s;Battlefield();this.enemy=enemy;this.ally=ally;this.message=message;this.connected=connected;this.busy=busy;
         bool pending=CombatApi.PendingRelease(s,CombatApi.Player(s,owner));
         if(CombatApi.Terminal(s)||pending){
             CloseInspection();ClosePhrasebook();CloseBag();ClosePetCommands();

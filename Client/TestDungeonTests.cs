@@ -60,10 +60,16 @@ public sealed partial class MainWindow
                 ShowInteractionNotice("Test Dungeon entry failed. "+(ex is OperationCanceledException?"The request timed out. Please retry.":ex.Message));
         }finally{if(!token.IsCancellationRequested)changingRoom=false;}
     }
-    async Task CheckTestDungeon(Action<string,int,int> render,Func<DependencyObject,IEnumerable<AnimatedAvatar>> avatars){
+    async Task CheckTestDungeon(Action<string,int,int> render,Func<DependencyObject,IEnumerable<AnimatedAvatar>> avatars,
+        Func<DependencyObject,IEnumerable<DependencyObject>> descendants){
         void Check(bool ok,string why){if(!ok)throw new InvalidOperationException("Test Dungeon / "+why);}
         Check(preview,"fixtures only");
         void Capture(string name)=>render("smoke-test-run-"+name+".png",1440,900);
+        void CheckDestination(string caption){
+            var children=descendants(ButtonFor(hudBar!,"hud.location")).OfType<FrameworkElement>().ToArray();
+            Check(children.OfType<TextBlock>().Any(t=>t.Text==caption),"expected "+caption+" on HUD");
+            Check(children.OfType<Image>().Any(image=>image.Source!=null),"missing map pin for "+caption);
+        }
         Button ButtonFor(DependencyObject parent,string tag){
             LayoutMerc();
             return MercButtons(parent).Single(b=>Equals(b.Tag,tag));
@@ -193,6 +199,7 @@ public sealed partial class MainWindow
             var stale=RefreshRosterAsync(worldGeneration,socialRevision,true,worldLifetime!.Token);
             Check(!stale.IsCompleted&&partyReads==2,"prior world roster request outstanding");
             ActivateHudButton("system");Capture("system");
+            CheckDestination("Location");
             Check(MercButtons(hudMenu!).Select(b=>b.Tag?.ToString()).SequenceEqual(["Home","Settings"]),
                 "verified staff System menu has no direct test entry");
             CloseHudMenu();
@@ -206,6 +213,7 @@ public sealed partial class MainWindow
             Check(calls.Count==1&&calls[0].Str("action")=="enter"&&calls[0].At("runId")==null&&calls[0].Str("layoutSha256")==DungeonMap.BundledHash()&&state.Str("layoutSha256")==mapData.Hash,"bundled SHA and no finder run id");
             Check(mapData.Name=="Test Dungeon"&&room.OnFloor("sage")&&!room.OnFloor("other"),"own assistants only");
             await room.PrimeAsync();room.InvalidateVisual();Capture("arrival");
+            CheckDestination("Dungeon");
             Check(room.DungeonQuestIndicator("phil_hartman")=="quest","initial quest marker");
             await CheckRoomFormation(room,"test-run-party",render);
             // Formation restores a different party. Await its own cards and followers before capture.
@@ -290,7 +298,8 @@ public sealed partial class MainWindow
             player["state"]="downed";player["currentHealth"]=0;Update(2);CombatTick();
             Check(combatView!=null&&mutations.Count==3,"no client-side automatic release");
             fight["status"]="defeat";Update(3);await FinishCombatAsync();await current.Pending;
-            ActivateHudButton("location");Capture("leave");Click(hudMenu!,"Leave Dungeon");await current.Pending;
+            Click(hudBar!,"hud.location");Capture("leave");Click(hudMenu!,"Leave Dungeon");await current.Pending;
+            CheckDestination("Location");
             Check(run==null&&indoor==null&&calls.Last().Str("action")=="leave"&&calls.Skip(1).All(b=>b.Str("runId")=="staff-run"&&
                 b.Str("layoutSha256")==mapData.Hash&&b.At("observe")==null),"staff route and hash throughout");
             await client.LoginAsync("fixture@example.invalid","fixture");state["runId"]="second-run";state["open"]=new JsonArray();

@@ -1,6 +1,346 @@
 # IRLMMO Desktop
 
-**Windows 0.0.120 | Android Alpha 0.1.176 (709) | Editor 0.63.2**
+## Frostlight invitation and private presents • Windows 0.0.166
+
+Built against Android Alpha 0.1.225 (758), Game Editor 0.87.0 and Festival API 758. The invitation follows seven states. Full Spirit before the scheduled celebration still shows the decorated tree without its star. A partial goal at celebration time lights the star and leaves the real percentage visible. Dates display in device time. The fixed countdown reference is server time when the invitation opened. Reopen after a boundary for updated offers and rewards.
+
+Festival, Donate and Standings replace six navigation tabs. How to earn Spirit opens the activity guide. The donation bin is still an eligible-only view that leaves real bag order intact. Standings has two independent top 100 lists and personal and guild rank indicators. The player portrait uses the character appearance. Guild shields display guild tags. The Event Journal button in character Achievements opens the archived statistics, decoration counts and ranks for participating editions. Staff and public runs stay separate. With several contributing guilds, the archive uses the one credited with most of that character's Spirit. The live board uses current membership.
+
+There is no gift claim button in the invitation. An eligible character receives a private parcel after lighting. The map renderer uses the tree marker and the existing drawing assets. The tag and box have priority over the tree. The server handles eligibility and payment again on tap. A confirmed claim focuses the camera and opens an animated receipt. More milestones can make another parcel appear after the next eligibility refresh. Automatic settlement at closing remains active.
+
+Apply IRLMMO-Frostlight-Festival-Server-758.zip on the separate GameServer PC after Sync 756 or Donation 757. Extract and run powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-Festival.ps1 -Apply -RebuildApi. No manual migration, event recreation or audience change is required. Install the API before testing the new clients. Existing publications get defaults. In Seasonal Events, sync the current publication, open Festival appearance, preview each chapter and customize it. Keep the project key, edition and staff/public audience. Dates use the existing schedule and celebration controls. Projects and Progress in the graphical UI Editor hold layout and repeated rows. The theme selects existing bundled sprites. It does not upload arbitrary new skins.
+
+### Verification
+
+Android passed 283 tests in 71 suites with no skips and the signed debug APK passed apksigner verification. WPF editor build, chapter previews, full and progress-only sync, preservation of edits, revision checks and matching client documents passed. Isolated API checks used simulated stores for eligibility and donations. The installer recognized both source baselines, refused modified source, rolled back a simulated test failure and recognized a second application. No live accounts or published data were touched.
+
+The final protected Windows 0.0.166 Release passed 1,658 checks, asset verification and the local pack preview. Sync-Content imported Android 758. Build-Desktop.ps1 -Test produced 602 captures across 594 fixture names. The build reported NU1900 because the NuGet vulnerability feed was unavailable. Production was unchanged. The editor passed 13 checks. The isolated API exercise also covered an early claim, an incomplete goal, a duplicate claim, a later daily gift with furniture and closing settlement.
+
+UI-AUDIT.html and the capture data showed no missing or generated nodes in the 19 project and event journal captures. The guide fixture used five rows and the review used up to two. Higher optional rows and the guide overflow control were not captured. The contract now tracks the invitation, seal, stage copy, receipt, two scroll surfaces, scoped standings cells, portrait and shield art, journal cards and empty state. The old Gifts, Leaders, Guild and Journal screen checks were replaced with the corresponding world parcel, receipt, combined standings and achievement journal checks. Existing bag, allowance, review and stage checks remain. The new native drawing and timers are scoped to the shared frame and named art slots. Portrait loading is restricted to visible rows and a small margin. The off-screen test explicitly raises the receipt load event and checks the final revealed item. A repaint-only reveal previously left the text blank in the hidden test window.
+
+### What remains
+
+Unfinished features include the Great Guild Snowman, Frozen Toy Factory, additional season providers and dynamic NPC news. Companion crowding and Christine's speech are still open reports. The current publication and activity integration remains Frostlight-specific. The preview uses sample totals. Server installation, PostgreSQL queries, character isolation, real-device layout and side-by-side animation timing require live verification. Pending earlier checks include station minigames, inventory overflow, settlement and recovery, Say, patrols, Snowgrounds, followers and staff portal access.
+
+### What's next
+
+Verify the current staff edition and totals after the API restart. Compare Android touch and Desktop mouse at one marker with eligible and ineligible characters, verify exactly one payment and a new parcel on the next milestone, then reopen the journal after closing. The next planned major port is the Great Guild Snowman, followed by Frozen Toy Factory.
+
+## Daily donation allowance and seasonal sync
+
+Android Alpha 0.1.223 (756), Windows 0.0.165, Game Editor 0.86.0 and GameServer sync 756 over Workshop 754 R2. The UI uses the remaining allowance from the server for the whole bin. Stock stays visible in the same positions and items that cannot pay in full are dimmed. All adds only affordable complete bundles. Removing one frees its token amount. Exact fills can be confirmed. Zero-token offers explicitly configured by the designer do not use allowance. The server patch checks the aggregate again inside the transaction before consuming anything.
+
+Seasonal Events now reads the published definition, scene and art with the existing Dungeon testing code. Use Sync from server for the whole published event, or Refresh progress for the current journal without replacing edits. A cached code loads the publication on entry. Otherwise the Community project tab offers a connection. Check the project key, edition and audience before publishing. A separate journal is selected when any of them changes. The editor keeps the saved revision with local drafts and checks it before uploads. The API checks the base revision on publication. Old drafts without a matching base should be saved separately before syncing and reapplying changes.
+
+Android passed 245 focused tests and debug signature verification. An unavailable fixture lacked token data, so only eligible offers enter the total now. The protected Windows Release passed 1,653 checks and the local pack preview. The UI audit passed 597 captures. The new project-limit, project-cap and project-spent checks extend the existing slot and review contracts without changing renderer types. Checked all three screenshots and the review screen. All donation nodes were observed. The audit still reports 36 lookup-only nodes, 2,481 unobserved and 16 generated occurrences across the suite. No new generated IDs or failures for the changed screens. Editor Release built cleanly. Tested archive round trips, permission checks, journal selection, stale publication and over-limit rejection against local fixtures. The extracted installer passed fresh and already-applied previews and 93 isolated rule assertions.
+
+## What remains
+
+Unfinished work includes Great Guild Snowman and its encounter, Frozen Toy Factory, future season providers and dynamic NPC news. Companion crowding and Christine's live speech remain open reports.
+
+Live checks remain for the staff portal, real PostgreSQL totals and concurrent submissions, Android touch and mouse drags, staff and public access, station minigames, full bags, lighting, payouts, journal persistence and shutdown. Keep the outstanding Say, patrol, Snowgrounds and follower checks. No live credentials, production publication, server installation or database changes were used here.
+
+## What's next
+
+On the separate GameServer PC apply IRLMMO-Frostlight-Sync-Server-756.zip after 754 R2 and rebuild the API and admin portal. Use a fresh Dungeon testing code with Manage dungeon releases to load the published event. Verify the edition and current totals first. Test two remaining donation tokens with a three-token decoration and one-token supplies. Confirm two supplies and check the journal, bag and wallet on both clients. Refresh progress during a local edit and verify the edit remains intact. Next major port is the Great Guild Snowman, then Frozen Toy Factory.
+
+## Donation bin in Desktop 0.0.164
+
+Android Alpha 0.1.222 (755), Windows 0.0.164 and Game Editor 0.85.1 use the same Projects.editor.json. The installed editor and both client documents match the source byte for byte and the editor parser opens all seven scenes. No new server patch, draft edit or live publication. The existing workshop integration needs GameServer 754 R2 on the separate server PC for the finished decorations.
+
+The Donate tab shows complete, available bundles from the current project. It sorts single-item offers first and then alphabetically within each group. Icons show individual units eligible for hand-in. Moving a bundle leaves an empty cell when the stack runs out. Tap or click once for one bundle, or hold and drag on Android and drag with the mouse on Windows. Reverse the gesture on the bin to take one bundle back. Plus, minus and All apply to the selected item. Clear empties the bin. Back from review preserves it. Close discards it. Only final confirmation sends a donation, with counts in the original offer order. The screen never requests a bag sort, move or reservation.
+
+The Android debug APK passed 242 focused tests and signature verification. The protected Windows Release passed 1,650 checks and the UI audit passed 594 captures. The first Windows run expected the remaining herb stack in the first slot even though the exhausted copper stack had occupied it. The corrected test requires the empty first slot and herbs in the second. The ten-item fixture now uses the server's Iron Bar ID and checks that each icon resolves. The corrected run had zero gate failures.
+
+## What remains
+
+Unfinished work includes the Great Guild Snowman and guild encounter, Frozen Toy Factory, future holiday providers and dynamic NPC news. Companion crowding and Christine's live speech remain open reports.
+
+Live verification still covers real phone and mouse drag gestures, side-by-side presentation, staff and public access, workshop seeding, station minigames, full bags, concurrent requests, journal, guild totals, persistence and shutdown. Carry forward the tree reveals, lighting and payouts, instance Say, patrols, Snowgrounds and follower movement. No live credentials, production updater or real inventory were used.
+
+## What's next
+
+With 754 R2 and the staff season configured, craft two decorations on Android and note their bag slots. Drag one to the bin and back. Stage it again and close. Check quantities and positions. Reopen, confirm one, then check the remaining bag item, token cap, Spirit and journal on Windows. Verify seasonal recipes disappear after closing while leftovers remain. The Great Guild Snowman comes next, followed by Frozen Toy Factory.
+
+## Festival Decorations in 0.0.163
+
+Reference Android Alpha 0.1.221 (754), Game Editor 0.85.1 and server 754. The server installer accepts patch 752 or 753. After installing on the separate GameServer PC, add the decoration hand-ins to the same seasonal project in the editor and publish it for staff testing. No draft or live event has been changed automatically.
+
+Look under Festival Decorations at the anvil, tailoring workbench, tanning station and alchemy station. Crafting awards a bag item. Bring it to the village tree to review and confirm your donation. The journal tracks delivered quantities. Closing the festival hides the station recipes while unused items remain in the bag.
+
+The Release checks passed 1,647 assertions and the UI audit has 591 captures with zero gate failures. Android passed 241 selected tests. Server checks are isolated. See PORT-PARITY.md for the test scope, outstanding verification and next work.
+
+## Great Frostlight Tree in 0.0.162
+
+Use Android Alpha 0.1.220 (753), Game Editor 0.85.0 and GameServer 753 after 752. Install the server patch separately. Convert the scenery in Dungeon Editor → Project, preview and upload the village, then enable the matching Community project under Seasonal Events. Use dedicated staff characters for testing. Their event progress is separate, but materials and wallets are real.
+
+Visitors automatically see unseen tree changes and the scheduled lighting. Click the tree to check Spirit, donate ordinary materials, review rewards and view personal and guild standings. Staff count toward the fixed population goal. The clock gates the lighting and gift claims. Kragthorn tuning is unchanged.
+
+The protected Release build passed 1,640 checks across 588 UI captures with no gate failures. Android passed 217 selected tests. The extracted installer passed local source checks and 62 isolated rules assertions. See PORT-PARITY.md for the Windows audit, open work and two-client rehearsal. Deployment, real transactions and Android hardware checks are pending.
+
+## Instance Say and patrols in 0.0.161
+
+Use Android Alpha 0.1.219 (752), Editor 0.84.0 and GameServer 752 after patch 751. Player Say uses the active instance. NPC bubbles can appear even when the chat window rejects a line. In the editor, use Local speech to set the interval. Waypoints sets speed for a whole route or each approach. For patrolling enemies assign the same Fight together in encounter and give one leader a route. Members steer independently. Detection, pursuit and combat range use server positions. Publish changed maps with the event.
+
+Release passed 1,633 checks with zero gate failures across 581 captures. Android passed 282 selected tests. Server checks are isolated pending installation and live verification. See PORT-PARITY.md for coverage and the test sequence.
+
+## Snowgrounds visibility and NPCs in 0.0.160
+
+The reference is Android Alpha 0.1.218 (751). Frosted edges limit live Snowgrounds action to the reference phone width. Offscreen arrows and score readouts use the clear area. This works with the existing server.
+
+For NPCs, install GameServer patch 751 on the server PC. Use Editor 0.83.0 to set Local speech and select a placed NPC in the Dungeon Editor to add Waypoints. Reverse follows the route back and Loop returns directly to the starting waypoint along walkable tiles. Conversation holds the NPC for the entire instance until the last player closes. Publish the edited maps with the seasonal event. Merrick's custom lines use a separate Mercenaries.json export and API rebuild.
+
+Release passed 1,624 checks and the audit of 581 captures had no gate failures. The installer was checked offline. Live cross-platform checks and the server build are pending. See PORT-PARITY.md for open issues and verification steps.
+
+## Snowgrounds on Desktop 0.0.159 and Android Alpha 0.1.217 (750)
+
+The full-window match uses WASD or arrows and mouse. The former joystick region accepts field clicks. Match tiles are capped at 48 logical pixels, so a larger display shows more terrain. The two clients draw bare snowball stacks. Pickup priority, aim and the map signs still use the same projected tile coordinates.
+
+Android mirrors only the character inside a separately positioned frame. The terrain and players use one interpolated camera. The arena joystick copies the resolved dungeon HUD geometry and system insets. Authored dungeons and event villages now show the world gold and seasonal token panel, refreshed from progression on entry, resume, relevant interactions and return from the arena. No editor export, republish or server patch is required for these changes.
+
+Verification passed 1,620 Windows Release checks, 580 captures with no UI audit failures and 253 selected Android tests. The 750 debug signing certificate matches 749. Phone animation, actual thumb placement and mixed-client play still need live verification. See PORT-PARITY.md for the test route.
+
+## Independent followers on Desktop 0.0.158 and Android Alpha 0.1.216 (749)
+
+The positions from 748 are now used at entry only. During normal travel each companion sets its own pace, steers toward the leader, slows as it nears a comfortable following distance and yields to nearby companions. On a U-turn you can pass the group. An assistant can briefly be ahead while you walk past. There is no rotating destination or compulsory return to a previous rest spot. Narrow corridors can still require single file.
+
+From rest, the leader needs to move ten logical pixels from the last accepted position to prompt pursuit. Repeated small changes cancel out. Slow continuous walking accumulates. This threshold affects only how followers respond. It leaves player controls, presence, rewards and combat untouched. Their own steps and idle poses continue on individual clocks.
+
+Check with two pets and four assistants. Nudge the joystick, stop, walk in a straight line, double back, go through a door and then wait a minute. Cross-check the other client as an observer. No new editor export, map release or server installation is necessary.
+
+All 1,620 Windows Release checks and 238 targeted Android tests passed. The local preview left the production updater unchanged. On-device follow feel and multiplayer still need live verification. The measured movement comparison is in PORT-PARITY.md.
+
+## Followers on Desktop 0.0.157 and Android Alpha 0.1.215 (748)
+
+Pets and AI assistants follow the player's direction of travel. The two pets are closest. Assistants form two short staggered rows behind them. The group turns in an arc when you double back. While standing, followers take short walks, pause and play individual idle animations. Some cosmetic pets have an additional emote. Social rooms still show pets and party cards. The full group appears on the world map and in supported dungeons.
+
+For a quick check, equip both pets and summon four assistants. Walk diagonally, reverse, pass through a narrow entrance, then wait a minute and resume after minimizing. Check spacing, animation and selecting a hire. Visual movement stays on the client. No new API, editor content or server patch is required.
+
+The Release self-test passed 1,615 checks and the Android build passed 235 targeted tests. Assistant badges yield when blocked. Other labels can still crowd the group. A sudden reversal takes about half a second in the offline simulation. Device and multiplayer checks remain open. The local Windows build has not been published to the updater.
+
+## Snowgrounds · Desktop 0.0.156 and Android Alpha 0.1.214 (747)
+
+Open the updated Default draft in the Dungeon Editor. Select Frostlight Village (frostlight_bellrunner) and check Nell Snowcap, Snowball Marshal, at (17, 20). She stands one tile east and two north of the entrance. Send only the village to Test. Changing that revision ends current village runs and temporarily takes it out of public play. Check the placement in the test release and publish the village in game. Re-enter through Social → Frostlight Festival for matchmaking. The existing Arena 744 R2 server, other two zones, attached arena and festival schedule can stay in place. A schedule-only publication cannot update NPC placements.
+
+Android reads the lobby artwork from its media pack and can show the menu without the decorative image. Both clients label the map pin Dungeon in authored runs and Location outdoors. Editor 0.81.1 adds + Snowgrounds inside Dungeon Editor. Use the Arena tab for spawn points, piles, breakable gifts, clocks and scores. The normal tile and prop controls edit the scenery. A score or clock occupies two cells, blocks shots and can be repeated. Save the content draft. In Seasonal Events, open the current Frostlight draft, choose Attach arena map, select the saved map, save and publish. Attach again after editing. There is no separate arena file to maintain. Use the village with its Frostlight 64 px atlas. Do not send the arena to Dungeon Testing.
+
+Choose 1v1 Duel alone for public matchmaking or with one other human party member for a private challenge. Both must queue. Duel signs show character names and scores. Fully visible signs replace the corresponding HUD readouts. The default match lasts three minutes with 30 seconds of sudden death if tied. In a duel, freezing lasts up to four seconds and every hit scores. Leaving forfeits. The ordinary token cap and participation requirements apply and both players must have thrown. Practice remains free of rewards.
+
+Enter the village through Social → Frostlight Festival. Talk to Nell and choose Services → Snowball Fight. How to play covers pickups, throwing, freezing, rescue, scoring, modes and tokens. Join the queue opens the mode picker. Each player selects a mode to start matchmaking. If the arena closes during the conversation, Nell tells you. The Dungeon button still contains the normal map actions. For two players, enter as a party and select Party practice. Press WASD or drag the joystick, release movement and click a nearby pile for an 850 ms pickup. Movement or a hit cancels it. Click in a direction to throw. Every opposing hit scores, including on ice. Stand beside a frozen teammate to rescue them. The results screen shows personal accuracy, freezes, rescues, distance and the server's token credit. Practice has no payout.
+
+See PORT-PARITY.md for offline coverage and remaining verification. The separate server installation and publication remain manual.
+
+## Frostlight Festival
+
+Desktop 0.0.151 and Android Alpha 0.1.208 (741) move falling snow with the projected ground as the camera follows the character, pans or recentres. Yards use the clamped camera, including during furniture editing. The flakes keep drifting independently of the camera. No seasonal publication or server update is needed. The local Windows fixtures now include a fixed-time pan in addition to the earlier animation captures.
+
+### Previous 0.0.150 release
+
+Desktop 0.0.150 and Android Alpha 0.1.207 (740) give falling snow a bright white centre and a blue-grey edge over Frostlight terrain. The change applies automatically to the enabled outdoor zones. Weather intensity, timing and the event calendar are unchanged. The Windows world-frostlight and world-frostlight-drift captures now exercise the actual particle layer half a second apart.
+
+### Previous 0.0.149 release
+
+Desktop 0.0.149 and Android Alpha 0.1.206 (739) use 17 new village building pairs and six decorations per season. The player home and residences use stable garden or festival props within their plots. Services, guides and NPC routes are unchanged. Published art overrides the bundled buildings. The Frostlight world switch changes buildings and terrain together. The home and guild switches control outdoor yard cover. Setting the slider to zero keeps the artwork and stops the falling snow. The world flake count is 40% higher at the same slider value.
+
+Windows places combat buffs beside the party nameplates and clears expired effects. Protected Release passed 1,600 offline checks and the 564-capture UI audit. Android passed 25 targeted tests. Neither local build has been published. No server patch is needed. Verify NPC and pet clearance on a populated village and compare five-player combat on both devices before rollout.
+
+### Previous 0.0.148 release
+
+Desktop 0.0.148 uses the existing public World Boss ritual endpoint. The Frostlight Idol, Cinder Lure, Hollow Standard and Skyward Seal now show a waiting message, surface blocked summons over the bag and prevent duplicate confirmation. If the outcome is uncertain, check the current World Boss and reopen the bag before another attempt. No automatic retry, server install, editor upload or Android update is required for this change. Android Alpha 0.1.205 (738) remains the reference. The local Release build is separate from the published updater feed.
+
+Kragthorn's raid script runs on the server. The checked editor snapshot contains the seven spell keys in lookups but only Basic Strike on the boss and no server rules. The editor listing is incomplete. Do not add duplicate casts to the ordinary enemy rotation.
+
+### Previous 738 release
+
+Desktop 0.0.147 and Android Alpha 0.1.205 (738) show the server's adventure enemy levels. Select Assist on a tagged enemy to join the existing fight. Regular dungeons keep their fixed levels. Editor 0.79.0 can import ZIPs locally or request current server releases through Pull maps with a Manage dungeon releases code.
+
+On the GameServer PC, apply Dungeon Sync 738 after Frostlight 737. Run Verify-DungeonSync.ps1 before rebuilding the API and Admin containers. Use a fresh dungeon code after restart. Already-corrected 737 maps stay in place. See PORT-PARITY.md for verification and remaining tests.
+
+### Previous 737 release
+
+Desktop 0.0.146, Android Alpha 0.1.204 (737) and Editor 0.78.4 use the Frostlight 737 map set. Social lists Friends, Guild, Party, Guild Hall, The Tavern and Frostlight Festival as access allows. Solo players and party leaders can start travel. Use the northern village route for Forest and the eastern route for Market. Approach within two tiles and click the arrow or label. Location offers nearby routes and Leave Dungeon. Santa's daily follows the party across maps. All nine Forest hostiles support manual engagement. Depleted resources disappear while unavailable. Merry uses the standard vendor and purchase review with Frostlight Tokens.
+
+Windows Release passed 1,561 offline checks and Android passed 266 targeted tests. On the separate GameServer PC apply and verify the 737 package before rebuilding the API. In the editor open the updated Frostlight Festival.draft.json, keep staff-only access and use Publish Frostlight to send all three maps to Test. Start a fresh visit. See PORT-PARITY.md for remaining checks.
+
+## Linked adventure maps
+
+Desktop 0.0.141 and Android Alpha 0.1.197 (730) share the Editor 0.77.1 mining and herbalism artwork on world maps, radar, automatic dungeon markers and surveys. Custom marker images are preserved. The Release build passed 1,556 offline checks. Device comparison and live gameplay are pending.
+
+Frostlight Forest connects to the village at (16, 4). Return at (24, 31). Use the existing Finder and Location travel actions. Clients clear queued movement and request the destination package on a server-confirmed transition. Live testing requires the existing AdventureServer patch, three world material records and the village, market and forest exports at the same stage. The local build has not been published.
+
+## One Windows build command
+
+Run [_deploy/Build-Website.cmd](_deploy/Build-Website.cmd) to build the MSI, portable ZIP and signed Release Manager feed together. Only MSI and StandAlone are public downloads. Transfer the ZIP from _deploy/ReleaseManager privately to the server PC. See [_deploy/README.md](_deploy/README.md) for the checks, output paths and unattended options.
+
+The unattended run passed all three output checks, 1,553 Release tests, 552 capture checks and the local feed rehearsal. No live changes or server patch were required.
+
+### What remains
+
+The build performs a local rehearsal. The server audit and publication remain manual. Trusted publisher signing and the installed upgrade, cancellation and removal checks are still pending.
+
+### What's next
+
+Verify the installer on a test PC and select the extracted Feed folder in Release Manager on the server PC. After the separate housing handoff 727, verify visitor updates and proceed to guild editing.
+
+## Setup completion and Windows feed
+
+Desktop 0.0.138 introduced the build completion message and a separate Finish screen after a successful MSI installation.
+
+Keep artifacts/Windows-0.0.138/IRLMMO-ServerFeed-0.0.138.zip private for Release Manager. The signed minimum remains 0.0.86. All 1,553 Release tests and 552 captures passed their gates. Transfer validation and publication to a temporary local Release Manager passed. No live publication or server code change.
+
+### What remains
+
+Full interactive install, upgrade, cancel and uninstall checks on a Windows machine remain open. Trusted publisher signing is deferred. Outstanding gameplay and housing checks are tracked in PORT-PARITY.md.
+
+### What's next
+
+Upgrade a test copy of 0.0.135 and verify Finish, the Start shortcut and the new compass. Run the fresh release audit on the server PC before publishing. Resume cross-device yard placement testing and guild editing after handoff 727.
+
+## Compass icon
+
+Desktop 0.0.137 and Android Alpha 0.1.195 (728) use the globe compass. Game Editor 0.76.0 has a silver gear on the globe. Windows embeds the icon in both the executable and the WPF window. Android uses an adaptive launcher icon. No server or content update is needed for the icons.
+
+The Release desktop run passed 1,553 tests with 552 captures and zero UI gate failures. The Android debug APK built and its signature verified. The editor adds five map tools. See the Game Editor map-building guide for the workflow.
+
+### What remains
+
+The clients have not been published. Check the icons on a device and in Windows after upgrading, including existing shortcuts. The previous housing handoff, guild permissions, placement overlap and cross-device checks remain open. See PORT-PARITY.md for the verification gaps.
+
+### What's next
+
+Compare the installed icons with round and square masks and at small Windows sizes. Resume the yard placement and reconnect checks after server handoff 727, followed by guild editing and permanent seasonal rewards.
+
+## Front-facing yard walls
+
+Windows 0.0.136 follows Android Alpha 0.1.194 (727) and Game Editor 0.72.1. The nine Frostlight hangings can snap to solid, front-facing sections in the starter yard, expanded yard and guild courtyard. Drag to place, use the turn controls to switch sections and use the fine controls to adjust the hanging. Furniture Workshop exposes the environment in Rules. Doors, windows, gates and open rails have no mounts.
+
+The local Release build passed 1,553 tests and 552 UI captures with zero gate failures. Android passed 3,500 tests. Server handoff 727 supersedes 726. Apply it before testing live saves or visitor updates. No feed or website package was published. See PORT-PARITY.md for remaining checks.
+
+## Fine placement and website downloads (Windows 0.0.135)
+
+Editor 0.72.0 is installed. Windows 0.0.135 and Android Alpha 0.1.193 (726) read positioning from matching catalogues. Set independent rotation and fine placement controls, horizontal and vertical limits, step, overlap, collision, drawing layer, snapping and support area in Furniture Workshop. Nine tabletop props ship with the catalogue. Limited offsets default to 2 cm steps capped at 25 cm. Free movement rebases on the nearest 5 cm anchor. A parent carries its contents, and removing a loaded support is blocked. Keep the existing 479-entry inventory pack.
+
+Double-click [_deploy/Build-Website.cmd](_deploy/Build-Website.cmd) for a standalone x64 folder, ZIP, per-user MSI and hashes. See [_deploy/README.md](_deploy/README.md) for prerequisites, verification and optional Authenticode signing. This build is unsigned. The installer was extracted and verified offline. No live install or upload was performed.
+
+Release passed 1,545 Windows tests, 550 UI captures and 3,499 Android tests. Server support is required for adjustments and attachments. See PORT-PARITY.md for live checks and outstanding work.
+
+## Earlier builds
+
+**Windows 0.0.134 | Android Alpha 0.1.192 (725) | Editor 0.71.1**
+
+Festival lights, crystal lights and evergreen garlands follow the side wall with inward-facing drops. Picking and selection use the same projection. All 1,544 Windows checks, 549 UI captures and 3,498 Android tests passed. All 12 Android packs are unchanged. NuGet vulnerability data was unavailable (NU1900). No server update or release for this fix.
+
+### What remains
+
+Phone and live visitor checks are pending. Server placement enforcement, grants and guild permissions are separate work.
+
+### What's next
+
+Compare both strings from owner and visitor accounts after reconnecting in the Expanded Cottage. Follow with guild editing after server permissions are available.
+
+**Windows 0.0.133 | Android Alpha 0.1.191 (724) | Editor 0.71.0**
+
+Wall decorations snap to the nearest free wall span in the two cottages. The editor and clients project side views from the front sprite and use the existing arrows to switch walls. The interiors catalogue also maps six guild rooms. Local tests passed 1,534 Windows checks, 548 UI captures and 3,497 Android tests. NuGet vulnerability data was unavailable (NU1900). No live release.
+
+### What remains
+
+The server owns grants, validation and guild editing permissions. Live persistence, touch interaction, lighting and frame timing need side-by-side verification.
+
+### What's next
+
+Verify a wreath transfer with a visitor on staging, reconnect and compare both clients. Follow with guild furnishing controls and permanent seasonal rewards.
+
+**Windows 0.0.132 | Android Alpha 0.1.190 (723) | Editor 0.70.0**
+
+The permanent interiors pack adds 37 designs including nine wall hangings and nine rugs. Six original furnishings now face four ways. Inventory and shop icons keep the original artwork. Windows passed 1,524 checks and the 546-capture UI audit. Android passed 3,496 tests. NuGet vulnerability metadata was unavailable (NU1900). No live release.
+
+### What remains
+
+Wall art faces forward with a raised floor anchor. Automatic wall attachment and guild editing permissions remain open. Live placement, persistence, performance and light levels need a device comparison.
+
+### What's next
+
+Import the definitions on staging, grant test items, then move a wreath above a bench and rotate a bed on both platforms. Compare the same room after reconnecting. Follow with guild furnishing permissions and permanent seasonal rewards.
+
+**Windows 0.0.131 | Android Alpha 0.1.189 (722) | Editor 0.69.1**
+
+The furniture renderer reads per-design brightness from the interiors catalogue. Existing designs keep 100%. Zero hides the halo while the painted sprite remains visible. The editor supports categories, combined filters and a Light tab. Categories stay in the editor draft. Windows passed 1,521 checks and the 546-capture UI audit. Android passed 3,495 tests. NuGet vulnerability metadata was unavailable. The live feed is unchanged.
+
+### What remains
+
+Verify edited lights on devices with live placements once the server supports the new furniture. Guild editing permissions and reward definitions remain separate server work.
+
+### What's next
+
+Compare the same lantern at 0%, 50%, 100% and 200% in the editor, a physical Android client and the Windows client using one staged catalogue. Then verify guild placement and seasonal furnishing rewards after the server import.
+
+## Previous furniture update
+
+**Windows 0.0.130 | Android Alpha 0.1.188 (721) | Editor 0.69.0 | Furniture & Decorations**
+
+The permanent interiors pack includes 38 designs with four upright views each. The Sunkeeper lantern has four diagonal views with a fixed base. Existing flat items retain their 15° rotation steps. Use the editor's Starter Cottage to compare a design with the original chair and table before staging art.
+
+The Release build passed 1,516 offline checks and the 546-capture UI audit. Android passed 3,493 tests. The NuGet vulnerability service was unavailable during the Windows build. No release was published. Next, import the server definitions on staging and verify placement, rotation, ownership, item links and reconnects on both platforms. Guild permissions and gameplay rewards remain server work. See PORT-PARITY.md for coverage.
+
+## Previous outdoor preview
+
+**Windows 0.0.129 | Android Alpha 0.1.187 (720) | Editor 0.68.0 | Local seasonal preview**
+
+An eligible client can fetch one verified temporary outdoor pack, render snow and substitute village or yard art. A season ending clears the temporary cache while earned items remain available. The editor ZIP passed an offline check with all 20 outdoor assets. Windows passed 1,511 checks including that sample and the UI audit. Android passed 3,491 tests. The regular content feed is unchanged.
+
+### What's next
+
+Review the Christmas authoring workflow before choosing the first activities.
+
+### What remains
+
+The server must import the definition, serve packs, control schedules and enforce gameplay rules. Test live weather and cache expiry on both platforms. See PORT-PARITY.md for coverage and limitations.
+
+## Previous indoor equipment update
+
+**Windows 0.0.128 | Android Alpha 0.1.186 (719) | Editor 0.67.5**
+
+Dungeon actors now use the run's equipped appearance when available, then the matching human party member's equipped appearance, then the legacy saved outfit. Party updates refresh existing actors. Android also uses the party look for Tavern members. Both builds include dungeon confirmation and the current custom equipment art. The desktop client still uses the reviewed 479-image inventory pack.
+
+The local Windows Release build passed 1,506 offline checks and the UI audit. Android passed 3,489 unit tests. The next live check is a mixed-platform dungeon party changing equipment after arrival. See PORT-PARITY.md for test coverage and remaining server verification.
+
+## Previous dungeon confirmation
+
+**Windows 0.0.127 | Android Alpha 0.1.185 (718) | Editor 0.67.5**
+
+The dungeon queue shows party size and human readiness separately. Queueing confirms the leader. Every other human gets a role and participation prompt when the server requests confirmation, including players with one eligible role. Close defers the decision. Choose role on the queue panel reopens it. Leave party asks for confirmation before sending a personal withdrawal. AI occupy seats without needing consent.
+
+The server owns premade eligibility, recruitment and travel. The cross-platform check is to queue Test Dungeon with two humans and three AI outside the suggested role mix, verify 5/5 and 1/2 ready, then confirm and check that both humans enter the same instance. See PORT-PARITY.md for offline coverage and live gaps.
+
+## Previous party invitations
+
+**Windows 0.0.126 | Android Alpha 0.1.184 (717) | Editor 0.67.3**
+
+Select a nearby player and choose **Invite to Party** on the radial menu beside **Inspect**. A failed inspection with HTTP 500 no longer hides that action. The party server checks eligibility and creates the party if needed. Social remains available separately. The inspection service still needs live verification.
+
+Windows passed 1,503 offline checks and the UI audit. Android passed 3,484 unit tests. The existing 479-image inventory pack remains in use. No public update was published. See PORT-PARITY.md for the two-player test.
+
+## Previous appearance workshop 0.0.125
+
+The local workshop adds 16 seasonal looks, two-layer creature effects, colour transitions and palette variations. In the editor open **Asset Library → Appearance sandbox** to preview clothing, weapons, a coating, one pet and up to two enemies. Use **New variation** on a creature or **Import artwork using this template** on equipment. In an animated hand preview choose Fire and enable **Handles**. Drag the turquoise ends along the blade and the gold control to bend the flame. Use the timeline, single steps and quarter speed to check attacks.
+
+The protected Windows Release passed 1,502 offline checks. Android passed 3,474 debug unit tests. No live or device comparison was run. Rebuild and version-gate the new 53-entry avatar packs before publishing. See the workshop section of Equipment-Profiles-Server-Handoff.md. The server runs separately.
+
+## Previous appearance studio 0.0.124
+
+Open Character, then click the avatar or Appearance studio badge. The local display settings limit cosmetic effects and can hide remote map and visitor effects. The character collection and item coating controls require server choices. See the Pass 3 section of Equipment-Profiles-Server-Handoff.md in the GameEditor project. Clients never calculate or grant bonuses.
+
+In the editor use Asset Library, LayerLab and an original piece of equipment. Open its preview and select Import artwork using this template. Choose a rigid part or an existing mesh, fit the new image over its silhouette and preview the animation. Saving allocates a custom style and backs up the prior sources. It does not create a game item. Use the item editor to assign the new worn style. After each import sync and rebuild both clients, review the packs and confirm client compatibility before enabling live references. The supplied right hand candy cane and left hand wreath both use index 1000 in their respective slots.
+
+## Previous alignment update 0.0.123
+
+Effect alignment adds optional clockwise rotation and a separate length for weapon fire. Sync-Content imports both the Android rig and the editor's WPF creature painter. The editor stores picker colours as the existing RGB strings. The server handoff describes worldEffectAlignmentV1. This update changes presentation only.
+
+Animated equipment uses the Android VisualFx.java and EquipmentDyes.java helpers inside the existing avatar renderer. Sync-Content also imports ActorEffect.cs from the editor to draw creature effects over Windows sprite frames. Build with Build-Desktop.ps1 -Test to sync the catalogue, refresh the editor preview runtime and verify protected Release output. No player-facing purchase or use action is enabled here. Server-resolved appearances and combat bonuses require the GameServer work described in the editor's Equipment-Profiles-Server-Handoff.md. See PORT-PARITY.md for coverage and remaining checks.
+
+Equipment profiles v1 add tint, accent and pulse to the existing avatar renderer. Sync-Content compiles the Android EquipmentDyes helper with AvatarRenderer. No local item authoring or purchases are enabled in the game. The normal build produces the Java runtime and Windows avatar pack used by the editor's optional local animated preview. See PORT-PARITY.md and the editor's Equipment-Profiles-Server-Handoff.md for verification and the server dependency.
+
+## Previous network update • 0.0.120
 
 This local build reduces repeated world, movement, party and combat requests. Windows keeps the initial fight snapshot while joining realtime combat. A failed join or a missing first snapshot triggers HTTP recovery. Android keeps checking creatures during nearby hostility while refreshing the rest of the world less often. Both versions use the existing server contracts.
 

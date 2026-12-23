@@ -14,6 +14,11 @@ public sealed partial class MainWindow
     async Task CheckFinder(Action<string,int,int> render,Func<DependencyObject,IEnumerable<AnimatedAvatar>> avatars,Func<DependencyObject,IEnumerable<DependencyObject>> descendants){
         static void Check(bool ok,string why){if(!ok)throw new InvalidOperationException("Finder / "+why);}
         Check(preview,"offline only");
+        var travel=new JsonObject{["mapChanged"]=true,["runId"]="same"};
+        Check(DungeonRun.Reload(travel,"same","use")&&DungeonRun.Reload(travel,"same","state")
+            &&!DungeonRun.Reload(travel,"old","move")&&!DungeonRun.Reload(travel,"same","leave")
+            &&!DungeonRun.Reload(new JsonObject(),"same","use"),"linked travel and stale actions");
+        Check(JsonSerializer.SerializeToNode(DungeonRun.Entry("same")).Int("mapLinks")==1,"linked re-entry");
         // Render a real downloaded map with both jambs and the live marker on top.
         using(var data=typeof(DungeonGateArt).Assembly.GetManifestResourceStream("dungeon_details.png")!){
             using var bytes=new System.IO.MemoryStream();
@@ -137,6 +142,9 @@ public sealed partial class MainWindow
             members=new[]{Member("Casey",10900)},activeHires=new[]{"hire","remote"},assistants=new[]{Hire("hire","[ai] Sage",MyCharacterId,1),Hire("bot","AI Tank",MyCharacterId,2),Hire("remote","[ai] Flint","Casey",1)}})!;
         var runState=arrival.DeepClone();runState.AsObject().Remove("assistants");
         var layout=ClientData.Text("test_dungeon/dungeon.json").Replace("\r\n","\n");
+        var villageLayout=JsonNode.Parse(layout)!;
+        villageLayout["dungeon"]!["id"]="frostlight_bellrunner";
+        layout=villageLayout.ToJsonString();
         var assets=new JsonObject();
         foreach(var path in MediaArchive.Keys.Where(key=>key.StartsWith("test_dungeon/assets/")))
             assets[System.IO.Path.GetFileName(path)]=Convert.ToBase64String(MediaArchive.Read(path));
@@ -156,6 +164,9 @@ public sealed partial class MainWindow
         seat["participantKind"]="party_assistant";seat.AsObject().Remove("activeCompanion");
         fight["participants"]!.AsArray().Add(seat);
         string harvestBody="";int lostReplies=0;
+        bool festivalAvailable=false;
+        int festivalLookups=0;
+        bool festivalFault=false;
         bool oreRound=false,invalidSession=false;
         string bootstrap="direct";bool failAnswer=false;
         using var client=new GameApi("https://test.invalid",new SelfTest.FakeHandler{Handle=async request=>{
@@ -179,6 +190,17 @@ public sealed partial class MainWindow
                   {"team":"enemies","kind":"creature","name":"Bob","totals":{"damage":90}}]}
                 """);
             }
+            if(path==endpoint+"/festival"){
+                festivalLookups++;
+                if(festivalFault){
+                    festivalFault=false;
+                    var unavailable=SelfTest.Json("{}");
+                    unavailable.StatusCode=System.Net.HttpStatusCode.ServiceUnavailable;
+                    return unavailable;
+                }
+                return SelfTest.Json(new JsonObject{["available"]=festivalAvailable}.ToJsonString());
+            }
+            if(path==endpoint&&body?.Str("action")=="festival")return SelfTest.Json(empty.ToJsonString());
             if(path==endpoint&&delay&&body==null){await late.Task;return SelfTest.Json(waiting.ToJsonString());}
             if(path==endpoint+"/catalogue")reads++;
             if(path=="/api/game/objectives/key-to-vault/claim"){
@@ -277,6 +299,42 @@ public sealed partial class MainWindow
             await Press("acceptRun");Capture("accepted");
             Check(posts.Last().Str("offerId")=="token"&&posts.Last().Str("action")=="accept"&&Find("acceptRun")==null,"consent once");
             status=empty;await Press("declineRun");Check(posts.Last().Str("action")=="decline","withdraw consent");
+            JsonNode Ready(int humans,bool leader=false,bool confirmed=false,string id="ticket")=>
+                JsonSerializer.SerializeToNode(new{queue=new{partySize=5,maximum=5,dungeon="[Test] Test Dungeon",queuedAt=now.AddSeconds(-22),
+                    readyCheck=new{id,leader,confirmed,ready=confirmed?humans:1,total=humans,role="damage",
+                        roles=humans==2?new[]{"damage","healer"}:new[]{"damage"}}}})!;
+            async Task Refresh(JsonNode value){status=value;session.Poll();await session.Pending;}
+            await Refresh(Ready(1,true,true));
+            Check(tradePrompt==null,"solo plus AI");
+            for(int humans=2;humans<=5;humans++){
+                var previousPosts=posts.Count;
+                await Refresh(Ready(humans,true,true));
+                Check(tradePrompt==null,"queue confirms leader");
+                await Refresh(Ready(humans));
+                Check(Find("confirmRole")!=null&&posts.Count==previousPosts,"explicit consent even for a single role");
+                if(humans==2){
+                    Capture("ready-check");
+                    await Press("close");await Refresh(Ready(humans));
+                    Check(tradePrompt==null&&posts.Count==previousPosts,"close defers without posting or reopening");
+                    await Press("leave");await Press("roleAlt");
+                    Capture("ready-healer");
+                    await Press("leaveParty");Capture("ready-leave");
+                    Check(posts.Count==previousPosts,"leave requires confirmation");
+                    await Press("confirmRole");
+                }
+                status=Ready(humans,false,true);
+                await Press("confirmRole");
+                Check(posts.Last().Str("action")=="ready"&&posts.Last().Str("readyCheckId")=="ticket"&&
+                    posts.Last().Str("role")==(humans==2?"healer":"damage")&&tradePrompt==null,"confirm role "+humans);
+                await Press("leave");await Press("role");await Press("confirmRole");
+                Check(posts.Last().Str("role")=="damage"&&posts.Last().Str("action")=="ready","edit while queued");
+            }
+            await Refresh(Ready(5));await Press("leaveParty");
+            await Refresh(Ready(5,id:"replacement"));
+            Check(Find("role")!=null,"stale leave warning dismissed on requeue");
+            await Press("leaveParty");status=empty;await Press("leaveParty");
+            Check(posts.Last().Str("action")=="declineReady"&&posts.Last().Str("readyCheckId")=="replacement"&&
+                posts.Last().At("role")==null&&tradePrompt==null,"withdraw just the responding player");
             catalogue["canQueue"]=false;await Board();Capture("member");await Press("role");await Press("preference");
             Check(posts.Last().Str("action")=="role"&&posts.Last().Str("role")=="tank","member preference");
             catalogue["dungeons"]=new JsonArray();await Board();Capture("locked");Check(Find("queue")==null,"locked list");
@@ -293,9 +351,23 @@ public sealed partial class MainWindow
             notice["activeEvent"]=outdoorEvent;
             session=finder=new(this,client,MyCharacterId,worldLifetime!.Token);
             api=client;assistantAccess=new(true,true);assistantSession="demo";partyState=new JsonObject{["party"]=null};
-            ActivateHudButton("social");Capture("menu");
+            ActivateHudButton("social");await session.FestivalLookup;Capture("menu");
+            Check(!MercButtons(hudMenu!).Any(b=>Equals(b.Tag,"Frostlight Festival")),"inactive festival hidden");
             Check(!MercButtons(hudMenu!).Any(b=>Equals(b.Tag,"World Bosses")),"boss shortcut removed from Social");
             CloseHudMenu();
+            festivalAvailable=true;
+            festivalFault=true;
+            ActivateHudButton("social");CloseHudMenu();await session.FestivalLookup;
+            Check(hudMenu==null,"late festival result does not reopen Social");
+            festivalFault=true;
+            var beforeLookup=festivalLookups;
+            ActivateHudButton("social");await session.FestivalLookup;Capture("festival");
+            Check(festivalLookups==beforeLookup+2,"solo Social recovers after a transient 503");
+            var shortcuts=MercButtons(hudMenu!).ToArray();
+            Check(shortcuts.Select(b=>b.Tag as string).SequenceEqual(new[]{"Friends","Guild","Party","Guild Hall","The Tavern","Frostlight Festival"}),"active festival order");
+            shortcuts.Last().RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));await session.Pending;
+            Check(hudMenu==null&&posts.Last().Str("action")=="festival"&&posts.Last().At("dungeonId")==null&&posts.Last().At("role")==null,"festival requests server-selected entry");
+            festivalAvailable=false;
             session.Notice();await session.Pending;UpdateSocialNotice();Capture("summon");
             notice["state"]="confirm";notice["readyCheckId"]="check-7";notice["readyCheckEndsAt"]=now.AddSeconds(28);
             session.Notice();await session.Pending;UpdateSocialNotice();Capture("review");
@@ -340,8 +412,36 @@ public sealed partial class MainWindow
             // Drive movement explicitly. The real 16 ms timer would consume the elapsed input interval.
             movementTimer.Stop();
             var room=indoor!;
+            // An existing floor actor should follow its party card, regardless of snapshot order.
+            partyState=JsonNode.Parse("""{"party":{"members":[{"characterId":"CASEY","displayName":"Casey","effectiveAppearance":{"helmetStyle":1000,"gearRightStyle":1000}}]}}""");
+            RenderPartyHud();
+            Check(room.DungeonGuestAppearance("Casey").Int("helmetStyle")==1000,"late equipped party outfit");
+            var remoteMember=partyState!.At("party").Rows("members").Single();
+            remoteMember["effectiveAppearance"]=new JsonObject{["helmetStyle"]=-1,["gearRightStyle"]=7};
+            RenderPartyHud();
+            Check(room.DungeonGuestAppearance("Casey").Int("helmetStyle")==-1,"unequip after entry");
+            var delta=Member("Casey",10900);
+            delta["appearance"]="invalid";
+            var rosterUpdate=new JsonObject{["members"]=new JsonArray(delta)};
+            room.ApplyDungeon(rosterUpdate);
+            Check(room.DungeonGuestAppearance("Casey").Int("gearRightStyle")==7,"legacy movement preserves gear");
+            delta["effectiveAppearance"]=new JsonObject{["helmetStyle"]=13};
+            room.ApplyDungeon(rosterUpdate);
+            Check(room.DungeonGuestAppearance("Casey").Int("helmetStyle")==13,"run equipment wins");
+            delta.AsObject().Remove("effectiveAppearance");
+            room.ApplyDungeon(rosterUpdate);
+            Check(room.DungeonGuestAppearance("Casey").Int("helmetStyle")==13,"movement delta keeps equipped look");
+            delta["effectiveAppearance"]=null;
+            delta["appearance"]=new JsonObject{["hairStyle"]=6};
+            room.ApplyDungeon(rosterUpdate);
+            Check(room.DungeonGuestAppearance("Casey").Int("gearRightStyle")==7,"fallback after projection withdrawn");
             partyState=new JsonObject{["party"]=new JsonObject{["members"]=arrival["assistants"]!.DeepClone()}};
             RenderPartyHud();Check(PartyHudMembers.Count()==3,"all initial AI cards");
+            Check(room.DungeonGuestAppearance("Casey").Int("hairStyle")==6,"departed party removes cached outfit");
+            delta["effectiveAppearance"]=new JsonObject{["helmetStyle"]=1000,["gearRightStyle"]=1000,["gearLeftStyle"]=1000,
+                ["bottomStyle"]=1002,["topStyle"]=1000,["glovesStyle"]=1000,["bootsStyle"]=1000};
+            room.ApplyDungeon(rosterUpdate);
+            Check(room.DungeonGuestAppearance("Casey").Int("glovesStyle")==1000,"custom outfit on existing floor actor");
             var firstPartyCard=(Canvas)partyHud!.Children[0];
             var firstAvatar=firstPartyCard.Children.OfType<AnimatedAvatar>().Single();
             await firstAvatar.PrimeAsync();
@@ -364,14 +464,25 @@ public sealed partial class MainWindow
             RenderPartyHud();
             await room.PrimeAsync();room.InvalidateVisual();Capture("arrival");
             Check(room.OnFloor("hire")&&room.OnFloor("remote")&&room.OnFloor("bot")&&room.OnFloor("Casey"),"starting roster");
-            runState["members"]=new JsonArray(Member("River",10700));
+            var visitor=Member("River",10700);
+            visitor["effectiveAppearance"]=new JsonObject{["helmetStyle"]=13,["gearRightStyle"]=7,["topStyle"]=16};
+            visitor["activeCosmeticCompanion"]=new JsonObject{["characterCompanionId"]="griffin",["displayName"]="Griffin",["visualAssetKey"]="pet.griffin"};
+            visitor["activeClassCompanion"]=new JsonObject{["classPetId"]="wolf",["displayName"]="Wolf",["visualAssetKey"]="enemy.wolf.gray"};
+            runState["members"]=new JsonArray(visitor);
             runState["activeHires"]=new JsonArray();
             run!.Command("state");await run.Pending;
             Check(posts.Last().Str("layoutSha256")==expected&&room.OnFloor("River")&&!room.OnFloor("hire")&&!room.OnFloor("remote")&&!room.OnFloor("Casey")&&room.OnFloor("bot"),"human priority and departed summoner");
+            runState["members"]=new JsonArray(Member("River",10700));
             runState.AsObject().Remove("activeHires");run.Command("state");await run.Pending;
             Check(!room.OnFloor("hire"),"delta reactivated hire");
             Check(PartyHudMembers.Single().Str("characterId")=="bot","stale party snapshot cannot restore parked cards");
             await room.PrimeAsync();room.InvalidateVisual();Capture("human");
+            Check(room.DungeonGuestAppearance("River").Int("gearRightStyle")==7&&room.DrawnPets>=2,
+                "unrelated adventurer keeps equipment and both pets through position-only updates");
+            var dismissed=Member("River",10700);
+            dismissed["activeClassCompanion"]=null;
+            dismissed["activeCosmeticCompanion"]=null;
+            room.ApplyDungeon(new JsonObject{["members"]=new JsonArray(dismissed)});
             var survey=JsonNode.Parse("""{"fog":true,"fogRadius":4,"sight":[[37,49,52]],"clearRooms":[[52,35,56,39]],"here":{"x":51,"y":37},"area":"The Crossing","music":"BONE_RISING","checkpoint":true,"warp":0,"seen":[[33,49,52],[34,47,54],[35,46,56],[36,46,56],[37,45,56],[38,46,56],[39,46,56],[40,47,54],[41,49,52]],"markers":[{"kind":4,"id":"gate","name":"Portcullis","cell":{"x":52,"y":37},"use":true,"blocked":true,"amount":0,"style":"Portcullis"},{"kind":7,"id":"travel","name":"Cavern","use":true,"cell":{"x":51,"y":38}},{"kind":6,"id":"camp","name":"Camp","cell":{"x":50,"y":37}}]}""")!;
             var contacts=survey["markers"]!.AsArray();
             contacts.Add(JsonNode.Parse("""{"kind":10,"cell":{"x":47,"y":35},"id":"ore","radar":{"resourceDefinitionId":"copper_ore_vein","objectiveTarget":true}}"""));
@@ -379,17 +490,19 @@ public sealed partial class MainWindow
             contacts.Add(JsonNode.Parse("""{"kind":10,"cell":{"x":54,"y":36},"id":"not-learned"}"""));
             contacts.Add(JsonNode.Parse("""{"kind":10,"cell":{"x":52,"y":31},"id":"fog","radar":{"resourceDefinitionId":"wild_herb_patch"}}"""));
             contacts.Add(JsonNode.Parse("""{"kind":10,"cell":{"x":54,"y":37},"id":"locked","locked":true,"radar":{"resourceDefinitionId":"wild_herb_patch"}}"""));
+            contacts.Add(JsonNode.Parse("""{"kind":7,"route":true,"cell":{"x":54,"y":35},"id":"forest","name":"To Frostlight Forest","use":false}"""));
             runState["exploration"]=survey;
             run.Command("state");await run.Pending;
             Check(run.Map.Seen(51,37)&&!run.Map.Seen(51,30)&&!run.Map.Allowed(new Point(10500,-7500))&&run.Map.Track=="music_mausoleum","fog, music and closed door");
             var radarItems=run.Map.HarvestContacts().ToList();
-            Check(radarItems.Count==2&&radarItems[0].Focus&&radarItems[0].Icon=="fantasy_rocks_tall_01"&&
-                radarItems[1].Icon=="hud_gui_resource_leaf","radar uses only visible unlocked professions");
+            Check(radarItems.Count==2&&radarItems[0].Focus&&radarItems[0].Icon=="resource_node_ore"&&
+                radarItems[1].Icon=="resource_node_herb","radar uses only visible unlocked professions");
             var oreNode=contacts[3]!;
             var oreContact=oreNode["radar"]!.DeepClone();
             oreNode.AsObject().Remove("radar");oreNode["opening"]=true;oreNode["remaining"]=600000;
             run.Command("state");await run.Pending;
-            Check(run.Map.HarvestContacts().Single().Icon=="hud_gui_resource_leaf","hide depleted node without countdown");
+            Check(!run.Map.Markers.Any(m=>m.Str("id")=="ore"),"consumed resource removed from drawing and hit testing");
+            Check(run.Map.HarvestContacts().Single().Icon=="resource_node_herb","hide depleted node without countdown");
             room.InvalidateVisual();Capture("harvest-wait");
             oreNode["opening"]=false;
             run.Command("state");await run.Pending;
@@ -404,6 +517,8 @@ public sealed partial class MainWindow
                 button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             }
             LocationClick("Map · The Crossing");
+            Check(run.Map.Route(run.Map.Markers.Single(m=>m.Str("id")=="forest"))&&
+                !run.Map.Route(run.Map.Markers.Single(m=>m.Str("id")=="travel")),"only linked routes get signs");
             Check(run.Map.Expanded,"expanded map");room.InvalidateVisual();Capture("map");
             ActivateHudButton("location");LocationClick("Minimap");
             ActivateHudButton("location");LocationClick("Use · Portcullis");await run.Pending;
@@ -416,6 +531,21 @@ public sealed partial class MainWindow
             Check(posts.Last().Str("targetId")=="travel"&&run.Map.Survey.Int("warp")==1,"warp acknowledged");
             ActivateHudButton("location");LocationClick("Return to checkpoint");await run.Pending;
             Check(posts.Last().Str("action")=="checkpoint","checkpoint");
+            room.InvalidateVisual();LayoutMerc();room.UpdateLayout();
+            var signCamera=room.Scene!.WorldCamera(room.Local.DisplayLocation,room.ActualWidth,room.ActualHeight);
+            var forest=run.Map.Markers.Single(m=>m.Str("id")=="forest");
+            var routePoint=signCamera.Screen(run.Map.Anchor(forest));
+            var routeBox=run.Map.RouteLabel(forest,routePoint,signCamera.Scale*run.Map.Tile);
+            var routeClick=room.Scene.ToDisplay(new Point(routePoint.X,routeBox.Y+11));
+            var beforeRoute=posts.Count;
+            room.RoomClick(routeClick);
+            Check(posts.Count==beforeRoute,"out-of-range linked route cannot travel");
+            contacts.Last()!["use"]=true;
+            run.Command("state");await run.Pending;
+            room.InvalidateVisual();LayoutMerc();room.UpdateLayout();
+            room.RoomClick(routeClick);await run.Pending;
+            Check(posts.Last().Str("targetId")=="forest"&&posts.Last().Str("action")=="use","click visible route label to travel");
+            contacts.Last()!["use"]=false;
             survey["markers"]=JsonNode.Parse("""[{"kind":9,"id":"cache","name":"Chest","cell":{"x":52,"y":37},"use":true},{"kind":10,"id":"fern","name":"Fern","cell":{"x":50,"y":37},"use":true},{"kind":11,"id":"captive","name":"Scout","cell":{"x":51,"y":38},"use":true}]""");
             survey["reward"]=JsonNode.Parse("""{"done":1,"total":3}""");
             run.Command("state");await run.Pending;
@@ -520,6 +650,70 @@ public sealed partial class MainWindow
             Check(posts.Last().Str("targetId")=="captive","pickup reuses scoped use action");
             runState.AsObject().Remove("exploration");run.Command("state");await run.Pending;
             var npc=run.Map.Objects.Single(n=>n.Int("kind")==1);
+            var previousName=npc.Str("name");
+            npc["name"]="Merry";
+            runState["market"]=JsonNode.Parse("""{"canTrade":true,"text":"Choose a Frostlight decoration."}""");
+            room.SelectDungeon!(npc);await run.Pending;
+            Button ShopControl(string tag){
+                LayoutMerc();
+                var buttons=descendants(panelHosts["NPC"]).OfType<Button>().ToList();
+                return buttons.FirstOrDefault(b=>Equals(b.Tag,tag))??
+                    throw new InvalidOperationException("Missing "+tag+" in "+string.Join(",",buttons.Select(b=>b.Tag)));
+            }
+            void ShopPress(string tag){
+                var control=ShopControl(tag);
+                Check(control.IsEnabled,"enabled "+tag);
+                control.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent,control));
+            }
+            var shop=JsonNode.Parse("""{"tokenBalance":20,"canSell":false,"notice":"","offers":[{"itemDefinitionId":"item.home.furniture.frostlight_gifts","displayName":"Wrapped Gifts","description":"Decorate your home.","currencyType":"Tokens","rarity":"common","unitPrice":10,"offerVersionToken":"winter:order:gifts:17:token","maximumPurchaseQuantity":1,"grantedQuantity":1},{"itemDefinitionId":"item.home.furniture.frostlight_tree","displayName":"Frostlight Tree","currencyType":"Tokens","unitPrice":40,"offerVersionToken":"winter:order:tree:17:token","maximumPurchaseQuantity":1}]}""")!;
+            shop["npcDefinitionId"]=npc.Str("contentId");
+            runState["market"]!["catalogue"]=shop;
+            ShopPress("npc.shop");await run.Pending;
+            Check(posts.Last().Str("marketChoice")=="winter:shop","normal NPC service opens seasonal catalogue");
+            Capture("market");
+            ShopPress("npc.row.0.runtime.1");
+            Check(!ShopControl("npc.confirm").IsEnabled,"unaffordable token order blocked");
+            ShopPress("npc.back");
+            ShopPress("npc.row.0.runtime.0");Capture("market-review");
+            shop["tokenBalance"]=10;shop["notice"]="Enjoy your Wrapped Gifts!";
+            ShopPress("npc.confirm");await run.Pending;
+            Check(posts.Last().Str("marketChoice")=="winter:order:gifts:17:token"&&posts.Last().Str("action")=="talk","seasonal trade uses quoted order in current instance");
+            Check(descendants(panelHosts["NPC"]).OfType<TextBlock>().Any(t=>t.Text.Contains("10 Frostlight Tokens")),"refreshed token balance");
+            ClosePanel("NPC");runState.AsObject().Remove("market");
+            var originalNpc=npc.Str("contentId");
+            npc["name"]="Nell Snowcap";npc["contentId"]=DungeonRun.MarshalId;
+            run.Map.Content[DungeonRun.MarshalId]=JsonNode.Parse("""{"role":"Snowball Marshal","description":"Nell runs the snowball fights at the Frostlight Snowgrounds.","greeting":"Mind your head! Last round, a snowball knocked the star clean off my hat. Fancy a game? I can show you the ropes.","enabled":true,"appearance":{"schemaVersion":2,"hairStyle":18,"beardStyle":-1,"eyesStyle":4,"browStyle":5,"mouthStyle":6,"eyewearStyle":-1,"topStyle":1000,"bottomStyle":1002,"glovesStyle":1000,"bootsStyle":1000,"helmetStyle":-1,"backStyle":-1,"gearRightStyle":-1,"gearLeftStyle":-1,"skinColor":"#E7AC82","hairColor":"#A73D26","beardColor":"#FFFBF4","browColor":"#702C20"},"shop":[],"quests":[],"entryDialogueId":"","dialogue":[],"id":"adventure.frostlight_bellrunner.nell","name":"Nell Snowcap"}""")!;
+            runState["arenaAvailable"]=true;
+            api=client;
+            async Task MarshalChoice(int index){
+                LayoutMerc();
+                var choices=descendants(panelHosts["NPC"]).OfType<Button>().Where(b=>Equals(b.Tag,"npc.choice.0")).ToList();
+                Check(choices.Count>index,"marshal choice "+index);
+                choices[index].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent,choices[index]));
+                await run.Pending;
+                Check(posts.Last().Str("action")=="talk"&&posts.Last().At("marketChoice")==null&&posts.Last().At("guideChoice")==null,
+                    "marshal uses ordinary talk");
+            }
+            room.SelectDungeon!(npc);await run.Pending;
+            Check(!RoomMenu(room).Any(row=>row.Item1=="Snowball Fight"),"no Dungeon shortcut");
+            LayoutMerc();foreach(var face in avatars(panelHosts["NPC"]))await face.PrimeAsync();
+            Capture("marshal");
+            await MarshalChoice(0);Capture("snowball");
+            await MarshalChoice(0);Capture("rules");
+            await MarshalChoice(0);Capture("points");
+            await MarshalChoice(0);Capture("modes");
+            await MarshalChoice(1);
+            runState["arenaAvailable"]=false;
+            await MarshalChoice(1);
+            Check(arena==null&&panels.ContainsKey("NPC"),"closure while speaking blocks matchmaking");
+            Capture("closed-games");
+            ClosePanel("NPC");runState["arenaAvailable"]=true;
+            room.SelectDungeon!(npc);await run.Pending;
+            await MarshalChoice(0);await MarshalChoice(1);
+            Check(arena!=null&&!panels.ContainsKey("NPC"),"marshal opens queue");
+            Capture("marshal-queue");arena!.Close();api=oldApi;
+            npc["name"]=previousName;npc["contentId"]=originalNpc;
+            run.Map.Content.Remove(DungeonRun.MarshalId);runState.AsObject().Remove("arenaAvailable");
             runState["quest"]=JsonNode.Parse("""{"id":"hunt","name":"Find Bob","description":"Defeat Bob in the dungeon.","offerNpcId":"phil_hartman","required":1,"progress":0}""");
             room.SelectDungeon!(npc);await run.Pending;
             LayoutMerc();foreach(var face in avatars(panelHosts["NPC"]))await face.PrimeAsync();
@@ -562,6 +756,22 @@ public sealed partial class MainWindow
             ClosePanel("NPC");
             Marker("turned-in","none");
             var creature=run.Map.Objects.First(n=>n.Int("kind")==0);
+            int fixedLevel=creature.Int("level");
+            var wolf=creature.Str("id");
+            void ProjectEnemy(int viewer,int locked){
+                var snapshot=new JsonObject{["adventureTags"]=locked==0?new JsonObject():new JsonObject{[wolf]=locked}};
+                if(viewer>0)snapshot["adventureLevels"]=new JsonObject{[wolf]=viewer};
+                room.ApplyDungeon(snapshot);
+            }
+            ProjectEnemy(48,0);
+            Check(creature.Int("level")==48&&!creature.Bool("adventureAssist"),"personal adventure projection");
+            ProjectEnemy(0,2);
+            Check(creature.Int("level")==2&&creature.Bool("adventureAssist"),"first player locks the fight");
+            room.SelectDungeon!(creature);Capture("assist");await Press("positive");await run.Pending;
+            Check(posts.Last().Str("action")=="assist"&&posts.Last().Str("targetId")==wolf,"assist an existing fight");
+            ProjectEnemy(0,0);
+            Check(creature.Int("level")==48&&!creature.Bool("adventureAssist"),"restore after combat");
+            ProjectEnemy(fixedLevel,0);
             room.SelectDungeon!(creature);Capture("engage");await Press("positive");await run.Pending;
             Check(posts.Last().Str("action")=="engage"&&posts.Last().Str("targetId")==creature.Str("id"),"engage");
             api=client;

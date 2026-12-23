@@ -1,3 +1,4 @@
+using IRLMMO.Visuals;
 using System.IO;
 using System.Globalization;
 using System.Text.Json.Nodes;
@@ -14,6 +15,26 @@ internal sealed partial class CreatureSprites(Action? changed=null) : IDisposabl
     readonly Dictionary<string,JsonNode> definitions = ReadDefinitions(Path.Combine("creatures","creature_visual_catalog.json"));
     readonly Dictionary<string,JsonNode> baked = ReadDefinitions(Path.Combine("creature-spine-frames","index.json"));
     readonly Dictionary<string,BitmapSource[]> frames = new();
+    readonly Dictionary<string,(ActorEffect effect,ActorPainter painter)?> painters = new();
+    void DrawWithEffect(DrawingContext dc,BitmapSource frame,Rect destination,JsonNode definition,bool active)
+    {
+        (ActorEffect effect,ActorPainter painter)? entry=null;
+        if(active && CosmeticDisplay.Mode!=3 && definition.At("actorEffect") is {} settings){
+            string key=definition.Str("visualAssetKey");
+            if(!painters.TryGetValue(key,out entry)){
+                var effect=ActorEffect.Read(settings);
+                painters[key]=entry=effect==null || effect.Kind=="trail"?null:(effect,new ActorPainter(effect));
+            }
+        }
+        double zoom=definition.Int("sizePercent",100)*.01;
+        if(zoom!=1){
+            var foot=definition.Num("footAnchorRatio",.88);
+            destination=new Rect(destination.X+destination.Width*(1-zoom)/2,destination.Y+destination.Height*foot*(1-zoom),destination.Width*zoom,destination.Height*zoom);
+        }
+        if(entry is {} back)back.painter.Layer(dc,destination,Environment.TickCount64,true,CosmeticDisplay.Mode==2);
+        dc.DrawImage(frame,destination);
+        if(entry is {} front)front.painter.Layer(dc,destination,Environment.TickCount64,false,CosmeticDisplay.Mode==2);
+    }
     readonly LinkedList<string> recentlyUsed=new();
     bool Cached(string key,out BitmapSource[] crop){
         if(!frames.TryGetValue(key,out crop!))return false;
@@ -40,7 +61,7 @@ internal sealed partial class CreatureSprites(Action? changed=null) : IDisposabl
     static Dictionary<string,JsonNode> ReadDefinitions(string relative)
     {
         var result=new Dictionary<string,JsonNode>();
-        try {var catalog=JsonNode.Parse(ClientData.Text(relative));foreach(var entry in catalog.Rows("entries"))result[entry.Str("visualAssetKey")]=entry;}catch(IOException){}
+        try {var catalog=MaterialSwap.Expand(JsonNode.Parse(ClientData.Text(relative))!.AsObject());foreach(var entry in catalog.Rows("entries"))result[entry.Str("visualAssetKey")]=entry;}catch(IOException){}
         return result;
     }
     // Same alias as Android CompanionMapView; retain the API identity/name.
@@ -54,7 +75,7 @@ internal sealed partial class CreatureSprites(Action? changed=null) : IDisposabl
     JsonNode? FrameDefinition(string key,JsonNode definition)=>definition.Str("renderer") switch
     {
         "sprite_sheet"=>definition,
-        "spine"=>baked.GetValueOrDefault(key),
+        "spine"=>baked.GetValueOrDefault(definition.Str("variantOf",key)),
         _=>null
     };
     internal IReadOnlyList<string> SpineKeys=>definitions.Where(p=>p.Value.Str("renderer")=="spine").Select(p=>p.Key).ToArray();
@@ -90,8 +111,9 @@ internal sealed partial class CreatureSprites(Action? changed=null) : IDisposabl
             var crop=await Task.Run(()=>{
                 using var stream=ActorArchive.OpenImage(root,path);var image=UiCatalog.Decode(stream);
                 var result=new BitmapSource[count];
+                var materials=MaterialSwap.Parse(definition.At("materials"));
                 var converted=new FormatConvertedBitmap(image,PixelFormats.Bgra32,null,0);
-                for(int i=0;i<count;i++){var pixels=new byte[checked(fw*fh*4)];converted.CopyPixels(new Int32Rect(i%columns*fw,i/columns*fh,fw,fh),pixels,fw*4,0);if(measure)visible.Union(VisiblePixels(pixels,fw,fh));var frame=BitmapSource.Create(fw,fh,96,96,PixelFormats.Bgra32,null,pixels,fw*4);frame.Freeze();result[i]=frame;}
+                for(int i=0;i<count;i++){var pixels=new byte[checked(fw*fh*4)];converted.CopyPixels(new Int32Rect(i%columns*fw,i/columns*fh,fw,fh),pixels,fw*4,0);if(materials.Length>0)MaterialSwap.Apply(pixels,materials);if(measure)visible.Union(VisiblePixels(pixels,fw,fh));var frame=BitmapSource.Create(fw,fh,96,96,PixelFormats.Bgra32,null,pixels,fw*4);frame.Freeze();result[i]=frame;}
                 return result;
             });
             if(disposed)return false;
@@ -117,6 +139,11 @@ internal sealed partial class CreatureSprites(Action? changed=null) : IDisposabl
         var frameDef=FrameDefinition(key,definition);
         if(death==null&&actor.Creature?.LifeState=="defeated")return false;
         var animation=death!=null?"dead":(actor.Moving||actor.Creature?.Animation=="walk")&&frameDef.At("animations").At("walk")!=null?"walk":"idle";
+        long now=Environment.TickCount64;
+        string flourish=actor.Kind=="class_pet"?"attack":"emote";
+        var extra=frameDef.At("animations").At(flourish);
+        if(animation=="idle"&&!actor.PetDown&&actor.Flourish>0&&extra!=null&&
+            now-actor.Flourish<extra.Num("durationMs",1000))animation=flourish;
         var anim=frameDef.At("animations").At(animation);if(anim==null)return false;
         if(!Cached(key+":"+animation,out var crop))
         {
@@ -128,8 +155,8 @@ internal sealed partial class CreatureSprites(Action? changed=null) : IDisposabl
             }else anim=frameDef.At("animations").At("idle");
         }
         double cycle=Math.Max(100,anim.Num("durationMs",1000));
-        long now=Environment.TickCount64;
-        int ix=actor.PetDown?0:death?.Frame(now,crop.Length)??(int)(now%cycle/cycle*crop.Length);
+        long sample=animation==flourish&&anim==extra?Math.Max(0,now-actor.Flourish):now;
+        int ix=actor.PetDown?0:death?.Frame(now,crop.Length)??(int)(sample%cycle/cycle*crop.Length);
         if(ix<0)return false;
         double size=Size(actor,definition)*(actor.Creature?.EventScale??1);var imageFrame=crop[ix];
         double w=size,h=size;double ratio=imageFrame.Width/(double)imageFrame.Height;
@@ -137,7 +164,7 @@ internal sealed partial class CreatureSprites(Action? changed=null) : IDisposabl
         bool flip=actor.FacingRight!=(definition.Str("defaultFacing")=="right");
         if(actor.PetDown)dc.PushOpacity(.36);else if(death!=null)dc.PushOpacity(.82);
         if(flip)dc.PushTransform(new ScaleTransform(-1,1,p.X,p.Y));
-        dc.DrawImage(imageFrame,new Rect(p.X-w/2,p.Y-h*definition.Num("footAnchorRatio",.88),w,h));
+        DrawWithEffect(dc,imageFrame,new Rect(p.X-w/2,p.Y-h*definition.Num("footAnchorRatio",.88),w,h),definition,!actor.PetDown && death==null);
         if(flip)dc.Pop();
         if(death!=null||actor.PetDown)dc.Pop();
         return true;
@@ -171,7 +198,7 @@ internal sealed partial class CreatureSprites(Action? changed=null) : IDisposabl
             double side=Math.Min(252,.93*Math.Min(viewport.Width/bounds.Width,viewport.Height/bounds.Height));
             destination=new Rect(center.X-(bounds.Left+bounds.Right)*side/2,center.Y-(bounds.Top+bounds.Bottom)*side/2,side,side);
         }
-        dc.DrawImage(frame,destination);
+        DrawWithEffect(dc,frame,destination,definition,animation!="dead");
         if(flip)dc.Pop();return true;
     }
     public void DrawPetNameplate(DrawingContext dc,WorldActor actor,Point p,double dpi,double zoom=1)

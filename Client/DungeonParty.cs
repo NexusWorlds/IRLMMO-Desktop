@@ -72,9 +72,55 @@ internal sealed partial class IndoorView
     HashSet<string>? activeHires;
     internal IEnumerable<string> AssistantIds=>followers.Keys;
     internal bool OnFloor(string id)=>followers.ContainsKey(id)||guests.ContainsKey(id);
+    readonly Dictionary<string,JsonObject> partyLooks=new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string,DungeonMemberLook> runLooks=new(StringComparer.OrdinalIgnoreCase);
+    internal JsonNode? DungeonGuestAppearance(string id)=>guests.TryGetValue(id,out var actor)?actor.Appearance:null;
+    internal void SyncDungeonLooks(JsonNode? snapshot){
+        partyLooks.Clear();
+        foreach(var m in snapshot.At("party").Rows("members")){
+            if(m.Str("characterId")==""||m.Str("memberKind").Equals("party_assistant",StringComparison.OrdinalIgnoreCase))continue;
+            if(m.At("effectiveAppearance") is JsonObject {Count:>0} outfit)
+                partyLooks[m.Str("characterId")]=outfit;
+        }
+        foreach(var (id,g) in guests)
+            if(runLooks.TryGetValue(id,out var look))g.SetOutfit(look.Resolve(partyLooks.GetValueOrDefault(id)));
+    }
+
+    // Old servers send a JSON string containing only the base outfit. Position updates can omit either field.
+    sealed class DungeonMemberLook {
+        JsonObject basic=new();
+        JsonObject? effective;
+        string? previousBase,previousEffective;
+        static JsonObject? Read(JsonNode? value,ref string? previous){
+            if(value is JsonObject obj){previous=null;return obj.Count>0?obj:null;}
+            if(value is not JsonValue scalar||!scalar.TryGetValue<string>(out var json)||json==previous)return null;
+            previous=json;
+            try{return JsonNode.Parse(json) is JsonObject {Count:>0} look?look:null;}
+            catch(System.Text.Json.JsonException){return null;}
+        }
+        internal void Update(JsonNode member){
+            basic=Read(member.At("appearance"),ref previousBase)??basic;
+            if(member is not JsonObject row||!row.TryGetPropertyValue("effectiveAppearance",out var value))return;
+            if(value==null){effective=null;previousEffective=null;}
+            else effective=Read(value,ref previousEffective)??effective;
+        }
+        internal JsonObject Resolve(JsonObject? party)=>effective??party??basic;
+    }
     internal void ResetTrails(){trails.Clear();roomTracks.Clear();}
     internal void ApplyDungeon(JsonNode state,bool partyFromRun=true){
         var map=Scene!.Dungeon!;
+        if(state.At("adventureTags") is JsonObject tags){
+            var levels=state.At("adventureLevels");
+            foreach(var placement in map.Objects){
+                if(placement.Int("kind")!=0)continue;
+                var key=placement.Str("id");
+                int level=levels.Int(key),locked=tags.Int(key);
+                if(level>0)placement["adventureBase"]=level;
+                level=locked>0?locked:placement.Int("adventureBase",placement.Int("level"));
+                if(level!=placement.Int("level"))placement["level"]=level;
+                if(placement.Bool("adventureAssist")!=(locked>0))placement["adventureAssist"]=locked>0;
+            }
+        }
         if(state is JsonObject row&&row.ContainsKey("quest")){
             var quest=state.At("quest");
             questNpc=quest.Str("id")==""?"":quest.Str("offerNpcId");
@@ -95,20 +141,22 @@ internal sealed partial class IndoorView
                 string id=member.Str("characterId");
                 if(id==""||id==Local.Character||!seen.Add(id))continue;
                 var pos=IndoorMovement.Position(member);
-                if(!guests.TryGetValue(id,out var g)||g.Name!=member.Str("name")){
-                    JsonNode? look=null;
-                    try{look=JsonNode.Parse(member.Str("appearance","{}"));}catch(System.Text.Json.JsonException){}
-                    guests[id]=g=new(id,member.Str("name"),look??new JsonObject(),pos);
-                }
+                if(!runLooks.TryGetValue(id,out var look))runLooks[id]=look=new();
+                look.Update(member);
+                var outfit=look.Resolve(partyLooks.GetValueOrDefault(id));
+                if(!guests.TryGetValue(id,out var g)||g.Name!=member.Str("name"))
+                    guests[id]=g=new(id,member.Str("name"),outfit,pos);
+                else g.SetOutfit(outfit);
                 g.Cosmetic=RoomPet(member,false,g.Cosmetic);
                 g.ClassPet=RoomPet(member,true,g.ClassPet);
-                facings[id]=member.Num("facingDegrees");
+                facings[id]=member.Num("facingDegrees",facings.GetValueOrDefault(id));
                 g.Right=facings[id] is >=0 and <180;
                 if(g.To!=pos){g.From=(pos-g.To).Length>210?pos:g.At(Environment.TickCount64);g.To=pos;g.Changed=Environment.TickCount64;}
             }
-            foreach(var id in guests.Keys.Except(seen).ToArray()){guests.Remove(id);trails.Remove(id);facings.Remove(id);}
+            foreach(var id in guests.Keys.Except(seen).ToArray()){guests.Remove(id);runLooks.Remove(id);trails.Remove(id);facings.Remove(id);}
         }
-        facings[Local.Character]=state.Num("facingDegrees",Local.Left?180:0);
+        // SyncParty also calls this method with an assistant-only delta.
+        facings[Local.Character]=state.Num("facingDegrees",facings.GetValueOrDefault(Local.Character,Local.Left?180:0));
         ProjectParty(Environment.TickCount64);
         InvalidateVisual();
     }
@@ -136,7 +184,6 @@ internal sealed partial class IndoorView
                 trail.Observe(lead,facings.GetValueOrDefault(group.Key));
             }
             int i=0;
-            FollowerTrack? previous=null;
             foreach(var m in group){
                 string id=m.Str("characterId");
                 if(guests.ContainsKey(id)||!present.Add(id))continue;
@@ -146,16 +193,18 @@ internal sealed partial class IndoorView
                 // Roster changes take effect immediately. Position after reserving players and pets.
                 if(space==null)continue;
                 if(!roomTracks.TryGetValue(id,out var track)||track.Owner!=group.Key)
-                    roomTracks[id]=track=new FollowerTrack(id,group.Key,0,FollowerTuning.Assistant);
-                var fallback=trail!=null?room.Logical(trail.At(i++,group.Count())):origin;
-                var foot=track.FollowParty(origin,moving,right,previous,g.Name,space,now,room.ClearPath,fallback);
-                previous=track;
+                    roomTracks[id]=track=new FollowerTrack(id,group.Key,0);
+                var fallback=trail!=null?room.Logical(trail.At(i,group.Count())):origin;
+                var foot=track.FollowParty(origin,moving,right,i++,g.Name,space,now,room.ClearPath,fallback,
+                    -facings.GetValueOrDefault(group.Key,right?0:180)*Math.PI/180,roomGroups.ForOwner(group.Key,now));
+                g.IsFollower=true;
                 var pos=room.ToRoom(foot);
                 if(track.Placement.Walking(now))g.Changed=now;
                 g.Right=track.Right;
                 g.From=g.To=pos;
             }
         }
+        space?.FitBadges(now);
         foreach(string id in followers.Keys.Where(k=>!present.Contains(k)).ToArray()){
             followers.Remove(id);roomTracks.Remove(id);
         }
@@ -164,22 +213,32 @@ internal sealed partial class IndoorView
     internal Action<JsonNode>? SelectDungeon;
     readonly List<(Rect Area,JsonNode Spawn)> dungeonTargets=[];
     void DrawDungeon(DrawingContext dc,DungeonMap map,IndoorScene.Projection camera){
-        map.Draw(dc,camera,VisualTreeHelper.GetDpi(this).PixelsPerDip * (Scene?.WorldZoom??1));
+        map.Draw(dc,camera,VisualTreeHelper.GetDpi(this).PixelsPerDip * (Scene?.WorldZoom??1),catalog);
         dungeonTargets.Clear();
+        if(map.Project.Claim is {} claim)dungeonTargets.Add((map.Project.ParcelHit,new JsonObject{["id"]="@gift:"+claim}));
+        if(!map.Project.Hit.IsEmpty)dungeonTargets.Add((map.Project.Hit,new JsonObject{["id"]="@community"}));
         foreach(var n in map.Objects.Where(n=>n.Int("kind") is 0 or 1)){
             var id=n.Str("id");
-            if(!map.Seen(n.At("cell").Int("x"),n.At("cell").Int("y"))||map.Defeated.Contains(id)||!map.Content.TryGetValue(n.Str("contentId"),out var record))continue;
+            var (cellX,cellY)=map.ActorCell(n);
+            var patrol=map.Patrols.GetValueOrDefault(id);
+            if(!map.Seen(cellX,cellY)||map.Defeated.Contains(id)||!map.Content.TryGetValue(n.Str("contentId"),out var record))continue;
             Point foot=camera.Screen(map.Anchor(n));
             bool npc=n.Int("kind")==1;
             double scale=npc?1:Math.Clamp(n.Num("scale",1),.1,10);
             if(foot.X < -160*scale||foot.X>camera.Width+160*scale||foot.Y < -80||foot.Y>camera.Height+160*scale)continue;
             if(npc){
                 if(!dungeonNpcs.TryGetValue(id,out var g))dungeonNpcs[id]=g=new(id,n.Str("name"),record.At("appearance")??new JsonObject(),map.Anchor(n));
-                if(!g.Pending&&Environment.TickCount64-g.LastFrame>500)_=g.Refresh(false);
+                long clock=Environment.TickCount64;
+                bool moving=patrol?.Moving(clock)==true;
+                bool flip=patrol?.Right==true&&n.At("walkPath")!=null;
+                if(patrol!=null)g.To=map.Anchor(n);
+                if(!g.Pending&&clock-g.LastFrame>(moving?50:500))_=g.Refresh(moving);
+                if(flip)dc.PushTransform(new ScaleTransform(-1,1,foot.X,foot.Y));
                 if(g.Frame!=null)dc.DrawImage(g.Frame,new Rect(foot.X-80,foot.Y-144*.82,160,144));
+                if(flip)dc.Pop();
             }else{
                 dc.PushTransform(new ScaleTransform(scale,scale,foot.X,foot.Y));
-                var creature=new WorldActor(n.Str("name"),default,"creature",id,VisualAssetKey:record.Str("visualAssetKey"),Level:n.Int("level"),
+                var creature=new WorldActor(n.Str("name"),default,"creature",id,FacingRight:patrol?.Right==true,Moving:patrol?.Moving(Environment.TickCount64)==true,VisualAssetKey:record.Str("visualAssetKey"),Level:n.Int("level"),
                     Creature:new(n.Bool("interactable"),map.Tile/100.0,"",false,n.Int("startsAs") switch{2=>"hostile",1=>"neutral",_=>"passive"}));
                 labels.DrawActorVisual(dc,creature,foot);
                 dc.Pop();
@@ -187,6 +246,9 @@ internal sealed partial class IndoorView
             }
             if(npc){
                 var plateTop=foot.Y-64;
+                if(patrol!=null&&patrol.Line.Length>0&&Environment.TickCount64<patrol.SpokeAt+5000)
+                    WorldMap.PaintSpeech(dc,patrol.Line,foot,plateTop-12,Environment.TickCount64,patrol.SpokeAt,patrol.SpokeAt+5000,
+                        VisualTreeHelper.GetDpi(this).PixelsPerDip,camera.Width,camera.Height);
                 dc.PushTransform(IndoorScene.LabelTransform(IndoorScene.DungeonZoom,foot.X,plateTop+22));
                 labels.NameplateText(dc,n.Str("name"),foot.X,plateTop,id);
                 dc.Pop();
@@ -198,13 +260,14 @@ internal sealed partial class IndoorView
         double size=map.Tile*camera.Scale;
         foreach(var m in map.Markers){
             int kind=m.Int("kind");
-            if(kind is <9 or >11 || m.Bool("opening"))continue;
+            if(((kind is <9 or >11) && !map.Route(m)) || m.Bool("opening"))continue;
             var cell=m.At("cell");
             int x=cell.Int("x"),y=cell.Int("y");
             if(!map.Seen(x,y))continue;
             double scale=kind==11?DungeonMap.DisplayScale(m,size):1;
             double radius=Math.Max(14,size*.53*Math.Min(1.4,scale));
             var center=new Point(origin.X+(x+.5)*size,origin.Y+(y+m.Num("verticalOffsetTiles")+1-scale/2)*size);
+            if(kind==7)dungeonTargets.Add((map.RouteLabel(m,center,size),m));
             dungeonTargets.Add((new Rect(center.X-radius,center.Y-radius,2*radius,2*radius),m));
         }
     }
@@ -225,6 +288,7 @@ internal sealed partial class IndoorView
             if(staff.ContainsKey(g.Id)){DrawStaff(dc,g,q,now);continue;}
             if(roomTracks.TryGetValue(g.Id,out var track)){
                 var member=assistants.First(m=>m.Str("characterId")==g.Id);
+                if(!track.Placement.Visible)continue;
                 bool overhead=track.Placement.Overhead;
                 var stack=FollowerSpace.Badge(q,0,overhead);
                 if(zoom!=1)dc.PushTransform(IndoorScene.LabelTransform(zoom,q.X,overhead?stack.Bottom:stack.Top));

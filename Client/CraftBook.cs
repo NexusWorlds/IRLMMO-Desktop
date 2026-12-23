@@ -27,6 +27,7 @@ internal sealed class CraftBook(JsonNode data)
         return match.Success?[match.Groups[1].Value]:[];
     }
     static (int,string) Category(string profession,string id,string label){
+        if(id is "frostlight_garland" or "frostlight_bell_wreath" or "frostlight_stockings" or "frostlight_lights")return (-1,"Festival Decorations");
         bool Ends(string s)=>id.EndsWith("_"+s)||label.EndsWith(" "+s);
         bool Matches(string s)=>id.Contains(s.Replace(' ','_'))||label.Contains(s);
         bool Any(string suffixes,string phrases)=>suffixes.Split(' ').Any(s=>id.EndsWith("_"+s))||phrases.Split(' ').Any(s=>label.Contains(" "+s.Replace('_',' ')));

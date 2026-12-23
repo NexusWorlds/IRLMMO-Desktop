@@ -13,9 +13,11 @@ internal sealed partial class DungeonMap
 {
     internal const string Plan="staff_test_dungeon";
     internal readonly string Hash,Name;
+    internal readonly bool FestivalVillage;
     internal readonly Rect Bounds;
     internal readonly int Tile;
     internal readonly JsonNode[] Objects;
+    readonly HashSet<string> routes=[];
     internal readonly Dictionary<string,JsonNode> Content;
     readonly Dictionary<(int,int),List<string>> blockers=[];
     readonly HashSet<(int,int)> floor=[];
@@ -26,11 +28,35 @@ internal sealed partial class DungeonMap
         (dx,dy,sprite)=>doorwayTiles.GetValueOrDefault((x+dx,y+dy,sprite)),autoAlign);
     readonly long start=Environment.TickCount64;
     internal HashSet<string> Open=[],Defeated=[];
-    sealed record Sprite(double X,double Y,BitmapSource[] Frames,int Period,bool Wall);
-    internal Point Anchor(JsonNode n)=>new((n.At("cell").Int("x")+.5)*Tile,-(n.At("cell").Int("y")+.5+n.Num("verticalOffsetTiles"))*Tile);
+    sealed record Sprite(double X,double Y,BitmapSource[] Frames,int Period,bool Wall,bool Breakable);
+    internal Point Anchor(JsonNode n)=>Patrols.GetValueOrDefault(n.Str("id"))?.Position(Environment.TickCount64) is {} p
+        ?new((p.X+.5)*Tile,-(p.Y+.5+n.Num("verticalOffsetTiles"))*Tile):new((n.At("cell").Int("x")+.5)*Tile,-(n.At("cell").Int("y")+.5+n.Num("verticalOffsetTiles"))*Tile);
     static (int X,int Y) Cell(JsonNode n)=>(n.At("cell").Int("x"),n.At("cell").Int("y"));
     internal static string BundledHash()=>ClientData.Text("test_dungeon/layout.sha256");
-    internal DungeonMap(JsonNode? package){
+    internal static DungeonMap Activity(string layout,DungeonMap? village,byte[]? fixtureSheet=null){
+        if(layout.Length is <1 or >48000)throw new InvalidDataException("Missing activity map.");
+        using var encoded=new MemoryStream(Convert.FromBase64String(layout));
+        using var gzip=new System.IO.Compression.GZipStream(encoded,System.IO.Compression.CompressionMode.Decompress);
+        using var raw=new MemoryStream();
+        var buffer=new byte[8192];
+        int count;
+        while((count=gzip.Read(buffer))>0){
+            if(raw.Length+count>2097152)throw new InvalidDataException("Oversized map.");
+            raw.Write(buffer,0,count);
+        }
+        var layoutJson=Encoding.UTF8.GetString(raw.ToArray());
+        var package=new JsonObject{["dungeonJson"]=layoutJson,["linkedContentJson"]="{\"definitions\":[]}"};
+        if(fixtureSheet!=null){
+            var asset=JsonNode.Parse(layoutJson).Rows("assets").Single();
+            if(!string.Equals(Convert.ToHexString(SHA256.HashData(fixtureSheet)),asset.Str("sha256"),StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Wrong activity fixture atlas.");
+            package["assets"]=new JsonObject{[asset.Str("file")]=Convert.ToBase64String(fixtureSheet)};
+        }
+        var map=new DungeonMap(package,village);
+        if(map.Bounds.Width!=map.Tile*32 || map.Bounds.Height!=map.Tile*24)throw new InvalidDataException("Invalid activity bounds.");
+        return map;
+    }
+    internal DungeonMap(JsonNode? package,DungeonMap? village=null){
         var bytes=package==null?ClientData.Bytes("test_dungeon/dungeon.json"):
             Encoding.UTF8.GetBytes(package.Str("dungeonJson").Replace("\r\n","\n").Replace("\n","\r\n"));
         Hash=package==null?BundledHash():Convert.ToHexStringLower(SHA256.HashData(bytes));
@@ -38,12 +64,17 @@ internal sealed partial class DungeonMap
         var map=definition.At("dungeon")??throw new InvalidDataException("No dungeon layout.");
         var linked=package==null?ClientData.Text("test_dungeon/linked-content.json"):package.Str("linkedContentJson");
         Content=JsonNode.Parse(linked).Rows("definitions").ToDictionary(n=>n.Str("id"),n=>n.At("record")!);
+        FestivalVillage=map.Str("id")=="frostlight_bellrunner";
         Name=map.Str("name","Dungeon");
         Tile=checked((int)Math.Round(map.Num("metersPerTile")*100,MidpointRounding.AwayFromZero));
         if(Tile<=0||map.Int("width")<=0||map.Int("height")<=0)throw new InvalidDataException("Invalid dungeon geometry.");
         Bounds=new(0,-(double)map.Int("height")*Tile,(double)map.Int("width")*Tile,(double)map.Int("height")*Tile);
         
         foreach(var a in definition.Rows("assets")){
+            if(village!=null){
+                atlases[a.Str("id")]=village.atlases[a.Str("id")];
+                continue;
+            }
             string file=a.Str("file");
             using var stream=new MemoryStream(package==null?MediaArchive.Read("test_dungeon/assets/"+Path.GetFileName(file)):Convert.FromBase64String(package.At("assets").Str(file)));
             // Dynamic markers can first crop this sheet on the UI thread. A frozen
@@ -54,7 +85,7 @@ internal sealed partial class DungeonMap
             atlases[a.Str("id")]=(image,a.Int("tileWidth"),a.Int("tileHeight"),a.Int("columns"));
         }
         
-        void Add(JsonNode n,string asset,string key,double x,double y){
+        void Add(JsonNode n,string asset,string key,double x,double y,bool breakable=false){
             if(!atlases.TryGetValue(asset,out var a))return;
             BitmapSource Frame(int index){
                 if(cache.TryGetValue((asset,index),out var image))return image;
@@ -63,7 +94,7 @@ internal sealed partial class DungeonMap
             }
             var animation=n.At("animation");
             BitmapSource[] frames=animation.At("frames") is JsonArray list&&list.Count>0?list.Select(v=>Frame(v!.GetValue<int>())).ToArray():[Frame(n.Int(key))];
-            sprites.Add(new(x,y,frames,Math.Max(1,animation.Int("frameMilliseconds")),key=="index" && n.Int("layer")==1));
+            sprites.Add(new(x,y,frames,Math.Max(1,animation.Int("frameMilliseconds")),key=="index" && n.Int("layer")==1,breakable));
         }
         var tiles=map.Rows("tiles").OrderBy(n=>n.Int("layer") switch{0=>0,3=>1,4=>n.Bool("shadowOverWalls")?4:2,1=>3,_=>5}).ToArray();
         foreach(var n in tiles){
@@ -82,6 +113,9 @@ internal sealed partial class DungeonMap
             if(!group.Any(n=>n.Int("layer") is >=1 and <=3&&Blocks(n)))floor.Add(group.Key);
         }
         Objects=map.Rows("objects").ToArray();
+        foreach(var route in Objects.Where(m=>m.Int("kind")==7 && !m.At("passage").Bool("automatic") &&
+                !string.IsNullOrWhiteSpace(m.At("passage").Str("toMap"))))
+            routes.Add(route.Str("id"));
         foreach(var obj in Objects){
             var (x,y)=Cell(obj);
             foreach(var part in obj.Rows("spriteTiles").DefaultIfEmpty(obj)){
@@ -91,35 +125,40 @@ internal sealed partial class DungeonMap
                     if(!blockers.TryGetValue(cell,out var ids))blockers[cell]=ids=[];
                     ids.Add(obj.Str("id"));
                 }
-                if(obj.Int("kind")==5)Add(part,obj.Str("assetId"),part==obj?"spriteIndex":"index",cell.Item1,cell.Item2+obj.Num("verticalOffsetTiles"));
+                if(obj.Int("kind")==5)Add(part,obj.Str("assetId"),part==obj?"spriteIndex":"index",cell.Item1,cell.Item2+obj.Num("verticalOffsetTiles"),obj.Str("arenaRole")=="wall");
             }
         }
     }
     bool Clear(double x,double y){
         var cell=((int)Math.Floor(x/Tile),(int)Math.Floor(-y/Tile));
-        return !closed.Contains(cell)&&floor.Contains(cell)&&(!blockers.TryGetValue(cell,out var ids)||ids.All(Open.Contains));
+        return !Project.Blocks(cell.Item1,cell.Item2)&&!closed.Contains(cell)&&floor.Contains(cell)&&(!blockers.TryGetValue(cell,out var ids)||ids.All(Open.Contains));
     }
     internal bool Allowed(Point p)=>Clear(p.X-30,p.Y-30)&&Clear(p.X-30,p.Y+30)&&Clear(p.X+30,p.Y-30)&&Clear(p.X+30,p.Y+30);
     internal static double PixelEdge(double start,double index,double tile,double pixelsPerUnit) =>
         Math.Round((start+index*tile)*pixelsPerUnit)/pixelsPerUnit;
-    internal void Draw(DrawingContext dc,IndoorScene.Projection camera,double pixelsPerUnit=1){
-        long elapsed=Environment.TickCount64-start;
+    internal void Draw(DrawingContext dc,IndoorScene.Projection camera,double pixelsPerUnit=1,UiCatalog? catalog=null){
         var origin=camera.Screen(default);double size=Tile*camera.Scale;
+        DrawTerrain(dc,origin,size,camera.Width,camera.Height,pixelsPerUnit);
+        Project.World(dc,origin,size);
+        veil.Draw(dc,origin,size,camera.Width,camera.Height);
+        DrawMarkers(dc,origin,size,catalog);
+    }
+    internal void DrawTerrain(DrawingContext dc,Point origin,double size,double width,double height,double pixelsPerUnit,int[]? hp=null){
+        long elapsed=Environment.TickCount64-start;
         var terrain=new DrawingGroup();
         RenderOptions.SetEdgeMode(terrain,EdgeMode.Aliased);
         RenderOptions.SetBitmapScalingMode(terrain,BitmapScalingMode.NearestNeighbor);
         using(var tiles=terrain.Open()){
             foreach(var s in sprites){
                 double x=origin.X+s.X*size,y=origin.Y+s.Y*size;
-                if(x+size<0||y+size<0||x>camera.Width||y>camera.Height||!ShowTile((int)s.X,(int)s.Y,s.Wall))continue;
+                if(x+size<0||y+size<0||x>width||y>height)continue;
+                if(hp==null?!ShowTile((int)s.X,(int)s.Y,s.Wall):s.Breakable&&hp[(int)s.X+32*(int)s.Y]==0)continue;
                 var topLeft=new Point(PixelEdge(origin.X,s.X,size,pixelsPerUnit),PixelEdge(origin.Y,s.Y,size,pixelsPerUnit));
                 var bottomRight=new Point(PixelEdge(origin.X,s.X+1,size,pixelsPerUnit),PixelEdge(origin.Y,s.Y+1,size,pixelsPerUnit));
                 tiles.DrawImage(s.Frames[elapsed/s.Period%s.Frames.Length],new Rect(topLeft,bottomRight));
             }
         }
         dc.DrawDrawing(terrain);
-        veil.Draw(dc,origin,size,camera.Width,camera.Height);
-        DrawMarkers(dc,origin,size);
     }
 }
 

@@ -33,7 +33,17 @@ internal static class SpineAvatar
         foreach(var slot in sheet.Rows("equipment").OrderBy(x=>x.Int("displayOrder")))
             if(slot.At("item").At("avatarOverrides") is JsonObject overrides)
                 foreach(var pair in overrides)
-                    if(ranges.TryGetValue(pair.Key,out var range)&&int.TryParse(pair.Value?.ToString(),out int value)&&value>=range.min&&value<range.exclusiveMax)result[pair.Key]=value;
+                    if(ranges.TryGetValue(pair.Key,out var range)&&int.TryParse(pair.Value?.ToString(),out int value)&&(value>=range.min&&value<range.exclusiveMax || value is >=1000 and <2000))
+                    {
+                        result[pair.Key]=value;
+                        var visuals=result["equipmentVisuals"] as JsonObject;
+                        visuals?.Remove(pair.Key);
+                        if(overrides["equipmentVisuals"] is JsonObject effects && effects[pair.Key] is JsonObject profile)
+                        {
+                            if(visuals==null)result["equipmentVisuals"]=visuals=new JsonObject();
+                            visuals[pair.Key]=profile.DeepClone();
+                        }
+                    }
         return result;
     }
     public static JsonNode PreviewAppearance => JsonNode.Parse("""{"hairStyle":4,"topStyle":3,"bottomStyle":2,"bootsStyle":2,"gearRightStyle":0,"gearLeftStyle":0,"hairColor":"#6A432A"}""")!;
@@ -47,7 +57,7 @@ internal static class SpineAvatar
         var p=Process.Start(start)??throw new InvalidOperationException("Spine runtime could not start");
         p.ErrorDataReceived+=(_,e)=>{if(e.Data!=null)error=e.Data;};p.BeginErrorReadLine();return p;
     }
-    public static async Task<BitmapSource?> FrameAsync(string key,JsonNode appearance,string animation,bool facing,int w,int h,string mode="map",bool npc=false,bool skipIfBusy=false,string actionKey="",bool loop=true)
+    public static async Task<BitmapSource?> FrameAsync(string key,JsonNode appearance,string animation,bool facing,int w,int h,string mode="map",bool npc=false,bool skipIfBusy=false,string actionKey="",bool loop=true,bool remote=false)
     {
         if(skipIfBusy){if(!gate.Wait(0))return null;}else await gate.WaitAsync().ConfigureAwait(false);
         try{
@@ -56,7 +66,7 @@ internal static class SpineAvatar
                 Stop();process=Start(selected);rendererPacks=selected;
             }
             var p=process;bool portrait=mode=="portrait",sheet=mode is "sheet" or "equipment",combat=mode.StartsWith("combat");
-            var req=new {key,appearance,animation,actionKey,loop,facing,w,h,scale=portrait||sheet?1:combat?(mode=="combat-compact"?.6475:.77):MapScale,y=portrait||sheet?0:combat?(mode=="combat-compact"?9:7):15,bx=portrait?-84:sheet?-150:-150,by=portrait?50:-25,bw=portrait?168:300,bh=portrait?168:270};
+            var req=new {key,appearance,budget=CosmeticDisplay.Budget(remote||key.Contains(":player:",StringComparison.Ordinal),combat),animation,actionKey,loop,facing,w,h,scale=portrait||sheet?1:combat?(mode=="combat-compact"?.6475:.77):MapScale,y=portrait||sheet?0:combat?(mode=="combat-compact"?9:7):15,bx=portrait?-84:sheet?-150:-150,by=portrait?50:-25,bw=portrait?168:300,bh=portrait?168:270};
             using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(12));
             await p.StandardInput.WriteLineAsync(JsonSerializer.Serialize(req).AsMemory(),timeout.Token).ConfigureAwait(false);
             await p.StandardInput.FlushAsync(timeout.Token).ConfigureAwait(false);

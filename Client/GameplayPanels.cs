@@ -116,7 +116,7 @@ public sealed partial class MainWindow
     {
         // Reuse the Android editor's original square icon and count badge; omit
         // bag caption/slot number so only the miniature dragged item is shown.
-        var ui=PanelUi("Inventory");var item=(payload as ItemDrag)?.Item;
+        var ui=PanelUi("Inventory");var item=(payload as ItemDrag)?.Item??(payload as DonationDrag)?.Item;
         var ability=(payload as AbilityDrag)?.Ability;
         ui.Images["inventory.cell.icon"]=item!=null?ItemArt("Inventory",item):AbilityPresentation.Icon(catalog,ability);
         ui.Hidden.UnionWith(new[]{"cellCaption","cellFlag","cellEmpty"});

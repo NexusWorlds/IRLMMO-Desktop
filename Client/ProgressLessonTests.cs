@@ -57,6 +57,13 @@ public sealed partial class MainWindow
             Verify(!labels.Any(s=>s.Contains("SECRET"))&&labels.Contains("Hidden achievement")&&labels.Contains("1 of 2 achievements completed")&&
                 labels.Contains("23 / 50")&&labels.Contains("13,725 Gold"),"masking and row values");
             TutorialParts(host).OfType<ScrollViewer>().First().ScrollToEnd();Capture("progress-awards");
+            Click(host,"events");Capture("journal-empty");Click(host,"back");
+            var archive=data.DeepClone();
+            foreach(var (key,title,value) in new[]{("spirit","Spirit • Bell keeper",521),("pieces","Decorations",5),("gifts","Gifts",3),("goal","Community",97),("rank","Final rank",2),("guild","Final guild rank",1)})
+                archive["characterStatistics"]!.AsArray().Add(new JsonObject{["key"]="event.winter.2026.live."+key,["name"]=title,["category"]="Event Journal • The Frostlight Festival 2026",["value"]=value});
+            DrawProgress(archive);Click(host,"events");Capture("journal");
+            Verify(TutorialParts(host).OfType<TextBlock>().Any(t=>t.Text.Contains("Final rank #2")),"archived ranks");
+            Click(host,"back");DrawProgress(data);
             Click(host,"accountStats");Capture("progress-account");
             Verify(accountProgress&&TutorialParts(host).OfType<TextBlock>().Any(t=>t.Text=="12,456 XP"),"scope");
             TutorialParts(host).OfType<ScrollViewer>().First().ScrollToEnd();Capture("progress-account-awards");

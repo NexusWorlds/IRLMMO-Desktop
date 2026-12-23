@@ -65,6 +65,7 @@ public sealed partial class MainWindow
         void Tab(bool account){if(accountProgress==account)return;accountProgress=account;DrawProgress(data);}
         ui.Actions["ui.close"]=()=>ClosePanel("Progress");
         ui.Actions["ui.characterStats"]=()=>Tab(false);ui.Actions["ui.accountStats"]=()=>Tab(true);
+        ui.Actions["ui.events"]=()=>DrawProgress(data,"Event Journal");
         ui.Actions["ui.about"]=()=>DrawProgress(data,"About progress");
         ui.Actions["ui.back"]=()=>DrawProgress(data);
         ui.Actions["ui.retry"]=ui.Actions["ui.refresh"]=()=>_=LoadProgress();
@@ -73,7 +74,7 @@ public sealed partial class MainWindow
         ui.Values["ui.timeNote"]="Time Played counts while you're signed in with a selected character and the game is visible. Idle lock-screen/background messaging time is excluded.";
         ui.Values["ui.awardsNote"]="Some achievements are recognition-only and do not mint Gold, XP, or items. Others send rewards to Mail. Account rewards go to the adventurer who unlocks them.";
         var rows=new List<JsonNode>();
-        if(data!=null&&state==null){
+        if(data!=null&&(state==null||state=="Event Journal")){
             var visible=awards.Count(n=>!LifetimeProgress.Hidden(n));var earned=awards.Count(n=>n.Bool("isCompleted"));
             ui.Values["ui.owner"]=accountProgress?"Account":LifetimeProgress.FieldText(data,"characterName","Adventurer");
             ui.Values["ui.total"]=$"{earned} of {visible} achievements completed";
@@ -100,6 +101,21 @@ public sealed partial class MainWindow
                 MeasureProgressRow(row,scope,list);
                 rows.Add(row);
             }
+            if(scene=="Event Journal"){
+                Add("back");
+                var entries=stats.Where(s=>s.Str("key").StartsWith("event.")).GroupBy(s=>s.Str("key")[..s.Str("key").LastIndexOf('.')]).ToArray();
+                if(entries.Length==0)Add("noEvents");
+                foreach(var group in entries){
+                    JsonNode? Field(string key)=>group.FirstOrDefault(x=>x.Str("key").EndsWith("."+key,StringComparison.Ordinal));
+                    string[] metrics=["spirit","pieces","gifts","goal"];
+                    string Metric(string key)=>key switch{"goal"=>"Community "+Field(key).Long("value")+"%","pieces"=>Field(key).Long("value")+" decorations",
+                        "spirit"=>Field(key).Long("value")+" Spirit",_=>Field(key).Long("value")+" gifts"};
+                    var places=new[]{"rank","guild"}.Select(Field).OfType<JsonNode>().Select(x=>x.Str("name")+" #"+x.Long("value"));
+                    Add("memory",null,("edition",group.First().Str("category").Split(" • ",2).Last()),("honor",Field("spirit").Str("name").Split(" • ").Last()),
+                        ("deeds",string.Join("   •   ",metrics.Where(k=>Field(k)!=null).Select(Metric))),("places",string.Join("   •   ",places)));
+                }
+            }else{
+            stats=stats.Where(x=>!x.Str("key").StartsWith("event.")).ToArray();
             bool statDone=false,awardDone=false;
             foreach(string role in templates.Keys)switch(role){
                 case "statistics":case "category":case "noStats":
@@ -125,6 +141,7 @@ public sealed partial class MainWindow
                 case "synced" when ui.Values["ui.synced"]=="":break;
                 case "summary":Add(role,(double)earned/Math.Max(1,visible));break;
                 default:Add(role);break;
+            }
             }
         }else rows.AddRange(templates.Values);
         ui.Collections["ui.list"]=()=>rows;

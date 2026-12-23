@@ -9,6 +9,7 @@ namespace IRLMMO.Desktop;
 internal sealed record BossMapMarker(JsonNode Event,GeoPoint Site,DateTimeOffset Clock,double Radius,int? Health,int Max)
 {
     internal double Age=>DateTimeOffset.TryParse(Event.Str("ritualStartedAt"),out var start)?(Clock-start).TotalSeconds:double.PositiveInfinity;
+    internal bool Frost=>Event.At("boss").Str("key")=="kragthorn";
     internal bool Cinder=>Event.At("boss").Str("key")=="cinderback";
     internal static GeoPoint At(GeoPoint site,Vector offset)=>new(
         Math.Clamp(site.Latitude+offset.Y/111195,-90,90),
@@ -48,7 +49,7 @@ internal sealed partial class WorldMap
         double seconds=DateTimeOffset.TryParse(m.Event.Str("closesAt"),out var end)?Math.Ceiling((end-m.Clock).TotalSeconds):0;
         if(seconds>0){
             if(progress<1){
-                var glow=Ink(m.Cinder?"#D7FF8B3D":"#8293CACE");
+                var glow=Ink(m.Frost?"#DE7EEAFF":m.Cinder?"#D7FF8B3D":"#8293CACE");
                 dc.PushOpacity(1-progress);
                 for(int i=0;i<18;i++){
                     double a=i*Math.Tau/18,spread=18+72*progress,size=m.Cinder?2+i%3:6+i%4;

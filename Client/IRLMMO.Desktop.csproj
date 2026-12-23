@@ -6,7 +6,8 @@
     <PlatformTarget>x64</PlatformTarget>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.0.120</Version>
+    <Version>0.0.166</Version>
+    <ApplicationIcon>IRLMMO.ico</ApplicationIcon>
     <AssemblyName>IRLMMO.Desktop</AssemblyName>
     <RootNamespace>IRLMMO.Desktop</RootNamespace>
     <!-- Local builds verify the same signed feed without access to the signing directory. -->
@@ -14,6 +15,9 @@
     <DesktopVerificationKey Condition="'$(DesktopReleaseKey)' != ''">$(DesktopReleaseKey)</DesktopVerificationKey>
   </PropertyGroup>
   <ItemGroup>
+    <Resource Include="IRLMMO.ico" />
+    <None Update="arena-rules.test.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+    <None Include="../../IRLMMO.GameEditor/art/Frostlight/Frostlight@64x64.png" Link="arena-test.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
     <EmbeddedResource Include="dungeon_gates.png;dungeon_details.png" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(DesktopVerificationKey)" LogicalName="DesktopRelease.pem" />
     <None Include="../ReleaseTool/manifest-0.0.93.test.json" Link="manifest-0.0.93.test.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />

@@ -8,6 +8,7 @@ public sealed partial class MainWindow
     private Canvas? hudBar; private FrameworkElement? hudMenu;
     private void BuildSharedHudBar(){hudBar=new Canvas();hud!.Children.Add(hudBar);}
     internal static (string Title,string Icon) LocationDestination(IndoorView? view)=>view switch {
+        {Scene.Dungeon:not null}=>("Dungeon","hud_gui_location"),
         {Tavern:true}=>("Tavern","fantasy_building_tavern_red_01"),
         {Hall:true}=>("Hall","guild_hall_castle_v1"),
         {Cottage:true}=> (view.Owner?"Home":"Inside","hud_gui_home"),
@@ -51,19 +52,25 @@ public sealed partial class MainWindow
         };
         if(name=="system"&&procedural!=null)
             choices=[choices[0],..procedural.Menu(),..choices.Skip(1)];
-        if(name=="social"&&run==null&&indoor is not {Tavern:true}&&tavernUnlocked)
-            choices=[..choices.Take(2),("Teleport to Tavern","fantasy_building_tavern_red_01",()=>_=TravelRoom(true)),..choices.Skip(2)];
         if(name=="social"&&run==null&&indoor?.Hall!=true&&(preview||CanEnterHall(guildState,MyCharacterId)))
-            choices=[..choices.Take(2),("Enter Guild Hall","guild_hall_castle_v1",()=>_=TravelRoom(true,hall:true)),..choices.Skip(2)];
+            choices=[..choices,("Guild Hall","guild_hall_castle_v1",()=>_=TravelRoom(true,hall:true))];
+        if(name=="social"&&run==null&&indoor is not {Tavern:true}&&tavernUnlocked)
+            choices=[..choices,("The Tavern","fantasy_building_tavern_red_01",()=>_=TravelRoom(true))];
         ShowHudChoices(name,choices);
+        if(name=="social"&&hudMenu is ScrollViewer origin&&finder is {} session)
+            session.CheckFestival(()=>hudMenu==origin,()=>{
+                if(hudMenu!=origin)return;
+                CloseHudMenu(false);
+                ShowHudChoices(name,[..choices,("Frostlight Festival","festival",session.EnterFestival)],false);
+            });
     }
     void DungeonLeaveMenu(Action leave)=>ShowHudChoices("system",[
         ("Keep Dungeon Attempt","hud_gui_location",()=>{}),
         ("Lose Completion Eligibility \u00b7 Leave","hud_gui_location",leave)
     ]);
-    void ShowHudChoices(string name,(string Title,string Icon,Action Run)[] choices){
+    void ShowHudChoices(string name,(string Title,string Icon,Action Run)[] choices,bool play=true){
         if(choices.Length==0||hud==null)return;
-        audio.Play("OPEN");
+        if(play)audio.Play("OPEN");
         const string worldDoc="WorldHud.editor.json";
         var social=name=="social";
         var doc=social?SocialDoc:worldDoc;
@@ -75,7 +82,7 @@ public sealed partial class MainWindow
             var row=rows[i];
             var ui=new SharedUi(catalog,doc,"Phone",social?"Social menu":row.Str("when"));
             ui.Values[social?"shortcutTitle"+i:"hud_title_"+i]=title;
-            ui.Images[social?"shortcutArt"+i:"hud_art_"+i]=art=="preferences"?SettingsIcon():catalog.Graphic(worldDoc,art)??catalog.Art(art);
+            ui.Images[social?"shortcutArt"+i:"hud_art_"+i]=art=="preferences"?SettingsIcon():art=="festival"?catalog.Graphic(SocialDoc,art):catalog.Graphic(worldDoc,art)??catalog.Art(art);
             var button=new Button{Tag=title,Content=ui.Build(row,stack.Width,row.Num("h",50)),HorizontalContentAlignment=HorizontalAlignment.Stretch,
                 VerticalContentAlignment=VerticalAlignment.Stretch,Padding=new Thickness(0),BorderThickness=new Thickness(0),
                 Margin=new Thickness(0,i==0?0:row.Num("y",4),0,0),Template=SharedUi.RowTemplate()};

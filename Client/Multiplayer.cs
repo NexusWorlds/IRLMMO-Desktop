@@ -7,6 +7,7 @@ namespace IRLMMO.Desktop;
 public sealed partial class MainWindow
 {
     private (string Id,string Appearance,string Equipment,JsonNode? Social)? remotePolicy;
+    private int remoteInspectionRevision;
     private long nextNotice;
     private bool partySync;
     private void RequestPartySync(){
@@ -37,23 +38,43 @@ public sealed partial class MainWindow
         ClearSocialNotice();dismissedNotices.Clear();
     }
     private async Task InspectSocialAsync(WorldActor actor){
+        int revision=++remoteInspectionRevision;
         remotePolicy=null;
         if(preview||worldLifetime==null||actor.AppearanceVersion==""||actor.EquipmentVersion=="")return;
         var ct=worldLifetime.Token;
+        JsonNode? social;
         try{
             var result=await new ActorInteractionApi(api!).InspectAsync(actor,ct);
-            if(ct.IsCancellationRequested||map?.IsSelectedPlayer(actor.Id)!=true||map.FindActor("player",actor.Id) is not {} now||now.AppearanceVersion!=actor.AppearanceVersion||now.EquipmentVersion!=actor.EquipmentVersion)return;
-            remotePolicy=(actor.Id,actor.AppearanceVersion,actor.EquipmentVersion,result.At("social"));map.InvalidateVisual();
-        }catch(Exception){/* Inspect and Social remain reachable on a failed capability refresh. */}
+            social=result.At("social");
+        }catch(OperationCanceledException){return;}
+        catch(Exception ex){social=InspectionFallback(ex);}
+        if(ct.IsCancellationRequested||revision!=remoteInspectionRevision||map?.IsSelectedPlayer(actor.Id)!=true||map.FindActor("player",actor.Id) is not {} now||now.AppearanceVersion!=actor.AppearanceVersion||now.EquipmentVersion!=actor.EquipmentVersion)return;
+        remotePolicy=(actor.Id,actor.AppearanceVersion,actor.EquipmentVersion,social);
+        map.InvalidateVisual();
+    }
+    private static JsonNode? InspectionFallback(Exception ex)=>
+        ex is ApiException apiError && (int)apiError.Status is >=500 and <=599 && apiError.Code!="session_revoked"
+            ? null : new JsonObject{["canInviteToParty"]=false};
+    private bool CanInviteNearby(WorldActor actor,JsonNode? permissions){
+        string id=actor.Id;
+        bool Match(JsonNode n)=>id.Equals(n.Str("characterId"),StringComparison.OrdinalIgnoreCase);
+        if(string.IsNullOrWhiteSpace(id)||id.Equals(MyCharacterId,StringComparison.OrdinalIgnoreCase)||
+            permissions.Bool("isBlockedByViewer")||socialState.Rows("blocks").Any(Match))return false;
+        // A missing inspection hint lets the invitation endpoint decide. Keep explicit denials.
+        var permitted=permissions.At("canInviteToParty")!=null ? permissions.Bool("canInviteToParty") : actor.PartyInvite;
+        if(permitted==false)return false;
+        var party=partyState.At("party");
+        if(party!=null&&(!party.Bool("canInvite")||party.Rows("members").Any(Match)||
+            party.Rows("members").Count(m=>!m.Str("memberKind").Equals("party_assistant",StringComparison.OrdinalIgnoreCase))>=party.Int("maximumMembers",5)))return false;
+        return !partyState.Rows("outgoingInvites").Any(n=>id.Equals(n.Str("recipientCharacterId"),StringComparison.OrdinalIgnoreCase));
     }
     private string ActiveWorldClass=>sheet.At("currentClass").Str("classId",character.Str("currentClassId",sheet.At("currentClass").Str("className"))).ToLowerInvariant();
     private IReadOnlyList<MapAction> RemoteActions(WorldActor a){
         var permissions=remotePolicy is {} p&&p.Id==a.Id&&p.Appearance==a.AppearanceVersion&&p.Equipment==a.EquipmentVersion?p.Social:null;
-        List<MapAction> actions=[new("inspect","Inspect",a.AppearanceVersion!=""&&a.EquipmentVersion!=""),new("social","Social",true)];
+        List<MapAction> actions=[new("inspect","Inspect",a.AppearanceVersion!=""&&a.EquipmentVersion!="")];
+        if(CanInviteNearby(a,permissions))actions.Add(new("party_invite","Invite to Party",!socialBusy));
+        actions.Add(new("social","Social",true));
         if(permissions.Bool("canTradeNow"))actions.Add(new("trade","Trade",!trade.Open&&!tradeWriting));
-        var party=partyState.At("party");
-        if((party==null||party.Bool("canInvite"))&&(permissions==null?a.PartyInvite:permissions.Bool("canInviteToParty")))
-            actions.Add(new("party_invite",party==null?"Create & Invite":"Invite Party",!socialBusy));
         if(guildState.At("capabilities").Bool("canInvite")&&(permissions==null?a.GuildInvite:permissions.Bool("canInviteToGuild")))
             actions.Add(new("guild_invite","Invite Guild",!guildBusy));
         if(a.Ghost&&map?.Spectral==false&&a.Id!=MyCharacterId){

@@ -33,6 +33,39 @@ internal static class SelfTest
     {
         var tests = new List<string>();
         ClientData.Test(Check);
+        await SeasonTests.Run(Check);
+        var decor=JsonNode.Parse(MediaArchive.Read("furniture/catalog.json")).Rows("entries").ToArray();
+        Check(decor.Length>=38&&decor.All(row=>FurnitureArt.Image(row.Str("id")) is { IsFrozen:true }),"permanent furniture art pages decode");
+        Check(FurnitureArt.Find("item.home.furniture.woven_rug")==null&&FurnitureArt.Find("item.home.fixture.mailbox")==null,"original rug and fixture art preserved");
+        Check(new[]{"simple_chair","simple_table","simple_bed","wardrobe","weapons_rack","jewelry_stand"}.All(key=>
+            new[]{0,90,180,270}.Select(angle=>FurnitureArt.Image("item.home.furniture."+key,angle)).Where(image=>image!=null).Distinct().Count()==4),
+            "six original furniture designs have four decoded views");
+        Check(FurnitureArt.Find("item.home.furniture.simple_bed").Bool("swapAxes"),"bed length follows the pillow");
+        foreach(var run in FurnitureArt.Runs("home_shell_expanded_cottage_v1").DistinctBy(r=>r.Angle)){
+            foreach(var suffix in new[]{"lights","icicles","garland"}){
+                var id="item.home.furniture.frostlight_"+suffix;
+                var art=FurnitureArt.Find(id);
+                var plane=run.Plane(id);
+                var size=run.Size(id,art.Int("width"),art.Int("depth"));
+                Check(run.Side==0?plane.IsIdentity:plane.M11==0&&plane.M12*run.Side<0&&plane.M21*run.Side>0&&plane.M22>0&&
+                    size.Width<size.Height&&size.Height<=art.Int("width")+1&&run.Plane(id+"_blue")==plane,
+                    "Wall string and pick bounds "+suffix+" "+run.Angle);
+            }
+        }
+        Check(FurnitureArt.Find("item.home.furniture.frostlight_lights").Int("liftCm")==115&&
+            FurnitureArt.Find("item.home.furniture.rug_runner").Str("rotation")=="rotate","wall height and flat rug rotation");
+        Check(FurnitureArt.Facing(new JsonObject{["rotation"]="directional"},-90)==3,"directional furniture wraps negative rotation");
+        Check(FurnitureArt.Find("item.home.furniture.frostlight_tree_grand").Str("scope")=="guild","guild scale Frostlight tree available all year");
+        var lampLight=new JsonObject{["glow"]="firelight"};
+        Check(FurnitureArt.GlowAlpha(lampLight,0)==135,"unmodified furniture keeps original brightness");
+        lampLight["brightnessPercent"]=0;
+        Check(FurnitureArt.GlowAlpha(lampLight,942)==0,"off suppresses the glow even at peak pulse");
+        lampLight["brightnessPercent"]=50;
+        Check(FurnitureArt.GlowAlpha(lampLight,0)==67,"half strength matches Android");
+        lampLight["brightnessPercent"]=200;
+        Check(FurnitureArt.GlowAlpha(lampLight,942)==255,"bright pulse cannot wrap");
+        lampLight["glow"]="none";
+        Check(FurnitureArt.GlowAlpha(lampLight,0)==0,"brightness alone cannot add a light");
         ActorArchive.Test(Check);
         await UpdaterTests.Run(Check);
         await EventContinuityTests.Run(Check);
@@ -84,6 +117,12 @@ internal static class SelfTest
         Check(CombatApi.EngineLabel(hunterFight,hunterPlayer).StartsWith("Wolf 80%")&&!CombatApi.EngineLabel(hunterFight,hunterPlayer).Contains("0 / 0"),"Hunter engine HUD shows companion health and orders instead of a zero resource pool");
         Check(CombatApi.PetMenu("hunter_pet_commands")&&CombatApi.PetCommands(hunterFight,hunterPlayer,DemoData.HunterAbilities).Contains("hunter_pack_ward"),"Hunter Pet Commands is a local command tray with learned abilities");
         Check(CombatView.ActorLayout(1,666,false)==(170d,208d,0d,18d,false)&&CombatView.ActorLayout(5,666,true).Compact,"combat native Android actor row placement and compact packing");
+        Check(CombatView.EffectBounds(false,true,160,124,false)==new Rect(0,1,20,123)
+            &&CombatView.EffectBounds(false,false,190,208,false)==new Rect(0,86,30,122)
+            &&CombatView.EffectBounds(true,true,190,124,false)==new Rect(160,2,28,122),
+            "compact statuses align to the nameplate, full and enemy rows have independent anchors");
+        Check(CombatView.EffectBounds(false,true,160,144,true).Bottom==94,
+            "companion is clear of the compact effect stack");
         Check(CombatApi.CooldownRemaining(hunterPlayer,"hunter_take_the_gap",DateTimeOffset.UtcNow)>0&&catalog.EffectGraphic("opening_exposed")!=null,"server cooldown and original Android combat status icon");
         var time=DateTimeOffset.Parse("2026-12-16T12:00:00Z");var clockTest=new CombatClock();var serverTime=new JsonObject{["serverTimeUtc"]=time.ToString("O")};clockTest.Observe(serverTime);
         Check(Math.Abs((clockTest.Now-time).TotalSeconds)<1,"combat clock follows authoritative server timestamp instead of Windows clock");
@@ -285,6 +324,9 @@ internal static class SelfTest
         Check(catalog.AbilityGraphic("@drawable/ability_art_hunter_pin_the_trail")!=null&&catalog.AbilityButtonLabel(sign)=="Sign"&&catalog.AbilityButtonLabel(AbilityPresentation.AtSlot(hunter,5))=="Loose","raw drawable keys and Android abbreviated action bar labels");
         Check(AbilityPresentation.Description(sign).Contains("Bonus with active companion")&&AbilityPresentation.Unlock(sign)=="Starting ability","ability details retain server conditional effect and acquisition source");
         var window = new MainWindow(null, testCredentials: new MemoryCredentialStore());
+        Check(window.Icon is System.Windows.Media.Imaging.BitmapFrame { Decoder: { } icons } &&
+            new[] {16,20,24,32,40,48,64,96,128,256}.All(n=>icons.Frames.Any(f=>f.PixelWidth==n && f.PixelHeight==n)),
+            "Windows compass icon covers taskbar, title bar and Explorer sizes");
         MainWindow.CheckStrokes(catalog,Check);
         UiAudit.Start();
         await window.RenderSmokeAsync(AppContext.BaseDirectory);
@@ -599,6 +641,14 @@ internal static class SelfTest
         sw.Stop();
         check(terrain.ChunkRenders==renders&&!terrain.RasterBusy,"120 camera movements reuse cached terrain without rebuilding any road geometry");
         check(sw.Elapsed.TotalMilliseconds<1500,$"120 warm map drawing passes took {sw.Elapsed.TotalMilliseconds:0.0} ms");
+        terrain.SetSnowCover(true);
+        check(terrain.CachedChunks==0,"winter discards warm terrain rasters");
+        await terrain.WarmPreviewAsync(camera,focus,1280,800,18);
+        int winterCount=terrain.CachedChunks;
+        terrain.SetSnowCover(true);
+        check(winterCount>0&&terrain.CachedChunks==winterCount,"unchanged coverage reuses winter rasters");
+        terrain.SetSnowCover(false);
+        check(terrain.CachedChunks==0,"leaving Frostlight discards winter rasters");
     }
 
     private static async Task MapAndAvatarAsync(Action<bool,string> check,UiCatalog catalog)
@@ -617,8 +667,9 @@ internal static class SelfTest
         try{Mvt.Decode([26,99,0]);throw new Exception("Invalid tile accepted");}catch(InvalidDataException){check(true,"invalid or truncated vector tile rejected");}
         check(WorldMap.Pixel(new GeoPoint(0,0),18)==new Point(67108864,67108864),"Android MapLibre 512-pixel Web Mercator scale");
         check(new[]{"fantasy_meadow_pattern","fantasy_lush_meadow_pattern","fantasy_water_pattern","fantasy_road_cobble_warm","fantasy_road_dirt_path","fantasy_forest_floor_pattern"}.All(k=>catalog.Art(k)!=null),"original Android vector-map material textures decoded");
-        var legacy=JsonNode.Parse("""{"character":{"baseAppearance":{"topStyle":1,"hairStyle":3}},"equipment":[{"displayOrder":2,"item":{"avatarOverrides":{"topStyle":7,"helmetStyle":1000}}}]}""");
+        var legacy=JsonNode.Parse("""{"character":{"baseAppearance":{"topStyle":1,"hairStyle":3}},"equipment":[{"displayOrder":2,"item":{"avatarOverrides":{"topStyle":7,"gearRightStyle":1000,"gearLeftStyle":1000,"helmetStyle":2000}}}]}""");
         var effective=SpineAvatar.SheetAppearance(legacy);
+        check(effective.Int("gearRightStyle")==1000&&effective.Int("gearLeftStyle")==1000,"both custom hand attachments survive fallback");
         check(effective.Int("topStyle")==7&&effective.Int("hairStyle")==3&&effective.At("helmetStyle")==null,"legacy sheet resolves equipment overrides with Android style bounds");
         ((JsonObject)legacy!.At("character")!)["effectiveAppearance"]=JsonNode.Parse("""{"topStyle":5}""");
         check(SpineAvatar.SheetAppearance(legacy).Int("topStyle")==5,"server effective appearance takes precedence over local fallback");
@@ -627,6 +678,48 @@ internal static class SelfTest
         check(first!=null,"original Spine skeleton and atlas render: "+SpineAvatar.Error);
         static byte[] Pixels(System.Windows.Media.Imaging.BitmapSource source){var raw=new byte[source.PixelWidth*source.PixelHeight*4];source.CopyPixels(raw,source.PixelWidth*4,0);return raw;}
         var raw=Pixels(first!);
+        var dyed=appearance.DeepClone();
+        dyed["equipmentVisuals"]=JsonNode.Parse("""{"topStyle":{"version":1,"style":3,"color":"#20FF44","accent":"#2044FF","strength":100,"pulse":0,"periodMs":2000}}""");
+        var coloured=await SpineAvatar.FrameAsync("gear-profile",dyed,"Idle",false,160,144);
+        check(coloured!=null && Pixels(coloured).Where((v,i)=>i%4==2 && v+25<raw[i]).Count()>20,"equipment profile tints chest pixels");
+        dyed["equipmentVisuals"]!["topStyle"]!["style"]=2;
+        var stale=await SpineAvatar.FrameAsync("gear-stale",dyed,"Idle",false,160,144);
+        check(stale!=null && Pixels(stale).SequenceEqual(raw),"stale style retains base artwork");
+        var aura=JsonNode.Parse("""{"kind":"fire","color":"#FF6622","x":0,"y":0,"size":150,"speed":100,"opacity":100,"density":13,"behind":false}""")!;
+        var flame=appearance.DeepClone();
+        flame["equipmentVisuals"]=JsonNode.Parse("""{"topStyle":{"version":2,"style":3,"color":"#FFFFFF","accent":"#FFFFFF","strength":0,"pulse":0,"periodMs":2000}}""");
+        flame["equipmentVisuals"]!["topStyle"]!["effect"]=aura.DeepClone();
+        var burning=await SpineAvatar.FrameAsync("gear-fire",flame,"Idle",false,160,144);
+        check(burning!=null && !Pixels(burning).SequenceEqual(raw),"fire visible without equipment tint");
+        var actorFx=appearance.DeepClone();actorFx["actorEffect"]=aura.DeepClone();
+        var actorFrame=await SpineAvatar.FrameAsync("npc-fire",actorFx,"Idle",false,160,144);
+        check(actorFrame!=null && !Pixels(actorFrame).SequenceEqual(raw),"NPC effect independent of equipment");
+        foreach(var kind in IRLMMO.Visuals.ActorEffect.Kinds.Where(k=>k!="trail")){
+            aura["kind"]=kind;
+            var fx=IRLMMO.Visuals.ActorEffect.Read(aura);
+            var art=new System.Windows.Media.DrawingGroup();
+            using(var ctx=art.Open())new IRLMMO.Visuals.ActorPainter(fx!).Draw(ctx,new Rect(0,0,128,128),1479);
+            check(!art.Bounds.IsEmpty,"creature overlay "+kind);
+        }
+        aura["kind"]="orbit";
+        aura["rotation"]=90;
+        var turned=IRLMMO.Visuals.ActorEffect.Read(aura);
+        var rotatedArt=new System.Windows.Media.DrawingGroup();
+        using(var ctx=rotatedArt.Open())new IRLMMO.Visuals.ActorPainter(turned!).Draw(ctx,new Rect(0,0,128,128),1479);
+        check(rotatedArt.Bounds.Height>rotatedArt.Bounds.Width*1.5,"quarter turn rotates the creature orbit");
+        aura["rotation"]=181;
+        check(IRLMMO.Visuals.ActorEffect.Read(aura)==null,"invalid angle rejected");
+        aura["rotation"]=-30;
+        aura["kind"]="fire";
+        aura["fireLength"]=55;
+        check(IRLMMO.Visuals.ActorEffect.Read(aura) is {Rotation:-30,FireLength:55},"weapon angle and length accepted");
+        flame["equipmentVisuals"]!["topStyle"]!["effect"]=aura.DeepClone();
+        var angled=await SpineAvatar.FrameAsync("gear-angled",flame,"Idle",false,160,144);
+        check(angled!=null && !Pixels(angled).SequenceEqual(raw),"angled profile renders on the skeleton");
+        aura["density"]=999;
+        check(IRLMMO.Visuals.ActorEffect.Read(aura)==null,"excessive particle count rejected");
+        var gearSheet=JsonNode.Parse("""{"equipment":[{"displayOrder":1,"item":{"avatarOverrides":{"topStyle":3,"equipmentVisuals":{"topStyle":{"style":3}}}}},{"displayOrder":2,"item":{"avatarOverrides":{"topStyle":3}}}]}""");
+        check(SpineAvatar.SheetAppearance(gearSheet).At("equipmentVisuals").At("topStyle")==null,"later plain style clears earlier dye");
         check(raw.Where((b,i)=>i%4==3&&b>16).Count()>150,"Spine rendered visible textured humanoid, not a blank frame");
         await Task.Delay(160);
         var second=await SpineAvatar.FrameAsync("avatar-test",appearance,"Walk",false,160,144);
@@ -639,170 +732,176 @@ internal static class SelfTest
     }
 
     static void CheckFollowerTurns(Action<bool,string> check){
-        var tracks=Enumerable.Range(1,4).Select(i=>new FollowerTrack("ai"+i,"owner",0,FollowerTuning.Assistant)).ToArray();
-        var owner=new Point(0,0);
-        bool centered=true,smooth=true;
-        var prior=new Point[4];
-        for(int frame=0;frame<480;frame++){
-            long now=1000+frame*20;
-            bool moving=frame<360;
-            var travel=frame switch{<120=>new Vector(1,0),<240=>new Vector(0,-1),<360=>new Vector(-1,0),_=>default};
-            owner+=travel;
-            var space=new FollowerSpace();
-            space.Reserve(owner);space.Reserve(owner+new Vector(-52,24));space.Reserve(owner+new Vector(60,28));
-            var parent=owner;
-            for(int i=0;i<tracks.Length;i++){
-                var track=tracks[i];
-                track.Advance(parent,moving,true,now);parent=track.Target;moving=track.Walking(now);
-                var foot=track.Placement.Place(owner,parent,"AI Bard 1",space,now,(_,_)=>true);
-                var badge=FollowerSpace.Badge(foot,106,track.Placement.Overhead);
-                centered&=Math.Abs(badge.X+badge.Width/2-foot.X)<.001&&
-                    (track.Placement.Overhead?Math.Abs(badge.Bottom-foot.Y+46):Math.Abs(badge.Top-foot.Y-5))<.001;
-                if(frame>0)smooth&=(foot-prior[i]).Length<=travel.Length+3.61;
-                prior[i]=foot;
-            }
-        }
-        check(centered&&smooth,"Four followers keep centered badges and bounded movement through two turns and a stop");
-    }
-
-    static void CheckSingleFile(Action<bool,string> check){
-        var chain=new[]{"tank","healer","dps","support"}.Select(role=>new FollowerTrack("fixture-"+role,"owner",0,FollowerTuning.Assistant)).ToArray();
-        var corner=new Point(480,0);
-        var owner=new Point();
-        var stop=new Point[chain.Length];
-        var turns=new int[chain.Length];
-        bool onRoute=true,settled=true,seenBend=false;
-        for(int frame=0;frame<1700;frame++){
-            owner+=frame switch{<480=>new Vector(1,0),<975=>new Vector(0,-1),975=>new Vector(0,1),_=>default};
-            var space=new FollowerSpace();
-            FollowerTrack? previous=null;
-            for(int i=0;i<chain.Length;i++){
-                var foot=chain[i].FollowParty(owner,frame<=975,true,previous,"Assistant",space,1000+20*frame);
-                previous=chain[i];
-                if(frame>=480&&frame<975){
-                    double horizontal=(foot-new Point(Math.Min(foot.X,corner.X),0)).Length;
-                    double vertical=(foot-new Point(corner.X,Math.Min(foot.Y,0))).Length;
-                    onRoute&=Math.Min(horizontal,vertical)<42;
-                    if(foot.Y< -48&&turns[i]==0)turns[i]=frame;
-                    if(i==3&&turns[0]>0&&foot.X<corner.X-80&&horizontal<40)seenBend=true;
+        foreach(int fps in new[]{30,60,120}){
+            var flock=new FollowerGroup();
+            var group=Enumerable.Range(0,6).Select(i=>new RearMotion("actor-"+i)).ToArray();
+            bool rear=true,clear=true,smooth=true;
+            for(int k=0;k<8;k++){
+                var dir=new Vector(Math.Cos(k*Math.PI/4),Math.Sin(k*Math.PI/4));
+                var travel=dir*(65d/fps);
+                for(int frame=0;frame<fps*4;frame++){
+                    long now=1000+(k*fps*4+frame)*1000L/fps;
+                    for(int i=0;i<6;i++){
+                        var prev=group[i].Offset;
+                        var offset=group[i].Step(now,travel,true,true,i-2,group:flock);
+                        if(frame>0||k!=0)smooth&=(travel+offset-prev).Length<195d/fps+.32;
+                        if(frame<fps*3)continue;
+                        rear&=Vector.Multiply(offset,dir)<-36&&offset.Length<157;
+                        for(int j=0;j<i;j++)clear&=(group[j].Offset-offset).Length>40;
+                    }
                 }
-                if(frame==975)stop[i]=foot;
-                if(frame>975)settled&=(foot-stop[i]).Length<65&&(foot-owner).Length>65;
+            }
+            check(rear&&clear&&smooth,$"At {fps} Hz all six actors settle behind the player, stay compact and separate, with bounded turns");
+        }
+        var tracks=Enumerable.Range(0,4).Select(i=>new FollowerTrack("ai"+i,"owner",0)).ToArray();
+        var owner=new Point();var last=new Point[4];bool centered=true,bounded=true;
+        for(int i=0;i<480;i++){
+            var travel=i switch{<120=>new Vector(1,0),<240=>new Vector(0,-1),<360=>new Vector(-1,0),_=>default};
+            owner+=travel;var space=new FollowerSpace();
+            for(int j=0;j<4;j++){
+                var foot=tracks[j].FollowParty(owner,i<360,true,j,"AI Bard 1",space,1000+20*i,(_,_)=>true);
+                bool top=tracks[j].Placement.Overhead;
+                var plate=FollowerSpace.Badge(foot,106,top);
+                centered&=Math.Abs(plate.X+plate.Width/2-foot.X)<.001&&
+                    (top?Math.Abs(plate.Bottom-foot.Y+46):Math.Abs(plate.Top-foot.Y-5))<.001;
+                // Turning cannot increase the speed limit.
+                if(i>0)bounded&=(foot-last[j]).Length<=travel.Length+130*.02+.0001;
+                last[j]=foot;
             }
         }
-        check(onRoute&&seenBend&&turns[0]>0&&turns.Zip(turns.Skip(1)).All(t=>t.Second>t.First+15),
-            "Assistants follow their predecessor through the corner in order, remaining near the walked route ("+string.Join(",",turns)+")");
-        check(settled,"A one-frame backstep and idle wandering do not swing the line around the summoner");
+        check(centered,"Centered badges stay attached while followers turn");
+        check(bounded,"All assistants keep a bounded walking speed through turns");
     }
 
     private static void CheckFollowerSpacing(GeoPoint origin,Action<bool,string> check){
         CheckFollowerTurns(check);
-        CheckSingleFile(check);
-        var still=new FollowerTrack("quiet","owner",0,FollowerTuning.Assistant);
-        var rest=still.FollowParty(new Point(),false,true,null,"AI",new(),1000);
-        bool stable=true;
-        for(int frame=1;frame<=800;frame++){
-            var step=still.FollowParty(new Point(frame%2*.25,0),false,frame%2==0,null,"AI",new(),1000+frame*20);
-            stable&=step==rest&&still.Right&&!still.Placement.Walking(1000+frame*20);
+        var independent=Enumerable.Range(0,6).Select(i=>new RearMotion("unit-"+i)).ToArray();
+        var pack=new FollowerGroup();
+        var spawn=new Vector[6];
+        bool planted=true,madeRoom=true;
+        for(int frame=0;frame<=65;frame++)for(int i=0;i<6;i++){
+            int passed=Math.Max(0,frame-40);
+            var foot=independent[i].Step(1000+frame*20,passed>0?new Vector(-1,0):default,
+                passed>0,frame==0,i-2,group:pack);
+            if(frame==0)spawn[i]=foot;
+            var world=foot-new Vector(passed,0);
+            if(passed==0)planted&=(world-spawn[i]).Length<.01;
+            else madeRoom&=(world-spawn[i]).Length<32;
         }
-        check(stable,"Standing assistants ignore small corrections and hold their facing through repeated refreshes");
-        for(int count=1;count<=4;count++){
-            bool trailing=true,clear=true,smooth=true;
-            foreach(var dir in new[]{new Vector(1,0),new Vector(1,1),new Vector(0,1),new Vector(-1,1),new Vector(-1,0),new Vector(-1,-1),new Vector(0,-1),new Vector(1,-1)}){
-                var motion=dir/dir.Length;var feet=new Point[count];
-                var tracks=Enumerable.Range(0,count).Select(i=>new FollowerTrack("f"+i,"owner",0,FollowerTuning.Assistant)).ToArray();
-                var owner=new Point();
-                for(int frame=0;frame<200;frame++){
-                    owner+=motion;var space=new FollowerSpace();
-                    FollowerTrack? previous=null;
-                    for(int i=0;i<count;i++){
-                        var foot=tracks[i].FollowParty(owner,true,motion.X>0,previous,"AI",space,1000+frame*20);
-                        previous=tracks[i];
-                        if(frame>0)smooth&=(foot-feet[i]).Length<=4.61;
-                        feet[i]=foot;
-                    }
-                }
-                for(int i=0;i<count;i++){
-                    var delta=feet[i]-owner;
-                    trailing&=Vector.Multiply(delta,motion)<-45;
-                    clear&=(delta-new Vector(-52,24)).Length>40&&(delta-new Vector(60,28)).Length>40;
-                    for(int j=0;j<i;j++)clear&=(feet[i]-feet[j]).Length>44;
+        check(planted,"Changing facing while stopped leaves all feet planted");
+        check(madeRoom,"Walking into the formation does not orbit any follower around the player");
+        var wander=Enumerable.Range(0,6).Select(_=>Rect.Empty).ToArray();
+        for(int frame=1;frame<=600;frame++)for(int i=0;i<6;i++){
+            var foot=independent[i].Step(2300+frame*20,new Vector(1.4,0),true,true,i-2,group:pack);
+            if(frame>150)wander[i].Union(new Point()+foot);
+        }
+        check(wander.All(r=>Math.Sqrt(r.Width*r.Width+r.Height*r.Height)>8),
+            "Every member varies its distance or path on a long straight walk");
+        var still=new FollowerGroup();var nudged=new FollowerGroup();
+        var controls=Enumerable.Range(0,6).Select(i=>new RearMotion("control-"+i)).ToArray();
+        var test=Enumerable.Range(0,6).Select(i=>new RearMotion("control-"+i)).ToArray();
+        bool same=true;double oldX=0;
+        for(int frame=0;frame<=1000;frame++){
+            double x=frame==0?0:frame%2==0?8:-8;
+            long now=1000+frame*20;
+            for(int j=0;j<6;j++){
+                var stationaryFoot=controls[j].Step(now,default,false,true,j-2,group:still);
+                var noisyFoot=test[j].Step(now,new Vector(x-oldX,0),true,true,j-2,group:nudged);
+                same&=(stationaryFoot-noisyFoot-new Vector(x,0)).Length<1e-6&&controls[j].Walking(now)==test[j].Walking(now)
+                    &&controls[j].Right==test[j].Right&&controls[j].Flourish==test[j].Flourish;
+            }
+            oldX=x;
+        }
+        check(same,"Small back-and-forth movements preserve independent paths and idle animations");
+        var slow=new RearMotion("slow");bool waited=true;
+        for(int i=0;i<=200;i++){
+            var position=slow.Step(1000+i*20,new Vector(i==0?0:.25,0),true,true,-2);
+            if(i<40)waited&=Math.Abs(position.X+i*.25+42)<1e-6;
+        }
+        check(waited&&slow.Offset.X+50> -20,"Slow walking accumulates to the movement threshold");
+        var labelSpace=new FollowerSpace();
+        var middle=new FollowerPlacement();
+        var below=new FollowerPlacement();
+        var adjacent=new FollowerPlacement();
+        labelSpace.Queue(middle,new Point(0,0),90);
+        labelSpace.Queue(below,new Point(0,46),90);
+        labelSpace.Queue(adjacent,new Point(72,46),90);
+        labelSpace.Reserve(new Point(0,-46),46,44);
+        labelSpace.FitBadges(1000);
+        check(!middle.Visible&&below.Visible&&!below.Overhead&&adjacent.Overhead&&!adjacent.Visible,
+            "Badge clearance checks later avatars, avoids earlier labels and delays reappearance");
+        var cleared=new FollowerSpace();
+        cleared.Queue(middle,new Point(0,0),90);
+        cleared.FitBadges(1350);
+        check(middle.Visible,"Assistant badges recover once the space is clear");
+        foreach(int speed in new[]{45,90,150}){
+            var flock=new FollowerGroup();
+            var group=Enumerable.Range(0,6).Select(i=>new RearMotion("turn-"+i)).ToArray();
+            double gap=double.MaxValue;
+            for(int i=0;i<300;i++){
+                var travel=new Vector(speed*(i<80?.02:-.02),0);
+                for(int j=0;j<6;j++){
+                    var foot=group[j].Step(1000+i*20,travel,true,true,j-2,group:flock);
+                    gap=Math.Min(gap,foot.Length);
+                    for(int n=0;n<j;n++)gap=Math.Min(gap,(foot-group[n].Offset).Length);
                 }
             }
-            check(trailing&&smooth&&clear,$"{count} followers settle behind all eight WASD directions, clear of pets and each other (trail={trailing}, smooth={smooth}, clear={clear})");
+            check(gap>32,$"Six followers stay separate throughout reversal at {speed} px/s");
         }
+        var idle=Enumerable.Range(0,6).Select(i=>new RearMotion("rest-"+i)).ToArray();
+        var steps=new int[6];int mixed=0;bool quiet=true;
+        for(int i=0;i<=3000;i++){
+            long now=1000+i*20;int walkers=0;
+            for(int j=0;j<6;j++){
+                var m=idle[j];bool prior=m.Walking(now-20);
+                var offset=m.Step(now,default,false,i%2==0,j-2);
+                if(m.Walking(now))walkers++;
+                if(prior!=m.Walking(now))steps[j]++;
+                quiet&=offset.X< -36;
+            }
+            if(walkers is >0 and <6)mixed++;
+        }
+        check(quiet&&mixed>100&&steps.All(n=>n is >=6 and <=60),"Independent walks and genuine pauses ignore alternating facing at rest");
         foreach(int zoom in new[]{18,19,20}){
             var leader=new WorldActor("Owner",origin,"player","owner",FacingRight:true,Moving:true);
             var pets=new CompanionFollowers();
             var companion=new PetVisual("pug","Pug","pet.pug",false);
             var bear=new PetVisual("bear","Bear","pet.bear",true);
-            var line=Enumerable.Range(1,4).Select(i=>new FollowerTrack("ai"+i,"owner",zoom,FollowerTuning.Assistant)).ToArray();
-            var parent=leader;
             Vector Gap(WorldActor a,WorldActor b)=>WorldMap.Pixel(a.Point,zoom)-WorldMap.Pixel(b.Point,zoom);
-            bool tight=true,turned=true,petRange=true,correctSides=true;
-            double maxSpan=0;
-            // Walk east, turn north at full WASD speed, then stop. Even the
-            // shortest northward steps must turn the formation at zoom 20.
-            for(int i=0;i<=800;i++){
-                long now=1000+i*16;
-                bool north=i>320;
+            bool trailing=true,distinct=true,smooth=true;
+            var prior=new WorldActor[2];
+            for(int i=0;i<1000;i++){
                 double step=Movement.SpeedForZoom(zoom)*.016;
-                leader=leader with{Point=leader.Point.Offset(north?step:0,north?0:step)};
-                var actors=pets.Sample([(leader,companion),(leader,bear)],zoom,now);
-                var left=Gap(leader,actors[0]);var right=Gap(leader,actors[1]);
-                petRange&=left.Length<70&&right.Length<78&&Gap(actors[0],actors[1]).Length>96;
-                correctSides&=left.X>41&&right.X< -49;
-                if(i==800)correctSides&=Math.Abs(left.X-52)<4&&Math.Abs(right.X+60)<4;
-                parent=leader;
-                for(int j=0;j<line.Length;j++){
-                    var track=line[j];track.Advance(parent,now);
-                    var actor=leader with{Point=track.Location,Moving=track.Walking(now),FacingRight=track.Right};
-                    var gap=Gap(parent,actor);
-                    tight&=gap.Length<=60;
-                    if(i==800)turned&=gap.Y< -38&&Math.Abs(gap.X)<16;
-                    parent=actor;
+                var direction=i<320?new Vector(1,0):i<650?new Vector(0,-1):new Vector(0,1);
+                leader=leader with{Point=leader.Point.Offset(-direction.Y*step,direction.X*step)};
+                var actors=pets.Sample([(leader,companion),(leader,bear)],zoom,1000+i*16);
+                for(int j=0;j<2;j++){
+                    if(i>0)smooth&=Gap(actors[j],prior[j]).Length<=Gap(leader,leader with{Point=leader.Point.Offset(direction.Y*step,-direction.X*step)}).Length+3.01;
+                    prior[j]=actors[j];
+                    if(i is 319 or 649 or 999){
+                        var gap=Gap(leader,actors[j]);
+                        trailing&=Vector.Multiply(gap,direction)>36&&gap.Length<76;
+                        distinct&=Gap(actors[0],actors[1]).Length>40;
+                    }
                 }
-                maxSpan=Math.Max(maxSpan,Gap(leader,parent).Length);
             }
-            check(tight&&maxSpan<232,$"Zoom {zoom} four assistants keep compact per-link spacing through a turn ({maxSpan:F1} dp total)");
-            check(turned,$"Zoom {zoom} assistant chain follows vertical WASD steps");
-            check(petRange&&correctSides,$"Zoom {zoom} cosmetic and class pets stay on opposite flanks around a turn");
-            leader=leader with{Moving=false};
-            long time=13800;
-            var stopped=pets.Sample([(leader,companion),(leader,bear)],zoom,time);
-            double smallWalk=0,largeWalk=0;
-            int pauses=0,independent=0;
-            bool idleClear=true;
-            for(int frame=0;frame<600;frame++){
-                var last=stopped;
-                stopped=pets.Sample([(leader,companion),(leader,bear)],zoom,time+=50);
-                double a=Gap(stopped[0],last[0]).Length,b=Gap(stopped[1],last[1]).Length;
-                smallWalk+=a;largeWalk+=b;
-                if(!stopped[0].Moving&&!stopped[1].Moving)pauses++;
-                if(stopped[0].Moving!=stopped[1].Moving)independent++;
-                idleClear&=Gap(leader,stopped[0]).X>41&&Gap(leader,stopped[1]).X< -49;
-                if(frame>12)idleClear&=a<1.66&&b<1.66;
-            }
-            check(idleClear&&smallWalk>60&&largeWalk>60&&pauses>15&&independent>15,
-                $"Zoom {zoom} stopped pets independently wander and pause without crossing the player");
-            for(int i=801;i<=1200;i++)line[0].Advance(leader,1000+i*16);
-            var idle=(WorldMap.Pixel(leader.Point,zoom)-WorldMap.Pixel(line[0].Location,zoom)).Length;
-            check(idle is >=31 and <=50,$"Zoom {zoom} assistant settles beside a stopped player ({idle:F1} dp)");
-            bool reversalClear=true;
-            for(int frame=1;frame<=60;frame++){
-                leader=leader with{Point=leader.Point.Offset((frame<=30?-1:1)*Movement.SpeedForZoom(zoom)*.05,0),Moving=true};
-                var turning=pets.Sample([(leader,bear),(leader,companion)],zoom,time+=50);
-                var left=Gap(leader,turning[1]);var right=Gap(leader,turning[0]);
-                reversalClear&=left.X>41&&right.X< -49;
-                if(frame>=20)reversalClear&=Math.Abs(left.X-52)<4&&Math.Abs(right.X+60)<4;
-            }
-            check(reversalClear,$"Zoom {zoom} pets return from wandering and reverse without orbiting or switching sides");
-            leader=leader with{Point=origin.Offset(1000,1000),Moving=true};
-            line[0].Advance(leader,21000);
-            var resumed=pets.Sample([(leader,companion),(leader,bear)],zoom,time+50);
-            check((WorldMap.Pixel(leader.Point,zoom)-WorldMap.Pixel(line[0].Location,zoom)).Length<58&&
-                Math.Abs(Gap(leader,resumed[0]).X-52)<.001&&Math.Abs(Gap(leader,resumed[1]).X+60)<.001,$"Zoom {zoom} followers rejoin after relocation");
+            check(trailing,$"Zoom {zoom} pets follow east, north and a full reversal behind the leader");
+            check(smooth&&distinct,$"Zoom {zoom} pets turn without snapping and settle apart");
+            leader=leader with{Point=origin.Offset(1000,1000),Moving=false};
+            var resumed=pets.Sample([(leader,bear),(leader,companion)],zoom,18000);
+            check(resumed.All(p=>Gap(leader,p).Length<58&&!p.Moving),$"Zoom {zoom} pet tracks reset on a real relocation");
         }
+        bool Corridor(Point a,Point b)=>Math.Abs(b.X)<=5;
+        var occupied=new FollowerSpace();
+        var a=new RearMotion("a");var b=new RearMotion("b");
+        for(int i=0;i<300;i++){
+            occupied=new FollowerSpace();
+            var p=a.Step(1000+i*20,new Vector(0,-1),true,true,-2,default,occupied,Corridor);
+            occupied.Reserve(new Point()+p);
+            b.Step(1000+i*20,new Vector(0,-1),true,true,-1,default,occupied,Corridor);
+        }
+        check(Math.Abs(a.Offset.X)<=5&&Math.Abs(b.Offset.X)<=5&&a.Offset.Y>30&&b.Offset.Y>a.Offset.Y+28,
+            "Both pets compress behind the leader in a single-file passage");
     }
 
     private static async Task NearbyAndVillageAsync(Action<bool,string> check,UiCatalog catalog)
@@ -878,13 +977,26 @@ internal static class SelfTest
         var pet=new PetVisual("cat","Cat","pet.black_cat",false);
         var follower=followers.Sample([(owner,pet)],18,1000).Single();
         var px=WorldMap.Pixel(owner.Point,18)-WorldMap.Pixel(follower.Point,18);
-        check(follower.Kind=="companion"&&follower.VisualAssetKey==pet.AssetKey&&Math.Abs(px.X-52)<.001&&Math.Abs(px.Y+24)<.001,"companion starts on the Android cosmetic flank with the original asset key");
+        check(follower.Kind=="companion"&&follower.VisualAssetKey==pet.AssetKey&&Math.Abs(px.X-42)<.001&&Math.Abs(px.Y-25)<.001,"companion starts in the Android rear position with the original asset key");
         CheckFollowerSpacing(origin,check);
         check(followers.Sample([(owner with{InCombat=true},pet)],18,1100).Count==0,"overworld follower suppressed during combat");
         var v=JsonNode.Parse("""{"status":"planned","revealState":"hidden","roadBearingDegrees":90,"roadSide":"right","roadCorridorJson":"[[0,0],[1000,0],[1000,100]]","movementPolygonJson":"[[0,0],[1000,0],[1000,1000]]","plots":[{"plotKey":"house","plotKind":"home","localXCm":500,"localYCm":1000,"widthCm":800,"depthCm":600},{"plotKey":"smith","serviceRole":"blacksmith_repair_placeholder","plotKind":"service_building","localXCm":1000,"localYCm":1000,"widthCm":800,"depthCm":600}]}""")!.AsObject();
         v["roadOriginLatitude"]=origin.Latitude;v["roadOriginLongitude"]=origin.Longitude;
         check(VillageOverlay.Parse(v)==null,"unrevealed village not rendered");
         v["revealState"]="revealed";var village=VillageOverlay.Parse(v)!;
+        var housePlot=village.Plots.Single(p=>p.Kind=="home");
+        var smithPlot=village.Plots.Single(p=>p.Kind=="service_building");
+        var residence=housePlot with {Kind="residential_building",Key="plot-7"};
+        check(VillageOverlay.Scenery("fixture",residence,true)==(null,false)
+            &&VillageOverlay.Scenery("fixture",residence with {Key="plot-1"},true)==("fantasy_frostlight_prop_0",false)
+            &&VillageOverlay.Scenery("fixture",housePlot,false).Key=="fantasy_village_prop_1"
+            &&VillageOverlay.Scenery("fixture",housePlot,true).Key=="fantasy_frostlight_prop_0"
+            &&VillageOverlay.Scenery("fixture",smithPlot,true).Key==null
+            &&VillageOverlay.Scenery("fixture",housePlot with {Role="story_guide"},false).Key==null,"repeatable village scenery leaves service NPCs and Bramble clear");
+        foreach(var name in "alchemy auction_house basic_equipment blacksmith furniture general_goods home_starter leatherworking profession_hall residence_01 residence_02 residence_03 residence_04 residence_05 residence_06 residence_07 tailor".Split(' '))
+            check(catalog.Art("village_building_"+name+"_v1")!=null&&catalog.Art("fantasy_frostlight_"+name+"_v1")!=null,"village art pair "+name);
+        for(int propIndex=0;propIndex<6;propIndex++)
+            check(catalog.Art("fantasy_village_prop_"+propIndex)!=null&&catalog.Art("fantasy_frostlight_prop_"+propIndex)!=null,"village scenery pair "+propIndex);
         check(village.Plots.Length==2&&village.Road.Length==3&&village.Boundary.Length==3&&village.Plots[0].Center.Latitude<origin.Latitude&&village.Plots[0].Center.Longitude>origin.Longitude,"village road-local centimetres transformed to geographic scene");
         check(village.Plots.All(p=>p.Art!=null&&catalog.Art(p.Art)!=null),"village uses imported Android artwork");
         var house=village.Plots.Single(plot=>plot.Kind=="home");
@@ -906,6 +1018,16 @@ internal static class SelfTest
         check(homes.Count==1&&homes[0].Available&&homes[0].Full,"visitable home marker accepts identified server-listed homes");
         using var sprites=new CreatureSprites();
         check(await sprites.PrimeAsync("pet.black_cat")&&await sprites.PrimeAsync("pet.baby_dragon"),"original companion sprite-sheet idle frames decode");
+        var testCatalog=IRLMMO.Visuals.MaterialSwap.Expand(JsonNode.Parse("""
+            {"entries":[{"visualAssetKey":"pet.bat","displayName":"Original"}],"variants":[
+            {"visualAssetKey":"pet.custom.winter","variantOf":"pet.bat","displayName":"Winter","sizePercent":125,"materials":[{"from":"#908070","to":"#50A0FF","tolerance":26}]},
+            {"visualAssetKey":"pet.custom.orphan","variantOf":"pet.missing"}]}
+            """)!.AsObject());
+        var variants=testCatalog.Rows("entries").ToArray();
+        check(variants.Length==2 && variants[0].Str("displayName")=="Original" && variants[1].Int("sizePercent")==125,"isolated creature variant with approved base key");
+        byte[] recolour=[112,127,144,127,1,1,1,255];
+        IRLMMO.Visuals.MaterialSwap.Apply(recolour,IRLMMO.Visuals.MaterialSwap.Parse(variants[1].At("materials")));
+        check(recolour.SequenceEqual(new byte[]{255,159,80,127,1,1,1,255}),"colour bands preserve alpha, outlines and shading");
         var spineKeys=sprites.SpineKeys;
         check(spineKeys.Count>=15&&spineKeys.Contains("pet.pug")&&spineKeys.Contains("pet.titan"),"original Spine companion catalogue retained");
         bool Drawn(WorldActor actor)

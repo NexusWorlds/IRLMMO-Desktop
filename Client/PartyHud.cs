@@ -28,7 +28,7 @@ public sealed partial class MainWindow
     }
     sealed record PartyCardState(string Id,JsonNode Member,JsonNode Appearance);
     void RenderPartyHud(){
-        run?.SyncTestParty(partyState);
+        run?.SyncParty(partyState);
         partyVoices.Clear();
         map?.SetAssistants(MyCharacterId,partyState.At("party"),member=>mercs?.Target(member));
         if(partyHud==null)return;

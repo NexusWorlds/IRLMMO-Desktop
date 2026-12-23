@@ -67,6 +67,12 @@ internal sealed class UiCatalog
     }
     public BitmapSource? Art(string key)
     {
+        if(key?.StartsWith("item.home.furniture.",StringComparison.Ordinal)==true){
+            // Keep the original full-resolution shop and inventory icons. Only the room needs facings.
+            var original=IndoorScene.ServiceArt(key).Str("key");
+            if(original.StartsWith("home_furniture_",StringComparison.Ordinal))return Art(original);
+            if(FurnitureArt.Image(key) is {} piece)return piece;
+        }
         if (string.IsNullOrWhiteSpace(key) || key.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || key.Contains('/') || key.Contains('\\')) return null;
         if (images.TryGetValue("art/" + key, out var old)) return old;
         artIndex ??= JsonNode.Parse(ClientData.Text("art-index.json"));
@@ -86,6 +92,7 @@ internal sealed class UiCatalog
     public ImageSource? Graphic(string file, string key)
     {
         if (string.IsNullOrWhiteSpace(key)) return null;
+        if(key.StartsWith("item.home.furniture.",StringComparison.Ordinal)&&Art(key) is {} piece)return piece;
         if (Image(file,key) is { } embedded) return embedded;
         if (Art(key) is { } art) return art;
         // Some Android builds embed icon aliases in the shared editor document

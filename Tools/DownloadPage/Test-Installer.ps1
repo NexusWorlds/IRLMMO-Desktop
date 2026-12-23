@@ -56,6 +56,35 @@ Read-Table Directory {param($r) $dirs[$r.StringData(1)]=@($r.StringData(2),$r.St
 Read-Table Component {param($r) $components[$r.StringData(1)]=$r.StringData(3)}
 Read-Table Shortcut {param($r) $shortcuts[$r.StringData(2)]=$r.StringData(5)}
 if($props.ProductVersion -ne $dirs.INSTALLDIR[1] -or $shortcuts.ProgramMenuFolder -ne '[INSTALLDIR]IRLMMO.Desktop.exe'){throw 'Invalid install version or shortcut.'}
+$ui=@{};$dialogs=@{};$controls=@{};$buttons=@{};$bindings=@{};$conditions=@{}
+Read-Table InstallUISequence {param($r) $ui[$r.StringData(1)]=$r.IntegerData(3)}
+Read-Table InstallExecuteSequence {param($r)
+    if($r.StringData(1) -like 'Setup*'){throw 'Setup dialogs must not run during silent installs.'}
+}
+Read-Table Dialog {param($r) $dialogs[$r.StringData(1)]=@{Style=$r.IntegerData(6);First=$r.StringData(8);Default=$r.StringData(9);Cancel=$r.StringData(10)}}
+Read-Table Control {param($r) $controls[$r.StringData(1)+'.'+$r.StringData(2)]=@{Kind=$r.StringData(3);Style=$r.IntegerData(8);Text=$r.StringData(10)}}
+Read-Table ControlEvent {param($r) $buttons[$r.StringData(1)+'.'+$r.StringData(2)]=$r.StringData(3)+':'+$r.StringData(4)}
+Read-Table EventMapping {param($r) $bindings[$r.StringData(1)+'.'+$r.StringData(2)]=$r.StringData(3)+':'+$r.StringData(4)}
+Read-Table ControlCondition {param($r) $conditions[$r.StringData(1)+'.'+$r.StringData(2)]=$r.StringData(3)+':'+$r.StringData(4)}
+if($ui.CostFinalize -le 0 -or $ui.SetupProgress -le $ui.CostFinalize -or $ui.ExecuteAction -le $ui.SetupProgress -or
+    ($dialogs.SetupProgress.Style -band 3) -ne 1 -or $controls['SetupProgress.Bar'].Kind -ne 'ProgressBar' -or
+    $bindings['SetupProgress.Bar'] -ne 'SetProgress:Progress' -or $buttons['SetupProgress.Cancel'] -ne 'EndDialog:Exit'){
+    throw 'Missing modeless progress bar, cancellation or install execution.'
+}
+foreach($result in @{SetupComplete=-1;SetupCancelled=-2;SetupFailed=-3}.GetEnumerator()){
+    $id=$result.Key
+    $dlg=$dialogs[$id]
+    $button=$controls["$id.Close"]
+    if($ui[$id] -ne $result.Value -or ($dlg.Style -band 3) -ne 3 -or $dlg.First -ne 'Close' -or
+        $dlg.Default -ne 'Close' -or $dlg.Cancel -ne 'Close' -or $button.Kind -ne 'PushButton' -or
+        ($button.Style -band 3) -ne 3 -or $buttons["$id.Close"] -ne 'EndDialog:Return' -or !$controls["$id.Result"].Text){
+        throw "Incorrect setup outcome or dismiss button in $id."
+    }
+}
+if($controls['SetupComplete.Close'].Text -ne 'Finish' -or $controls['SetupComplete.Result'].Text -notlike '*Start menu*' -or
+    $conditions['SetupComplete.Result'] -ne 'Hide:REMOVE~="ALL" OR &Game=2' -or
+    $conditions['SetupComplete.Removed'] -ne 'Show:REMOVE~="ALL" OR &Game=2'){throw 'Invalid install or removal result.'}
+Write-Host 'PASS setup progress, execution, Finish, removal, cancellation and error dialog wiring.'
 $root=[IO.Directory]::CreateDirectory("$work/Installed").FullName
 Read-Table File {
     param($r)

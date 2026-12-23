@@ -105,7 +105,9 @@ for(let i=0;i<iconPack.readUInt32BE(8);i++){
     icons.set(key,iconPack.subarray(offset+40,offset+40+size));
     offset+=40+size;
 }
-ensure(icons.size===479&&offset===iconPack.length,'Invalid inventory pack index');
+for(const name of ['bell_wreath','garland','stockings','lights'])
+    ensure(icons.has(sha256('inventory/icon_tree_'+name)),'Missing project icon '+name);
+ensure(icons.size===484&&icons.has(sha256('inventory/icon_frostlight_bell'))&&offset===iconPack.length,'Invalid inventory pack index');
 // Comparing the restored UI alone would also accept an unmodified source copy.
 const rawIcons=new Set(Array.from(icons.values(),bytes=>sha256(zlib.inflateSync(bytes,{maxOutputLength:8388608}))));
 // Every authored item key must reach the same packed image as the Android resolver,
@@ -139,6 +141,9 @@ for(const dir of ['drawable','drawable-nodpi']){
         if(icons.has(sha256('inventory/'+name)))continue;
         authoredMedia.set((ext==='.xml'?'vector/':'art/')+name,at(root,file));
     }
+}
+for(const file of ['catalog.json',...Array.from({length:16},(_,i)=>'page'+i+'.json')]){
+    authoredMedia.set('furniture/'+file,at(mainRoot,'assets','furniture',file));
 }
 for(const folder of ['dungeon_tilesets','test_dungeon/assets']){
     const root=at(mainRoot,'assets',folder);

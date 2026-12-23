@@ -16,7 +16,7 @@ public sealed partial class MainWindow
     private string PanelDocument(string name) => name switch {
         "Progress"=>ProgressDoc,"Classes"=>"Adventurers.editor.json","Storage"=>"Housing.editor.json","Inventory"=>"Inventory.editor.json", "Character"=>"Character.editor.json", "Quests"=>"Quests.editor.json",
         "Talents" or "Abilities"=>"Talents.editor.json", "Auction"=>"AuctionHouse.editor.json","NPC"=>"Npcs.editor.json", "Social"=>"Social.editor.json","Guild"=>"Guild.editor.json", _=>"Windows.editor.json" };
-    private string FrameId(string name) => name switch { "Progress"=>"ui40","Classes"=>"ui198","Inventory"=>"bagFrame","Character"=>"sheetFrame","Quests"=>"questFrame","Talents" or "Abilities"=>"skillsFrame","Auction"=>"marketFrame","NPC"=>"npcFrame","Social"=>"socialWindow","Guild"=>"guildWindow","Trade"=>"ui246",_=>"ui310" };
+    private string FrameId(string name) => name switch { "Appearance"=>"styleRoom","Progress"=>"ui40","Classes"=>"ui198","Inventory"=>"bagFrame","Character"=>"sheetFrame","Quests"=>"questFrame","Talents" or "Abilities"=>"skillsFrame","Auction"=>"marketFrame","NPC"=>"npcFrame","Social"=>"socialWindow","Guild"=>"guildWindow","Trade"=>"ui246",_=>"ui310" };
     private Rect PanelBox(string name,string? id=null) => UiCatalog.Frame(catalog.Node(PanelDocument(name),id??FrameId(name))!,PhoneW,PhoneH,"Phone")!.Value;
     private SharedUi PanelUi(string name,string scene="Always")=>new(catalog,PanelDocument(name),"Phone",scene);
     private void OpenPanel(string name,int? requestedPage=null)
@@ -33,7 +33,7 @@ public sealed partial class MainWindow
         if(name=="Progress"){_=LoadProgress(true);return;}
         if(name=="Classes"){OpenClasses();return;}
         if(name=="Quests"){OpenQuestLog(host);return;}
-        if(name is "NPC" or "Social" or "Guild" or "Trade" or "Housing")return;
+        if(name is "Appearance" or "NPC" or "Social" or "Guild" or "Trade" or "Housing")return;
         _=PopulatePanelAsync(name,host,frame,requestedPage);
     }
     private void ScalePanel(Border frame)
@@ -120,11 +120,16 @@ public sealed partial class MainWindow
             ui.Values["item.effect"]=relocate?RelocationHint+"Checking relocation cooldown.":"Plants here after two seconds without another prompt. The seed is used only on success.";
             EnableAction(ui,"item.use",relocate?"Plant":"Use",item.Int("reservedQuantity")==0,()=>_=PlantSite(item,relocate));
         }else if(item.Str("itemDefinitionId").Equals("quest.tavern.stone",StringComparison.OrdinalIgnoreCase)&&!item.Bool("isEquipped")&&item.At("containerSlot")!=null&&item.Int("quantity")>0){
-            ui.Values["item.effect"]="Use this stone to permanently add Teleport to Tavern to this character's Social menu.";
+            ui.Values["item.effect"]="Use this stone to permanently add The Tavern to this character's Social menu.";
             EnableAction(ui,"item.use","Use",!tavernUnlocked&&item.Int("reservedQuantity")==0,()=>_=RunGameplayAsync(()=>new(System.Net.Http.HttpMethod.Post,"/api/game/home/tavern/unlock",new{inventoryItemId=item.Str("inventoryItemId"),expectedItemRowVersion=item.Long("rowVersion")})));
         }else if(!recipe&&FinderSession.Ritual(item)&&indoor==null&&finder is {} session){
             ui.Hidden.Add("useTitle");ui.Hidden.Add("effect");
             EnableAction(ui,"item.use","Summon World Boss",item.Int("reservedQuantity")==0&&item.Int("quantity")>0&&!session.AtBoss,()=>session.ConfirmRitual(item));
+        }else if(item.At("appearanceStudio")!=null || item.At("weaponCoating")!=null || item.Bool("isWeaponCoating")){
+            ui.Values["useTitle"]="Weapon coating";
+            ui.Values["item.effect"]=item.Str("description");
+            EnableAction(ui,"item.use","Preview coating",item.Int("reservedQuantity")==0&&item.Int("quantity")>0&&!item.Bool("isMoveLocked"),
+                ()=>ShowStudio(item.At("appearanceStudio"),MyCharacterId,item.Str("inventoryItemId"),SpineAvatar.Appearance(character)));
         }else if(recipe||consume||bag){ui.Values["item.effect"]=bag?"Drag this expansion into an empty bag slot.":item.Str("description");if(bag)ui.Hidden.Add("use");else EnableAction(ui,"item.use",recipe?"Learn recipe":item.Str("category")=="pet_cage"?"Open cage":"Use",item.Int("reservedQuantity")==0,()=>_=RunGameplayAsync(()=>GameplayActions.Use(item,recipe)));}else foreach(var id in new[]{"useTitle","effect","use"})ui.Hidden.Add(id);
         ui.Values["item.warning"]="Discard permanently removes this entire stack.";EnableAction(ui,"item.discard","Discard",GameplayActions.CanDiscard(item),()=>RenderDiscardPrompt(data,item));ui.Values["item.help"]="Drag to an empty inventory slot to move.";
         foreach(var id in new[]{"versionRow","definitionTitle","definitionRow","iconKeyRow"})ui.Hidden.Add(id);
@@ -158,6 +163,10 @@ public sealed partial class MainWindow
         string[] slots=["head","face","chest","hands","legs","feet","mainhand","neck","back","waist","offhand","ring1","ring2","pet"];
         string Normal(string s)=>s.Replace("_","").Replace(" ","").Replace("-","").ToLowerInvariant();
         for(int i=0;i<slots.Length;i++){var e=data.Rows("equipment").FirstOrDefault(e=>Normal(e.Str("slotKey",e.Str("displayName")))==slots[i]);var item=e.At("item");ui.Values[$"sheet.slotName.{i}"]=item.Str("name",item.Str("displayName","Empty"));ui.Images[$"sheet.slotIcon.{i}"]=item==null?null:ItemArt(name,item);if(item!=null)ui.Hidden.Add("eqIcon"+i);string slot=slots[i];ui.Actions[$"sheet.slot.{i}"]=()=>ShowEquippedItem(data,e,slot);}
+        void Studio()=>ShowStudio(data.At("appearanceStudio"),data.Str("characterId",MyCharacterId),null,preview?SpineAvatar.PreviewAppearance:SpineAvatar.SheetAppearance(data,character));
+        ui.Values["sheetBadge"]="Appearance studio";
+        ui.Actions["sheetBadge"]=Studio;
+        ui.Actions["sheetAvatar"]=Studio;
         ui.Factories["sheetAvatar"]=(w,h)=>new AnimatedAvatar(preview?SpineAvatar.PreviewAppearance:SpineAvatar.SheetAppearance(data,character),"equipment");
         foreach(var prefix in new[]{"primaryPage","combatPage"}){var rows=data.Rows("stats").Where(s=>s.Str("group").Equals(prefix=="primaryPage"?"primary":"combat",StringComparison.OrdinalIgnoreCase)).ToList();var count=prefix=="primaryPage"?6:13;for(int i=0;i<count;i++){var id=prefix+"Row"+i;if(i>=rows.Count){ui.Hidden.Add(id);continue;}var s=rows[i];ui.Values[id+"Name"]=s.Str("name",s.Str("key"));ui.Values[id+"Bonus"]=s.At("classBaseValue")!=null?$"Base {s.Str("classBaseValue")} • Gear {s.Str("equipmentBonus")}":"";ui.Values[id+"Total"]=s.Str("totalValue");}}
         ui.Values["development0Value"]=data.At("development").Str("developmentLevel",cl.Str("level"));ui.Values["development1Value"]=data.At("development").Str("effectiveDevelopmentLevel",cl.Str("level"));ui.Values["development2Value"]=cl.Str("className");ui.Values["classes0Value"]=cl.Str("className");ui.Values["classes1Value"]=cl.Str("level");ui.Values["classes2Value"]=cl.Str("experience");ui.Values["classes3Value"]=cl.Str("unspentProgressionPoints","0");ui.Actions["sheet.classes"]=()=>RenderClassList(data);

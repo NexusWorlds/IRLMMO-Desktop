@@ -54,10 +54,43 @@ public sealed partial class MainWindow
         map!.RefreshActorPositions(Environment.TickCount64);
         var other=map.FindActor("player","preview-visitor")??throw new InvalidOperationException("Missing nearby player.");
         map.SelectActor(other);
-        remotePolicy=(other.Id,other.AppearanceVersion,other.EquipmentVersion,JsonNode.Parse("""{"canInviteToParty":true,"canTradeNow":true}"""));
-        var actions=RemoteActions(other).ToList();
-        capture("player-radial");
+        bool Offers(WorldActor target)=>RemoteActions(target).Any(a=>a.Id=="party_invite"&&a.Enabled);
+        var unknown=other with{PartyInvite=null};
+        if(!Offers(unknown)||Offers(other with{PartyInvite=false}))throw new InvalidOperationException("Missing and denied presence permissions must differ.");
+        remotePolicy=(other.Id,other.AppearanceVersion,other.EquipmentVersion,InspectionFallback(new ApiException(System.Net.HttpStatusCode.Forbidden,"","")));
+        if(Offers(unknown))throw new InvalidOperationException("Forbidden inspection offered an invitation.");
+        remotePolicy=(other.Id,other.AppearanceVersion,other.EquipmentVersion,JsonNode.Parse("""{"canInviteToParty":false}"""));
+        if(Offers(other with{PartyInvite=true}))throw new InvalidOperationException("Explicit inspection denial ignored.");
+        remotePolicy=(other.Id,other.AppearanceVersion,other.EquipmentVersion,InspectionFallback(new ApiException(System.Net.HttpStatusCode.InternalServerError,"","")));
+        if(!Offers(other)||RemoteActions(other).Any(a=>a.Id=="trade"))throw new InvalidOperationException("Inspection 500 must leave party invites available without granting trade.");
+        foreach(var state in new[]{
+            """{"party":{"canInvite":false}}""",
+            """{"party":{"canInvite":true,"maximumMembers":1,"members":[{"characterId":"leader"}]}}""",
+            """{"party":{"canInvite":true,"members":[{"characterId":"PREVIEW-VISITOR"}]}}""",
+            """{"outgoingInvites":[{"recipientCharacterId":"preview-visitor"}]}"""
+        }){
+            partyState=JsonNode.Parse(state);
+            if(Offers(other))throw new InvalidOperationException("Invalid party invite for "+state);
+        }
+        partyState=JsonNode.Parse("""{"party":{"canInvite":true,"maximumMembers":1,"members":[{"memberKind":"party_assistant"}]}}""");
+        if(!Offers(other))throw new InvalidOperationException("Assistant incorrectly used a human slot.");
+        partyState=null;
+        var savedSocial=socialState;
+        socialState=JsonNode.Parse("""{"blocks":[{"characterId":"preview-visitor"}]}""");
+        if(Offers(other))throw new InvalidOperationException("Blocked player offered an invite.");
+        socialState=savedSocial;
+        var failedActions=RemoteActions(other).ToList();
+        if(failedActions[1].Id!="party_invite"||failedActions[1].Label!="Invite to Party")throw new InvalidOperationException("Invite needs a direct wedge beside Inspect.");
+        capture("player-radial-inspection-500");
         var center=map.RadialScreenCenter(other);
+        var actions=failedActions;
+        socialStatus="";Click("party_invite");
+        if(!socialStatus.StartsWith("Local preview")||panels.ContainsKey("Social"))throw new InvalidOperationException("HTTP 500 radial invite must send directly.");
+        map.SelectActor(other);
+        remotePolicy=(other.Id,other.AppearanceVersion,other.EquipmentVersion,JsonNode.Parse("""{"canInviteToParty":true,"canTradeNow":true}"""));
+        actions=RemoteActions(other).ToList();
+        capture("player-radial");
+        center=map.RadialScreenCenter(other);
         void Click(string action){
             int index=actions.FindIndex(a=>a.Id==action&&a.Enabled);
             double radians=-Math.PI/2+2*Math.PI*index/actions.Count;

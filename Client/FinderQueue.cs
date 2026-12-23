@@ -15,15 +15,19 @@ public sealed partial class MainWindow
         bool dragging;
         string queueMode="";
         internal static string Summary(JsonNode q,DateTimeOffset now){
-            var elapsed=DateTimeOffset.TryParse(q.Str("queuedAt"),out var start)?Math.Max(0,(long)(now-start).TotalSeconds):0;
+            var elapsed=DateTimeOffset.TryParse(q.Str("queuedAt"),out var joined)?Math.Max(0,(long)(now-joined).TotalSeconds):0;
             var clock=elapsed<3600?$"{elapsed/60}:{elapsed%60:00}":$"{elapsed/3600}:{elapsed/60%60:00}:{elapsed%60:00}";
             if(q.At("offer") is {} offer)
                 return $"{offer.Str("dungeon")}\nIn progress • {offer.Int("players")}/{offer.Int("maximum")}\n{offer.Str("progress")}"+
                     (offer.Bool("accepted")?"\nWaiting for party":"");
             var reason=q.Str("waitingReason");
             var type=q.Str("dungeonType");
+            var check=ReadCheck(q);
+            bool start=q.Bool("canStart")&&Complete(check);
+            if(string.IsNullOrWhiteSpace(reason)&&!start&&Complete(check)&&q.Int("partySize",1)>=q.Int("maximum",5))
+                reason="Waiting for dungeon entry";
             return $"{q.Str("dungeon","Random Dungeon")}\n{(type==""?"":type+"\n")}{q.Int("partySize",1)}/{q.Int("maximum",5)} in your party  ·  {clock}"+
-                (string.IsNullOrWhiteSpace(reason)||reason=="null"?"":"\n"+reason)+(q.Bool("canStart")?"\n"+q.Str("startSummary"):"");
+                (check==null?"":"\n"+Progress(check))+(string.IsNullOrWhiteSpace(reason)||reason=="null"?"":"\n"+reason)+(start?"\n"+q.Str("startSummary"):"");
         }
         void EnableLeave(bool enabled){if(leave!=null)leave.IsEnabled=enabled;}
         internal void ClearQueue(){
@@ -33,10 +37,12 @@ public sealed partial class MainWindow
         void ShowQueue(){
             if(queue==null){ClearQueue();return;}
             if(dragging)return;
-            var text=Summary(queue,DateTimeOffset.UtcNow);
+            var text=Summary(queue,DateTimeOffset.UtcNow)+(stale?"\nReconnecting…":"");
             var offer=queue.At("offer");
-            bool canStart=offer==null&&queue.Bool("canStart"), accept=offer!=null&&!offer.Bool("accepted");
-            var mode=$"{canStart}:{accept}:{offer!=null}";
+            var check=Check;
+            bool member=check!=null&&!check.Bool("leader");
+            bool canStart=offer==null&&queue.Bool("canStart")&&Complete(check), accept=offer!=null&&!offer.Bool("accepted");
+            var mode=$"{canStart}:{accept}:{offer!=null}:{member}:{NeedsReply(check)}:{check!=null}";
             if(summary?.Text==text&&queueMode==mode)return;
             var frame=host.catalog.Node(Doc,"ui440")!.DeepClone();
             var ui=new SharedUi(host.catalog,Doc,"Landscape",frame.Str("when"));
@@ -52,9 +58,9 @@ public sealed partial class MainWindow
                 var node=frame.Rows("children").Single(n=>n.Str("binding")=="ui."+key);
                 if(!show){ui.Hidden.Add("ui."+key);shift-=node.Num("h")+6;return;}
                 node["y"]=node.Num("y")+shift;
-                ui.Values["ui."+key]=title;ui.Actions["ui."+key]=()=>Change(command);
+                ui.Values["ui."+key]=title;ui.Actions["ui."+key]=()=>{if(command=="review")Review();else Change(command);};
             }
-            Toggle("startRun","Start now","start",canStart);
+            Toggle("startRun",canStart?"Start now":"Change role",canStart?"start":"review",canStart||check.Bool("leader"));
             Toggle("acceptRun","Join run","accept",accept);
             Toggle("declineRun","Decline","decline",offer!=null);
             if(summary!=null&&queueMode==mode&&panel?.Height==box.Height+shift){summary.Text=text;summary.ToolTip=null;return;}
@@ -62,8 +68,8 @@ public sealed partial class MainWindow
             queueMode=mode;summary=label;label.ToolTip=null;
             caption["h"]=area.Height+extra;action["y"]=action.Num("y")+shift;
             ui.Controls["ui.summary"]=label;
-            ui.Values["ui.leave"]="Leave Queue";
-            ui.Actions["ui.leave"]=()=>Change("leave");
+            ui.Values["ui.leave"]=member?(NeedsReply(check)?"Choose role":"Change role"):"Leave Queue";
+            ui.Actions["ui.leave"]=()=>{if(member)Review();else Change("leave");};
             frame["h"]=box.Height+shift;
             if(frame["rules"]?["Landscape"] is {} sizing)sizing["h"]=box.Height+shift;
             panel=ui.Build(frame,box.Width,box.Height+shift);

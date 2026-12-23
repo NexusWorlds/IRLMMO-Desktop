@@ -57,6 +57,7 @@ internal sealed partial class IndoorView
            Posts.Any(p=>!offers.Any(o=>o.Str("role")==p.Role&&o.Str("name").Trim()!=""&&o.At("lines") is JsonArray)))
             throw new InvalidOperationException("The Tavern could not load the mercenary roster.");
         StaffRetrying=false;
+        Chatter?.Configure(data.At("bartenderLines"));
         var bartender=staff["merrick"];
         var look=data.At("bartenderAppearance") as JsonObject??new JsonObject();
         if(!JsonNode.DeepEquals(look,bartender.Appearance)){
@@ -145,6 +146,14 @@ public sealed partial class MainWindow
             var time=view.ServerTime.Value.AddMilliseconds(now-view.SyncTime);
             var line=view.Chatter.Poll(time,view.Local,view.Roster,listen&&now-view.ListeningSince>=6000,view.Exchanges);
             if(line!=null)Remark(view,line,now);
+        }
+        internal bool NpcSpeech(string key,string speaker,string text){
+            if(!shown.Contains("local")||history.ContainsKey(("local",key)))return false;
+            history[("local",key)]=new("local",key,"",speaker,Clean(text),DateTimeOffset.UtcNow,null,"",false,false);
+            remarks.Enqueue(key);
+            while(remarks.Count>12)history.Remove(("local",remarks.Dequeue()));
+            RenderLines();
+            return true;
         }
         internal void Remark(IndoorView view,MerrickChatter.Remark line,long now){
             string text=Clean(line.Text);string name=view.Say(line,text,now);

@@ -21,6 +21,9 @@ if ($EffectsOnly) {
     return
 }
 $content = Join-Path $PSScriptRoot 'Client\Content'
+# Keep sprite overlays identical to the editor's standalone stage.
+Copy-Item -LiteralPath (Join-Path $EditorRoot 'Source/MaterialColors.cs') -Destination (Join-Path $PSScriptRoot 'Client/MaterialColors.cs') -Force
+Copy-Item -LiteralPath (Join-Path $EditorRoot 'Source/ActorEffect.cs') -Destination (Join-Path $PSScriptRoot 'Client/ActorEffect.cs') -Force
 $ui = Join-Path $content 'ui'
 $art = Join-Path $content 'art'
 [void][IO.Directory]::CreateDirectory($ui)
@@ -28,6 +31,8 @@ $art = Join-Path $content 'art'
 $vector = Join-Path $AndroidRoot 'app\src\main\res\drawable'
 $drawable = Join-Path $AndroidRoot 'app\src\main\res\drawable-nodpi'
 $catalogue = Join-Path $AndroidRoot 'app\src\main\res-catalogue\drawable-nodpi'
+$pendingPath = Join-Path $AndroidRoot 'config\inventory-pending.txt'
+$pendingCatalogue = @(if (Test-Path -LiteralPath $pendingPath) { Get-Content -LiteralPath $pendingPath })
 function Sync-AndroidArtIndex {
     # Import Android's actual key-to-drawable associations, not guesses at filenames.
     $src = Join-Path $AndroidRoot 'app\src\main\java\com\nexusworlds\irlmmo'
@@ -58,6 +63,7 @@ function Sync-AndroidArtIndex {
     foreach ($key in $index.Values) { [void]$referenced.Add($key) }
     foreach ($dir in @($drawable,$catalogue,$vector)) {
         if (Test-Path $dir) { foreach ($file in [IO.Directory]::GetFiles($dir)) {
+            if ($dir -eq $catalogue -and $pendingCatalogue -contains [IO.Path]::GetFileName($file)) { continue }
             if ($referenced.Contains([IO.Path]::GetFileNameWithoutExtension($file))) { [IO.File]::Copy($file,(Join-Path $art ([IO.Path]::GetFileName($file))),$true); [void]$referenced.Remove([IO.Path]::GetFileNameWithoutExtension($file)) }
         } }
     }
@@ -82,6 +88,9 @@ if ($GatheringOnly -or (!$EventsOnly -and !$HudVectorsOnly -and !$UiOnly -and !$
     foreach ($stage in 0..3) { $tools += "herbalism_harvest_stage_$stage","mining_ore_stage_$stage" }
     foreach ($name in $tools) {
         [IO.File]::Copy((Join-Path $drawables "$name.webp"),(Join-Path $art "$name.webp"),$true)
+    }
+    foreach ($file in 'resource_node_ore.png','resource_node_herb.png') {
+        [IO.File]::Copy((Join-Path $drawables $file),(Join-Path $art $file),$true)
     }
     # InventoryIconResolver's Wild Herb is a values-nodpi alias, not a standalone image.
     [xml]$aliases = [IO.File]::ReadAllText((Join-Path $AndroidRoot 'app/src/main/res/values-nodpi/drawable_image_aliases.xml'))
@@ -110,7 +119,8 @@ if (!$HudVectorsOnly -and !$UiOnly) {
         }
     }
     $androidApp = Join-Path $AndroidRoot 'app/src'
-    $tileRoot = Join-Path $androidApp 'main/assets/dungeon_tilesets/stone_dungeon_01'
+    Copy-Item (Join-Path $androidApp 'main/assets/fantasy/snowgrounds_guide.json') (Join-Path $content 'SnowgroundsGuide.json') -Force
+$tileRoot = Join-Path $androidApp 'main/assets/dungeon_tilesets/stone_dungeon_01'
     $tileDest = Join-Path $content 'dungeon_tilesets/stone_dungeon_01'
     [void][IO.Directory]::CreateDirectory($tileDest)
     $manifest = Get-Content -Raw -LiteralPath (Join-Path $tileRoot 'tileset.json') | ConvertFrom-Json
@@ -156,6 +166,9 @@ $layouts = [IO.Directory]::GetFiles($source, '*.json') | Where-Object {
 foreach ($file in $layouts) { [IO.File]::Copy($file, (Join-Path $ui ([IO.Path]::GetFileName($file))), $true) }
 # Runtime assets win wherever Android ships an actual editor document. Other
 # screens use the editor source (Android embeds several through generated layouts).
+$projectArt = Join-Path $content 'packs/project'
+[void][IO.Directory]::CreateDirectory($projectArt)
+Copy-Item (Join-Path $AndroidRoot 'app/src/main/assets/fantasy/project/*') $projectArt -Force
 $runtimeUi = Join-Path $AndroidRoot 'app\src\main\assets\ui'
 foreach ($file in [IO.Directory]::GetFiles($runtimeUi, '*.editor.json')) { [IO.File]::Copy($file, (Join-Path $ui ([IO.Path]::GetFileName($file))), $true) }
 $tutorial = Join-Path $AndroidRoot 'app\src\main\assets\ui\Tutorials.json'
@@ -172,6 +185,7 @@ foreach($name in 'enemies','inventory'){
 & (Join-Path $PSScriptRoot 'Sync-Presentation.ps1') -AndroidRoot $AndroidRoot
 if ($UiOnly) { return }
 $images = @(foreach ($dir in @($drawable,$catalogue)) { if (Test-Path $dir) { [IO.Directory]::GetFiles($dir) | Where-Object {
+    ($dir -ne $catalogue -or $pendingCatalogue -notcontains [IO.Path]::GetFileName($_)) -and
     [IO.Path]::GetFileName($_) -match '^(icon_|ability_|talent_|hud_|avatar_|portrait_|pack_|fantasy_|village_building_|bramble_guide_|combat_battleback|character_backdrop|discard_item\.)'
 } } })
 foreach ($file in $images) { [IO.File]::Copy($file, (Join-Path $art ([IO.Path]::GetFileName($file))), $true) }
@@ -218,7 +232,7 @@ foreach($dependency in @(
     $spineJars+=$dest
 }
 $javac=if($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME 'bin\javac.exe'))){Join-Path $env:JAVA_HOME 'bin\javac.exe'}else{'javac'}
-& $javac -encoding UTF-8 -cp ($spineJars -join ';') -d $runtime (Join-Path $PSScriptRoot 'Renderer\AvatarRenderer.java') (Join-Path $PSScriptRoot 'Renderer\CreatureFrameBaker.java') (Join-Path $AndroidRoot 'app\src\main\java\com\nexusworlds\irlmmo\ActorPack.java')
+& $javac -encoding UTF-8 -cp ($spineJars -join ';') -d $runtime (Join-Path $PSScriptRoot 'Renderer\AvatarRenderer.java') (Join-Path $PSScriptRoot 'Renderer\CreatureFrameBaker.java') (Join-Path $AndroidRoot 'app\src\main\java\com\nexusworlds\irlmmo\ActorPack.java') (Join-Path $AndroidRoot 'app\src\main\java\com\nexusworlds\irlmmo\EquipmentDyes.java') (Join-Path $AndroidRoot 'app\src\main\java\com\nexusworlds\irlmmo\VisualFx.java')
 if ($LASTEXITCODE -ne 0) {throw 'Android Spine rendering adapter did not compile.'}
 Write-Host 'Imported the original Android animated character atlas and Spine rendering runtime.'
 # Creature graphics are also authoritative Android content, including the metadata

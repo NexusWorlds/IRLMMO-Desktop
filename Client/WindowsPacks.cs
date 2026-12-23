@@ -134,7 +134,7 @@ internal sealed class WindowsPacks(string root,WindowsCatalog catalog)
         }
         // Structural/decode checks at staging. The signed hashes attest the same bytes on relaunch.
         if(!staging)return;
-        foreach(var (name,count) in new[]{("avatar",49),("pets",240),("enemies",827),("inventory",479)})
+        foreach(var (name,count) in new[]{("avatar",53),("pets",240),("enemies",828),("inventory",484)})
             if(Hash(name+".irlpak") is {} actor)ActorArchive.Validate(name,count,Resolve(name+".irlpak"),actor);
         if(catalog.Files.Any(f=>f.Name is "media.index" or "music.irlpak" or "sounds.irlpak" or "interface.irlpak" or
            "interiors.irlpak" or "crafting.irlpak" or "world.irlpak"))MediaArchive.Validate(this);

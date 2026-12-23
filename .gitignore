@@ -8,4 +8,9 @@ Client/Content/
 *.user
 *.suo
 *.dpapi
+/_deploy/StandAlone/
+/_deploy/MSI/
+/_deploy/ReleaseManager/
+/_deploy/*.log
+/_deploy/SHA256-*.txt
 .irlmmo-windows-signing/

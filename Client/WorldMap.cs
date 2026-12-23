@@ -57,6 +57,14 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
     public System.Text.Json.Nodes.JsonNode Appearance { get; set; } = new System.Text.Json.Nodes.JsonObject(); 
     private bool disposed;
     private DrawingGroup? groundDrawing,villageDrawing;
+    internal SeasonScene? Season {get;private set;}
+    internal void SetSeason(SeasonScene? scene){
+        Season=scene;
+        terrain.SetSnowCover(scene?.SnowCover("world")==true);
+        groundDrawing=null;
+        villageDrawing=null;
+        InvalidateVisual();
+    }
     private (Point camera,Point focus,double width,double height,int zoom,VillageOverlay? village,bool bramble,Rect? badge) villageKey;
     // TickCount64 on Windows can advance in ~16 ms jumps. Preserve a single
     // high-resolution clock for route sampling, even when the camera is idle.
@@ -124,6 +132,7 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
         travelDisplay=value;InvalidateVisual();
     }
     internal Point CameraPixel => cameraPixel ?? Pixel(DisplayPosition, Zoom);
+    internal SnowCamera WeatherCamera => new(CameraPixel,MapFocus(),512*Math.Pow(2,Zoom));
     public WorldMap(UiCatalog catalog, bool preview)
     {
         this.catalog = catalog; Preview = preview; creatures=new CreatureSprites(InvalidateVisual); radial=new ActorRadialMenu(catalog);
@@ -334,7 +343,7 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
             var key=(p,center,w,h,Zoom,Village,village.ServerBrambleActive,homeBadge);
             if(villageDrawing==null||villageKey!=key){
                 var drawing=new DrawingGroup();
-                using(var context=drawing.Open())village.Draw(context,catalog,g=>Project(g,center),w,h,homeBadge);
+                using(var context=drawing.Open())village.Draw(context,catalog,g=>Project(g,center),w,h,homeBadge,Season);
                 villageDrawing=drawing;villageKey=key;
             }
             dc.DrawDrawing(villageDrawing);
@@ -373,7 +382,10 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
                 NameplateText(dc,(a.Actor.Ghost?"◈ ":"")+label,q.X,q.Y-144*.82+54,a.Actor.Id);
                 if(a.Actor.InCombat)Text(dc,"In combat",q.X,q.Y-144*.82+32,10,Brushes.Orange);
             }
-            else if(a.Actor?.Kind=="assistant")DrawAssistantBadges(dc,a.Actor.Name,a.Actor.Level,AssistantMember(a.Actor).Str("assistantRoleKey","AI"),q,assistantTracks[a.Actor.Id].Placement.Overhead);
+            else if(a.Actor?.Kind=="assistant"){
+                var placement=assistantTracks[a.Actor.Id].Placement;
+                if(placement.Visible)DrawAssistantBadges(dc,a.Actor.Name,a.Actor.Level,AssistantMember(a.Actor).Str("assistantRoleKey","AI"),q,placement.Overhead);
+            }
             else if(a.Actor?.Kind is "companion" or "class_pet")
             { if(creatureDrawn)creatures.DrawPetNameplate(dc,a.Actor,q,VisualTreeHelper.GetDpi(this).PixelsPerDip); }
             else if(a.Actor?.Kind!="creature"){
@@ -478,7 +490,7 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
             foreach(var (actor,key,_) in due){
                 if(disposed||pending.Count>=4)break;
                 if(pending.Contains(key))continue;
-                var pose=actor.Moving?(actor.Running?"Run":"Walk"):Idle;
+                var pose=actor.Moving?(actor.Running?"Run":"Walk"):actor.Kind=="assistant"?FollowerPlacement.Idle(actor.Id,now):Idle;
                 await RequestAvatar(key,actor.Appearance??new System.Text.Json.Nodes.JsonObject(),pose,false,true,now);
                 rendered|=frames.ContainsKey(key);
             }

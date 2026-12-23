@@ -73,6 +73,17 @@ internal sealed class VillageOverlay
         string? art=role switch{"blacksmith_repair_placeholder"=>"blacksmith","furniture_vendor"=>"furniture","general_goods_vendor"=>"general_goods","basic_equipment_vendor"=>"basic_equipment","auctioneer_placeholder" or "auction_house_placeholder"=>"auction_house","profession_trainers_placeholder"=>"profession_hall","tailoring_profession_building" or "tailor_vendor" or "tailor_shop_placeholder" or "tailoring_vendor_placeholder"=>"tailor","leatherworking_profession_building"=>"leatherworking","alchemy_profession_building"=>"alchemy",_=>kind=="service_building"?"general_goods":null};
         return art==null?null:"village_building_"+art+"_v1";
     }
+    internal static (string? Key,bool Right) Scenery(string village,VillagePlot plot,bool winter)
+    {
+        bool home=plot.Kind=="home";
+        if(plot.Role=="story_guide"||(!home&&plot.Kind!="residential_building"&&plot.Role!="residence"))return (null,false);
+        int seed=0;
+        foreach(char c in village+"|"+plot.Key)seed=unchecked(seed*31+c);
+        seed&=int.MaxValue;
+        int index=home?(winter?0:1):seed%8;
+        string? key=index>=6?null:winter?$"fantasy_frostlight_prop_{index}":$"fantasy_village_prop_{index}";
+        return (key,(seed&1)==1);
+    }
     static string? Label(string kind,string role,string key)
     {
         if(kind is "home" or "residential_building"||role=="residence")return null;
@@ -88,20 +99,40 @@ internal sealed class VillageOverlay
         var center=project(house.Center);
         return new Rect(center.X-28,center.Y+HalfHeight(house,center,project)+4,56,74);
     }
-    public void Draw(DrawingContext dc,UiCatalog catalog,Func<GeoPoint,Point> project,double viewWidth,double viewHeight,Rect? homeBadge=null)
+    public void Draw(DrawingContext dc,UiCatalog catalog,Func<GeoPoint,Point> project,double viewWidth,double viewHeight,Rect? homeBadge=null,SeasonScene? season=null)
     {
         var occupied=new List<Rect>();
         if(homeBadge is {} badge)occupied.Add(badge);
         foreach(var plot in Plots)
         {
             var p=project(plot.Center);if(p.X<-240||p.X>viewWidth+240||p.Y<-240||p.Y>viewHeight+240)continue;
-            var image=plot.Art==null?null:catalog.Art(plot.Art);
             bool bramble=plot.Role=="story_guide";if(bramble&&ServerBrambleActive)continue;
+            bool winter=!bramble&&season?.SnowCover("world")==true;
+            var image=plot.Art==null?null:
+                (bramble?null:season?.Art.GetValueOrDefault(plot.Art))
+                ??(winter?catalog.Art(plot.Art.Replace("village_building_","fantasy_frostlight_",StringComparison.Ordinal)):null)
+                ??catalog.Art(plot.Art);
             double hw=Math.Max((project(plot.WidthCorner)-p).Length,plot.Kind switch{"home"=>44,"service_building"=>36,"residential_building"=>34,_=>27});
             double hh=HalfHeight(plot,p,project);
             var rect=bramble?new Rect(p.X-46,p.Y+64-82.8+5,92.3,82.8):new Rect(p.X-hw,p.Y-hh,hw*2,hh*2);
             if(bramble){dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(90,255,218,94)),null,new Point(rect.X+rect.Width/2,rect.Y+rect.Height/2),rect.Width/2+5,rect.Height/2+5);dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(95,0,0,0)),null,new Point(p.X,p.Y+66),rect.Width*.3,6);}
-            if(image!=null){if(!bramble){double scale=Math.Min(rect.Width/image.Width,rect.Height/image.Height);rect=new Rect(p.X-image.Width*scale/2,rect.Bottom-image.Height*scale,image.Width*scale,image.Height*scale);}dc.DrawImage(image,rect);}
+            if(image!=null){
+                // Bottom-align both sprites inside the plot. Only the building sets the label bounds.
+                Rect DrawSprite(ImageSource sprite,Rect box,double alignment){
+                    double scale=Math.Min(box.Width/sprite.Width,box.Height/sprite.Height);
+                    double width=sprite.Width*scale,height=sprite.Height*scale;
+                    var target=bramble?box:new Rect(box.Left+(box.Width-width)*alignment,box.Bottom-height,width,height);
+                    dc.DrawImage(sprite,target);
+                    return target;
+                }
+                var bounds=rect;
+                rect=DrawSprite(image,bounds,.5);
+                var (key,right)=Scenery(Id,plot,winter);
+                if(key!=null&&catalog.Art(key) is {} prop){
+                    double width=bounds.Width*.23,height=bounds.Height*.42;
+                    DrawSprite(prop,new Rect(right?bounds.Right-width:bounds.Left,bounds.Bottom-.025*bounds.Height-height,width,height),right?1:0);
+                }
+            }
             else if(plot.Art!=null)dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(185,80,64,48)),null,rect,6,6);
             if(!string.IsNullOrWhiteSpace(plot.Label))
             {

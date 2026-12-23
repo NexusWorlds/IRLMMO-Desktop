@@ -166,7 +166,7 @@ internal static class PresentationTests
         var profiles=data["profiles"]!.AsObject().SelectMany(group=>group.Value!.AsObject()).ToArray();
         check(profiles.Length==164&&profiles.All(k=>k.Value!.AsArray().All(row=>CombatFeedback.Sheets.ContainsKey(row.Str("key")))),"all 164 Android combat mappings have effect sheets");
         var clips=MediaArchive.Keys.Where(k=>k.StartsWith("audio/")&&!k.StartsWith("audio/music_")).Select(k=>k[6..]).ToHashSet();
-        check(clips.Count==54&&data["sounds"]!.AsObject().All(pair=>clips.Contains(pair.Value.Str("key"))),"all Android cue mappings refer to imported samples");
+        check(clips.Count==55&&clips.Contains("ritual_frostlight")&&data["sounds"]!.AsObject().All(pair=>clips.Contains(pair.Value.Str("key"))),"all Android cue mappings refer to imported samples");
         string[] feedback=["OPEN","SELECT","CLOSE","BAG","EQUIP_WEAPON","EQUIP_ARMOR","EQUIP_JEWELRY","MOVE_ITEM","USE_ITEM"];
         var sounds=data["sounds"]!.AsObject();
         check(feedback.All(name=>sounds[name].Str("key")=="sfx_button8"&&sounds[name].Num("gain")==.22)
@@ -318,6 +318,34 @@ public sealed partial class MainWindow
         combatSnapshot=multiple;CombatTick();await Task.Delay(260);
         if(!combatView.IncomingIds.SequenceEqual(new[]{"enemy_arcane_burst","enemy_basic_strike"}))throw new InvalidOperationException("Incoming casts must sort by deadline and exclude healing.");
         render("smoke-combat-multiple.png",1440,900);
+        var crowded=multiple.DeepClone();
+        var roster=crowded["participants"]!.AsArray();
+        var me=CombatApi.Player(crowded,MyCharacterId)!;
+        var column=new JsonArray();
+        crowded["statusEffects"]=column;
+        string[] icons=["consumable_fortitude_elixir","consumable_offensive_elixir","opening_exposed","enemy_stun","bard_concordant_chorus_shield"];
+        void ApplyEffects(string targetId,int count){
+            for(int i=0;i<count;i++)
+                column.Add(new JsonObject{["targetParticipantId"]=targetId,["effectDefinitionId"]=icons[i],
+                    ["stackCount"]=i==2?3:1,["strength"]=10,["expiresAt"]=combatClock.Now.AddSeconds(15+i).ToString("O")});
+        }
+        for(int n=roster.Count(CombatApi.IsCharacter);n<5;n++){
+            var ally=me.DeepClone();
+            ally["participantId"]="ally"+n;ally["characterId"]="fixture"+n;
+            ally["displayName"]="AI Warrior "+n;ally["currentActionId"]=null;
+            ally["activeCompanion"]=null;
+            roster.Add(ally);
+        }
+        int visible=5;
+        foreach(var member in crowded.Rows("participants").Where(CombatApi.IsCharacter))
+            ApplyEffects(member.Str("participantId"),visible--);
+        ApplyEffects(enemy,4);
+        combatSnapshot=crowded;CombatTick();await Task.Delay(170);
+        render("smoke-combat-buffs.png",1440,900);
+        foreach(var effect in column)effect!["expiresAt"]=combatClock.Now.AddSeconds(-1).ToString("O");
+        CombatTick();
+        render("smoke-combat-buffs-expired.png",1440,900);
+        combatSnapshot=multiple;CombatTick();
         var fallen=multiple.Rows("participants").First();
         fallen["state"]="downed";fallen["currentHealth"]=0;
         multiple["defeatRelease"]=new JsonObject{["isPending"]=true,["autoReleaseAt"]=combatClock.Now.AddSeconds(45).ToString("O")};

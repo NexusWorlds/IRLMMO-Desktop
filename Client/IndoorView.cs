@@ -7,6 +7,7 @@ namespace IRLMMO.Desktop;
 
 internal sealed partial class IndoorView : FrameworkElement
 {
+    BitmapSource? snowSource,snowyYard;
     internal readonly IndoorMovement Local;
     internal Point ProjectPlayer(double rise){
         var room=Scene!;
@@ -14,6 +15,9 @@ internal sealed partial class IndoorView : FrameworkElement
         return room.ToDisplay(room.WorldCamera(foot,ActualWidth,ActualHeight).Screen(foot)-new Vector(0,rise));
     }
     internal Point? SelfPoint=>Scene!=null&&!Editing&&Ready?ProjectPlayer(43.2):null;
+    internal SnowCamera WeatherCamera => Scene is {} room
+        ? new SnowCamera(default,room.WorldCamera(EditCenter??Local.DisplayLocation,ActualWidth,ActualHeight).Screen(default))
+        : default;
     internal readonly string Home;
     internal IndoorScene? Scene;
     readonly UiCatalog catalog;
@@ -37,9 +41,18 @@ internal sealed partial class IndoorView : FrameworkElement
         MouseWheel+=(_,e)=>{if(Editing){RotateDraft(Math.Sign(e.Delta)*15);e.Handled=true;}};
         player=new("",labels.Nameplate,labels.Appearance,Local.Location);
     }
-    sealed class Guest(string id,string name,JsonNode appearance,Point initial){
-        internal readonly string Id=id,Name=name,Key=Guid.NewGuid().ToString("N");
-        internal readonly JsonNode Appearance=appearance;
+    internal sealed class Guest(string id,string name,JsonNode appearance,Point initial){
+        internal bool IsFollower;
+        internal readonly string Id=id,Name=name;
+        internal string Key {get;private set;}=Guid.NewGuid().ToString("N");
+        internal JsonNode Appearance {get;private set;}=appearance;
+        internal void SetOutfit(JsonNode outfit){
+            if(JsonNode.DeepEquals(Appearance,outfit))return;
+            Appearance=outfit;
+            Key=Guid.NewGuid().ToString("N");
+            LastFrame=0;
+            Frame=null;
+        }
         internal Point From=initial,To=initial;
         internal long Changed,Seq,LastFrame;
         internal bool Right,Pending;
@@ -55,7 +68,11 @@ internal sealed partial class IndoorView : FrameworkElement
         }
         internal async Task Refresh(bool moving,bool casting=false){
             Pending=true;LastFrame=Environment.TickCount64;
-            try{Frame=await SpineAvatar.FrameAsync(Key,Appearance,casting?"Attack_Magic":moving?"Walk":"Idle",false,160,144,skipIfBusy:Frame!=null&&Id!="")??Frame;}
+            var key=Key;
+            try{
+                var next=await SpineAvatar.FrameAsync(key,Appearance,casting?"Attack_Magic":moving?"Walk":IsFollower?FollowerPlacement.Idle(Id,LastFrame):"Idle",false,160,144,skipIfBusy:Frame!=null&&Id!="",remote:Id!="");
+                if(key==Key&&next!=null)Frame=next;
+            }
             finally{Pending=false;}
         }
     }
@@ -106,10 +123,18 @@ internal sealed partial class IndoorView : FrameworkElement
         Point Screen(Point p)=>camera.Screen(p);
         Rect Project(Rect r)=>new(Screen(r.BottomLeft),Screen(r.TopRight));
         if(room.Dungeon!=null)DrawDungeon(dc,room.Dungeon,camera);
-        else dc.DrawImage(catalog.Art(room.Asset),Project(room.Art));
+        else {
+            var alternate=room.Zone=="front_yard"?labels.Season?.Art.GetValueOrDefault(room.Asset):null;
+            var shell=alternate??catalog.Art(room.Asset);
+            var source=room.Zone=="front_yard"&&labels.Season?.SnowCover(room.Hall?"guild":"home")==true?shell:null;
+            if(!ReferenceEquals(source,snowSource)){
+                snowSource=source;
+                snowyYard=source==null?null:WinterGround.Cover(source,true);
+            }
+            dc.DrawImage(snowyYard??shell,Project(room.Art));
+        }
         if(Editing)DrawPlacementGrid(dc,room,camera);
-        if(!Tavern&&room.Dungeon==null)DrawHall(dc,room,Screen,camera.Scale);
-        if(Editing)DrawDecoration(dc,room,camera);
+        if(!Tavern&&room.Dungeon==null)DrawHall(dc,room,Screen,camera.Scale,camera);
         void Draw(IndoorScene.Fixture f){
             if(catalog.Art(f.Key) is {} art)dc.DrawImage(art,Project(f.Fitted(art.PixelWidth,art.PixelHeight)));
         }
@@ -160,6 +185,7 @@ internal sealed partial class IndoorView : FrameworkElement
         if(bar!=null)Draw(bar);
         DrawPartyNames(dc,visible,now);
         if(room.Dungeon!=null)dc.Pop();
+        if(room.Dungeon is {} village)village.Project.Ceremony(dc,ActualWidth,ActualHeight,village,camera.Screen(default),village.Tile*camera.Scale,room.WorldZoom,VisualTreeHelper.GetDpi(this).PixelsPerDip);
         room.Dungeon?.Radar(dc,catalog,ActualWidth,ActualHeight,VisualTreeHelper.GetDpi(this).PixelsPerDip);
     }
 }

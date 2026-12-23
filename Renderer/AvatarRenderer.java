@@ -1,4 +1,6 @@
 import com.nexusworlds.irlmmo.ActorPack;
+import com.nexusworlds.irlmmo.EquipmentDyes;
+import com.nexusworlds.irlmmo.VisualFx;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import com.badlogic.gdx.files.FileHandle;
@@ -68,14 +70,20 @@ public final class AvatarRenderer {
     static Color tint(JsonValue a,String field,Set<String> palette,String fallback){String v=a.getString(field,fallback).trim().toUpperCase(Locale.ROOT);if(!v.startsWith("#"))v="#"+v;if(!palette.contains(v))v=fallback;return Color.valueOf(v.substring(1));}
     static void add(Skin skin,SkeletonData data,String name){Skin s=data.findSkin(name);if(s!=null)skin.addSkin(s);}
     static final class Actor {
+        EquipmentDyes dyes;
+        VisualFx.Rig fx;
+        boolean firstFrame=true;
         final Skeleton skeleton;final AnimationState state;String appearance="",animation="";long last=System.nanoTime();
         Actor(SkeletonData data){skeleton=new Skeleton(data);var d=new AnimationStateData(data);d.setDefaultMix(.12f);state=new AnimationState(d);}
+        long sample=-1;
         void configure(JsonValue a, String requested,String actionKey,boolean loop,float scale,float y){
             String next=a.toString();if(!next.equals(appearance)){
                 var skin=new Skin("irlmmo-world-avatar");add(skin,skeleton.getData(),"skin/skin_1");int helmet=a.getInt("helmetStyle",-1);
-                for(int i=0;i<fields.length;i++){int value=Math.max(defaults[i]<0||i==8||i==9?-1:0,Math.min(limits[i]-1,a.getInt(fields[i],defaults[i])));if(value<0)continue;String category=i==0&&helmet>=0?"hair_hat":categories[i];add(skin,skeleton.getData(),category+"/"+category+"_f_"+(value+1));}
+                for(int i=0;i<fields.length;i++){int value=Math.max(defaults[i]<0||i==8||i==9?-1:0,Math.min(limits[i]-1,a.getInt(fields[i],defaults[i])));if(i>=5 && a.getInt(fields[i],-1)>=1000 && a.getInt(fields[i],-1)<2000)value=a.getInt(fields[i]);if(value<0)continue;String category=i==0&&helmet>=0?"hair_hat":categories[i];add(skin,skeleton.getData(),category+"/"+category+"_f_"+(value+1));}
                 skeleton.setSkin(skin);skeleton.setSlotsToSetupPose();var skinTint=tint(a,"skinColor",skinPalette,"#E9B58E");var hair=tint(a,"hairColor",hairPalette,"#4A3023");var beard=tint(a,"beardColor",hairPalette,"#4A3023");var brow=tint(a,"browColor",hairPalette,"#4A3023");
                 for(Slot slot:skeleton.getSlots()){String name=slot.getData().getName().toLowerCase(Locale.ROOT);Color c=SKIN.contains(name)?skinTint:name.equals("beard")?beard:name.equals("brow")?brow:name.startsWith("hair")||name.equals("helmet_hair")?hair:null;if(c!=null)slot.getColor().set(c.r,c.g,c.b,slot.getColor().a);}
+                dyes=EquipmentDyes.bind(skeleton,a);
+                fx=VisualFx.Rig.bind(skeleton,a);
                 appearance=next;
             }
             skeleton.setScale(scale,scale);skeleton.setY(y);
@@ -87,11 +95,26 @@ public final class AvatarRenderer {
                 animation=identity;
                 if(!actionKey.isEmpty())last=System.nanoTime();
             }
-            long now=System.nanoTime();float elapsed=Math.min(.5f,(now-last)/1e9f);last=now;state.update(elapsed);state.apply(skeleton);skeleton.update(elapsed);skeleton.updateWorldTransform(Skeleton.Physics.update);
+            // Start at the authored pose, independent of how long it took to decode the skin.
+            long now=System.nanoTime();
+            float elapsed=firstFrame?0f:Math.min(.5f,(now-last)/1e9f);
+            firstFrame=false;
+            if(sample>=0){elapsed=0;state.getCurrent(0).setTrackTime(sample*.001f);}
+            last=now;state.update(elapsed);state.apply(skeleton);if(fx!=null)fx.animation(state);skeleton.update(elapsed);skeleton.updateWorldTransform(Skeleton.Physics.update);
+            if(dyes!=null)dyes.apply(sample>=0?sample:now/1000000L);
         }
     }
     static int[] render(Skeleton skeleton,int w,int h,float bx,float by,float bw,float bh,boolean facing){
+        return render(skeleton,w,h,bx,by,bw,bh,facing,null,-1);
+    }
+    static int[] render(Skeleton skeleton,int w,int h,float bx,float by,float bw,float bh,boolean facing,VisualFx.Rig fx,long sample){
         int[] dst=new int[w*h];float fit=Math.min(w/bw,h/bh),offsetX=w*.5f-fit*(bx+bw*.5f),offsetY=h*.5f+fit*(by+bh*.5f);var clip=new SkeletonClipping();
+        VisualFx.Ink ink=fx==null?null:(x,y,u,v,width,color)->{
+            float ax=offsetX+fit*x, ex=offsetX+fit*u;
+            segment(dst,w,h,facing?w-ax:ax,offsetY-fit*y,facing?w-ex:ex,offsetY-fit*v,width*fit,color);
+        };
+        long tick=sample>=0?sample:System.nanoTime()/1000000L;
+        if(fx!=null)fx.draw(ink,tick,true);
         for(Slot slot:skeleton.getDrawOrder()){
             if(!slot.getBone().isActive()){clip.clipEnd(slot);continue;}var a=slot.getAttachment();if(a==null){clip.clipEnd(slot);continue;}
             float[] xy,uv;short[] triangles;Pixels texture;Color c;
@@ -103,7 +126,29 @@ public final class AvatarRenderer {
             Color sc=slot.getColor(),sk=skeleton.getColor();float r=c.r*sc.r*sk.r,g=c.g*sc.g*sk.g,b=c.b*sc.b*sk.b,alpha=c.a*sc.a*sk.a;
             for(int i=0;i+2<triangles.length;i+=3)triangle(dst,w,h,xy,uv,triangles[i]*2,triangles[i+1]*2,triangles[i+2]*2,texture,r,g,b,alpha,slot.getData().getBlendMode());
             clip.clipEnd(slot);
-        }clip.clipEnd();return dst;
+        }clip.clipEnd();
+        if(fx!=null)fx.draw(ink,tick,false);
+        return dst;
+    }
+    // Antialiased round caps in the same fitted coordinate system used by Spine.
+    static void segment(int[] dst,int w,int h,float x,float y,float u,float v,float width,int color){
+        if((color>>>24)==0)return;
+        float r=width*.5f+.5f,dx=u-x,dy=v-y,len=dx*dx+dy*dy;
+        int left=Math.max(0,(int)(Math.min(x,u)-r)),right=Math.min(w-1,(int)(Math.max(x,u)+r));
+        int top=Math.max(0,(int)(Math.min(y,v)-r)),bottom=Math.min(h-1,(int)(Math.max(y,v)+r));
+        for(int j=top;j<=bottom;j++)for(int i=left;i<=right;i++){
+            float a=i+.5f-x,b=j+.5f-y,t=len>0?Math.max(0,Math.min(1,(a*dx+b*dy)/len)):0;
+            a-=t*dx;b-=t*dy;
+            float coverage=Math.min(1,r-(float)Math.sqrt(a*a+b*b));
+            if(coverage<=0)continue;
+            int k=j*w+i,d=dst[k],alpha=Math.round((color>>>24)*coverage);
+            int back=((d>>>24)*(255-alpha)+127)/255,total=alpha+back;
+            if(alpha==0)continue;
+            int pixel=total<<24;
+            for(int shift=0;shift<=16;shift+=8)
+                pixel|=((((color>>>shift)&255)*alpha+((d>>>shift)&255)*back)/total)<<shift;
+            dst[k]=pixel;
+        }
     }
     static int clamp(int x,int max){return Math.min(max,Math.max(0,x));}
     static void triangle(int[] out,int w,int h,float[] p,float[] uv,int a,int b,int c,Pixels tex,float tr,float tg,float tb,float ta,BlendMode blend){
@@ -123,10 +168,10 @@ public final class AvatarRenderer {
         ImageIO.setUseCache(false);
         var path=new File(args[0]).toPath();
         if(Files.size(path)>33554432L)throw new IOException("Avatar pack too large");
-        var pack=new ActorPack(ByteBuffer.wrap(Files.readAllBytes(path)),args[1],49);
+        var pack=new ActorPack(ByteBuffer.wrap(Files.readAllBytes(path)),args[1],53);
         String base="avatar/layerlab/fantasy_character";
         var data=load(entry(pack,base+".atlas"),entry(pack,base+".json"),pack);
         var actors=new LinkedHashMap<String,Actor>(16,.75f,true);var reader=new BufferedReader(new InputStreamReader(System.in,StandardCharsets.UTF_8));var writer=new DataOutputStream(new BufferedOutputStream(System.out));var parser=new JsonReader();
-        for(String line;(line=reader.readLine())!=null;){try{var req=parser.parse(line);int w=req.getInt("w",160),h=req.getInt("h",144);if(w<1||h<1||w>512||h>512)throw new IllegalArgumentException("Frame dimensions");String key=req.getString("key");var actor=actors.computeIfAbsent(key,k->new Actor(data));while(actors.size()>96)actors.remove(actors.keySet().iterator().next());JsonValue appearance=req.get("appearance");if(appearance==null)appearance=new JsonValue(JsonValue.ValueType.object);actor.configure(appearance,req.getString("animation","Idle"),req.getString("actionKey",""),req.getBoolean("loop",true),req.getFloat("scale",.385f),req.getFloat("y",15f));int[] image=render(actor.skeleton,w,h,req.getFloat("bx",-150),req.getFloat("by",-25),req.getFloat("bw",300),req.getFloat("bh",270),req.getBoolean("facing",false));writer.writeInt(w*h*4);byte[] bytes=new byte[w*h*4];int b=0;for(int pixel:image){bytes[b++]=(byte)pixel;bytes[b++]=(byte)(pixel>>>8);bytes[b++]=(byte)(pixel>>>16);bytes[b++]=(byte)(pixel>>>24);}writer.write(bytes);writer.flush();}catch(Throwable ex){System.err.println("Avatar render: "+ex);writer.writeInt(0);writer.flush();}}
+        for(String line;(line=reader.readLine())!=null;){try{var req=parser.parse(line);int w=req.getInt("w",160),h=req.getInt("h",144);if(w<1||h<1||w>512||h>512)throw new IllegalArgumentException("Frame dimensions");String key=req.getString("key");var actor=actors.computeIfAbsent(key,k->new Actor(data));while(actors.size()>96)actors.remove(actors.keySet().iterator().next());JsonValue appearance=req.get("appearance");if(appearance==null)appearance=new JsonValue(JsonValue.ValueType.object);actor.sample=req.getLong("sample",-1);actor.configure(appearance,req.getString("animation","Idle"),req.getString("actionKey",""),req.getBoolean("loop",true),req.getFloat("scale",.385f),req.getFloat("y",15f));if(actor.fx!=null)actor.fx.budget(req.getInt("budget",18));int[] image=render(actor.skeleton,w,h,req.getFloat("bx",-150),req.getFloat("by",-25),req.getFloat("bw",300),req.getFloat("bh",270),req.getBoolean("facing",false),actor.fx,actor.sample);writer.writeInt(w*h*4);byte[] bytes=new byte[w*h*4];int b=0;for(int pixel:image){bytes[b++]=(byte)pixel;bytes[b++]=(byte)(pixel>>>8);bytes[b++]=(byte)(pixel>>>16);bytes[b++]=(byte)(pixel>>>24);}writer.write(bytes);if(req.getBoolean("guides",false))for(int i=0;i<4;i++)writer.writeFloat(actor.fx==null?0:actor.fx.anchor[i]);writer.flush();}catch(Throwable ex){System.err.println("Avatar render: "+ex);writer.writeInt(0);writer.flush();}}
     }
 }

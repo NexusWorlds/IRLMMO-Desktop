@@ -40,19 +40,20 @@ internal sealed partial class WorldMap
         foreach(var group in rows.GroupBy(m=>m.Str("assistantSummonerCharacterId"),StringComparer.OrdinalIgnoreCase)){
             if(!leaders.TryGetValue(group.Key,out var lead))continue;
             var owner=Pixel(lead.Point,Zoom);
-            FollowerTrack? previous=null;
+            int index=0;
             foreach(var member in group){
                 string id=member.Str("characterId"),name=member.Str("displayName");
                 visibleAssistants.Add(id,member);
                 if(!assistantTracks.TryGetValue(id,out var track)||track.Owner!=group.Key||track.Zoom!=Zoom)
-                    assistantTracks[id]=track=new FollowerTrack(id,group.Key,Zoom,FollowerTuning.Assistant);
-                var foot=track.FollowParty(owner,lead.Moving,lead.FacingRight,previous,name,space,now);
-                previous=track;
+                    assistantTracks[id]=track=new FollowerTrack(id,group.Key,Zoom);
+                var foot=track.FollowParty(owner,lead.Moving,lead.FacingRight,index++,name,space,now,
+                    group:followers.Groups.ForOwner(lead.Id,now));
                 var actor=new WorldActor(name,track.ToGeo(foot),"assistant",id,member.At("effectiveAppearance"),
                     track.Right,Moving:track.Placement.Walking(now),Level:member.Int("level",1));
                 actors.Add(actor);
             }
         }
+        space.FitBadges(now);
         foreach(string id in assistantTracks.Keys.Where(k=>!visibleAssistants.ContainsKey(k)).ToArray())assistantTracks.Remove(id);
         return actors;
     }

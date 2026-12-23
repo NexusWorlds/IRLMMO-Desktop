@@ -40,9 +40,15 @@ internal sealed class MerrickChatter
     internal sealed record Remark(string Id,string Speaker,string Text,bool? Right,DateTimeOffset At,string Reply="");
     internal MerrickChatter(string id,DateTimeOffset start){
         room=id;opened=start;seed=Hash(id.ToLowerInvariant());
+        Configure(null);
+    }
+    internal void Configure(JsonNode? overrides){
+        var groups=new[]{"house","guests","atBoard","atBar","withPet"};
+        bool valid=overrides is JsonObject && groups.All(k=>overrides.At(k) is JsonArray a&&a.Count is >0 and <=100 &&
+            a.All(l=>l is JsonValue && !string.IsNullOrWhiteSpace(l.ToString()) && l.ToString().Length<=160));
         var random=new KotlinRandom(seed);
-        foreach(string group in new[]{"house","guests","atBoard","atBar","withPet"}){
-            var lines=choices[group]=Lines[group].ToArray();
+        foreach(string group in groups){
+            var lines=choices[group]=valid?overrides!.At(group)!.AsArray().Select(x=>x!.ToString()).ToArray():Lines[group].ToArray();
             for(int i=lines.Length-1;i>0;i--){int j=random.Below(i+1);(lines[i],lines[j])=(lines[j],lines[i]);}
         }
     }

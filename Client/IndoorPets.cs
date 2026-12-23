@@ -35,6 +35,7 @@ internal sealed partial class IndoorView
         internal Point? Previous;
     }
     readonly Dictionary<string,Track> tracks=new();
+    readonly FollowerGroups roomGroups=new();
     (string Zone,string Floor) petRoom;
     internal int DrawnPets {get;private set;}
 
@@ -70,12 +71,15 @@ internal sealed partial class IndoorView
             step.Y=-step.Y;
             track.Previous=anchor;
             var motion=track.Motion;
-            var offset=motion.Step(step,owner==player?Local.Animating:now-owner.Changed<190,owner.Right,now);
-            var foot=room.PetFoot(anchor,offset,space);
+            var origin=room.Logical(anchor);
+            var offset=motion.Step(step,owner==player?Local.Animating:now-owner.Changed<190,owner.Right,now,origin,space,room.ClearPath,
+                room.Dungeon==null?null:-facings.GetValueOrDefault(owner==player?Local.Character:owner.Id,owner.Right?0:180)*Math.PI/180,
+                roomGroups.ForOwner(owner==player?Local.Character:owner.Id,now));
+            var foot=room.ToRoom(origin+offset);
             PetFeet.Add(foot);
             space.Reserve(room.Logical(foot),pet.ClassPet?62:44,62);
             var actor=new WorldActor(pet.Name,default,pet.ClassPet?"class_pet":"companion",key,null,
-                motion.Right,pet.AssetKey,motion.Walking(now));
+                motion.Right,pet.AssetKey,motion.Walking(now),Flourish:motion.Flourish);
             if(owner==player&&pet.ClassPet){
                 PetPoint=room.ToDisplay(camera.Screen(foot)-new Vector(0,22));actor=labels.PresentPet(actor,true);
             }
@@ -94,27 +98,5 @@ internal sealed partial class IndoorScene
         int samples=Math.Max(1,(int)Math.Ceiling((to-from).Length/(Camera*18)));
         for(int i=samples;i>=1;i--)if(!Allowed(ToRoom(from+(to-from)*((double)i/samples))))return false;
         return true;
-    }
-    internal Point PetFoot(Point anchor,Vector offset,FollowerSpace space){
-        var origin=Logical(anchor);
-        int side=Math.Sign(offset.X);
-        var best=origin;double score=double.PositiveInfinity;
-        void Try(Vector v){
-            var p=origin+v;
-            double cost=(offset-v).LengthSquared+space.BodyPenalty(p)*4;
-            if(side*v.X<=0)cost+=6000;
-            if(v.Length<38)cost+=9000;
-            if(cost>=score||!ClearPath(origin,p))return;
-            score=cost;best=p;
-        }
-        Try(offset);
-        if(score==0)return ToRoom(best);
-        // Slide along the wall first. In a narrow doorway use different ends
-        // of the corridor for the two pets before reducing their clearance.
-        foreach(double x in new[]{side*48,side*35,side*30,side*16,0,-side*45}){
-            Try(new(x,offset.Y));Try(new(x,35));Try(new(x,-side*52));Try(new(x,side*55));
-            Try(new(x,-side*74));Try(new(x,side*74));
-        }
-        return ToRoom(best);
     }
 }

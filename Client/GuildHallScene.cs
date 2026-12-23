@@ -1,4 +1,5 @@
 using System.Globalization;
+using IRLMMO.Placement;
 using System.IO;
 using System.Text.Json.Nodes;
 using System.Windows;
@@ -33,6 +34,9 @@ internal sealed partial class IndoorScene
     }
     internal Door? Nearest(Point p)=>Doors.Where(x=>x.Near(p)).MinBy(x=>(p-x.Anchor).LengthSquared);
     internal sealed record Furnishing(string Id,string Name,string Asset,Point Anchor,double Width,double Height,double Angle,Rect Bounds){
+        internal Adjustment Shift=new();
+        internal PositionRules Rules=new();
+        internal int Order=>Shift.Attached?5:Rules.Order;
         internal bool Obstructs(Point p)=>!Bounds.IsEmpty&&(p-new Point(Math.Clamp(p.X,Bounds.Left,Bounds.Right),Math.Clamp(p.Y,Bounds.Top,Bounds.Bottom))).LengthSquared<900;
     }
     internal void Furnish(JsonNode? snapshot){
@@ -48,7 +52,7 @@ internal sealed partial class IndoorScene
             var bounds=row.Str("layerType")=="furniture"?new Rect(new Point(Math.Floor(p.X-x),Math.Floor(p.Y-y)),new Point(Math.Ceiling(p.X+x),Math.Ceiling(p.Y+y))):Rect.Empty;
             bool vault=Hall&&(item.Str("fixtureKind")=="shared_storage_chest"||key=="item.home.fixture.shared_storage_chest");
             Furniture.Add(new(row.Str("furnishingId"),item.Str("displayName"),vault?"guild_hall_vault_v1":art.Str("key"),p,
-                vault?205:art.Num("width",w),vault?205:art.Num("depth",h),angle,bounds));
+                vault?205:art.Num("width",w),vault?205:art.Num("depth",h),angle,bounds){Shift=Adjustment.Read(row),Rules=Settings(item)});
         }
     }
 }
@@ -96,7 +100,7 @@ internal sealed partial class IndoorView
             if(!area.Contains(point))continue;
             int kind=spawn.Int("kind");
             bool marker=kind is >=9 and <=11;
-            int rank=marker?3:kind==1?2:1;
+            int rank=spawn.Str("id").StartsWith("@gift:",StringComparison.Ordinal)?4:marker?3:kind==1?2:1;
             if(rank<priority)continue;
             var center=new Point(area.X+area.Width/2,kind==1?area.Bottom-36:area.Y+area.Height/2);
             double distance=(point-center).LengthSquared;
@@ -139,19 +143,25 @@ internal sealed partial class IndoorView
             return Math.Max(0,player.Y-90);
         return top;
     }
-    void DrawHall(DrawingContext dc,IndoorScene room,Func<Point,Point> project,double scale){
+    void DrawHall(DrawingContext dc,IndoorScene room,Func<Point,Point> project,double scale,IndoorScene.Projection camera){
         serviceTargets.Clear();doorTargets.Clear();
         NearbyRings=0;
         var services=Services.Rows("services").Where(n=>n.At("positionXCm")!=null&&n.At("positionYCm")!=null&&n.Bool("isMaterialized")&&n.Str("floorId")==Local.Floor&&n.Str("zoneKey")==Local.Zone).ToList();
-        foreach(var item in room.Furniture.OrderBy(x=>!x.Bounds.IsEmpty)){
+        int draftOrder=Draft?.Shift.Attached==true?5:Draft?.Rules.Order??6;
+        bool drawDraft=Editing&&Draft!=null;
+        foreach(var item in room.Furniture.OrderBy(x=>x.Order)){
+            if(drawDraft&&draftOrder<item.Order){DrawDecoration(dc,room,camera);drawDraft=false;}
             if(item.Id==Draft?.Item.Str("furnishingId"))continue;
-            var p=project(item.Anchor);
+            var p=project(room.Positioned(item.Anchor,item.Shift,Draft));
             var rect=new Rect(p.X-item.Width*scale/2,p.Y-item.Height*scale/2,item.Width*scale,item.Height*scale);
-            dc.PushTransform(new RotateTransform(-item.Angle,p.X,p.Y));
-            if(catalog.Art(item.Asset) is {} art)dc.DrawImage(art,rect);
-            dc.Pop();
+            if(!FurnitureArt.Draw(dc,item.Asset,p,scale,item.Angle,FurnitureArt.Wall(room.Asset,FurnitureArt.Find(item.Asset),item.Anchor,item.Angle))){
+                dc.PushTransform(new RotateTransform(-item.Angle,p.X,p.Y));
+                if(catalog.Art(item.Asset) is {} art)dc.DrawImage(art,rect);
+                dc.Pop();
+            }
             if(services.Find(n=>n.Str("furnishingId")==item.Id) is {} service)serviceTargets.Add((rect,service));
         }
+        if(drawDraft)DrawDecoration(dc,room,camera);
         foreach(var service in services){
             var p=project(IndoorMovement.Position(service));
             if(Cottage&&service.Str("furnishingId")==""&&catalog.Art(service.Str("assetKey")) is {} art){

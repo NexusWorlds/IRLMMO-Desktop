@@ -108,8 +108,18 @@ internal sealed partial class CombatView
         return string.Join("\n\n",lines);
     }
 
-    FrameworkElement EffectStack(string participant,double h){
-        var panel=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+    static double CompanionSize(bool compact,double height)=>compact?Math.Min(34,Math.Max(1,height-(height<96?58:64))):42;
+    static double CompanionInset(bool compact,double height)=>compact?(height<134?0:14):18;
+    internal static Rect EffectBounds(bool foe,bool compact,double rowWidth,double height,bool companion){
+        if(foe)return new Rect(rowWidth-30,2,28,Math.Max(1,height-2));
+        double top=compact?1:86;
+        // The clipped SharedUi row starts at zero. Give the card the Android left overhang instead.
+        double bottom=companion?CompanionSize(compact,height)+CompanionInset(compact,height)+2:0;
+        return new Rect(0,top,compact?20:30,Math.Max(1,height-top-bottom));
+    }
+
+    FrameworkElement EffectStack(string participant,double w,double h){
+        var panel=new StackPanel{VerticalAlignment=VerticalAlignment.Top,IsHitTestVisible=false};
         var timers=new List<(DateTimeOffset End,TextBlock Label)>();
         string last="";
         JsonNode? Def(string id)=>definitions.Rows("effects").FirstOrDefault(e=>e.Str("id")==id);
@@ -123,17 +133,18 @@ internal sealed partial class CombatView
             if(last!=key){
                 last=key;panel.Children.Clear();timers.Clear();
                 foreach(var e in effects){
-                    var def=Def(e.Id);var size=Math.Min(28,h/effects.Length);
+                    var def=Def(e.Id);var size=Math.Min(Math.Min(28,w),h/effects.Length);
                     var tile=new Grid{Width=size,Height=size};System.Windows.Automation.AutomationProperties.SetName(tile,def.Str("shortLabel",def.Str("displayName",EquipmentRequirements.Humanize(e.Id))));
                     var source=e.Id=="consumable_fortitude_elixir"&&e.Power>=8?catalog.Art("icon_inventory_major_fortitude_elixir"):
                         e.Id=="consumable_offensive_elixir"&&e.Power>=4?catalog.Art("icon_inventory_major_prowess_elixir"):catalog.EffectGraphic(e.Id);
                     tile.Children.Add(new Border{Background=new SolidColorBrush(Color.FromArgb(218,12,18,21)),CornerRadius=new CornerRadius(size/2),BorderThickness=new Thickness(1),
                         BorderBrush=new SolidColorBrush(Good(e.Id)?Color.FromRgb(91,219,165):Color.FromRgb(255,133,103))});
-                    tile.Children.Add(new Image{Source=source,Width=size*24/28,Height=size*24/28,Opacity=.96,Stretch=Stretch.UniformToFill});
+                    tile.Children.Add(new Image{Source=source,Width=Math.Min(size,24),Height=Math.Min(size,24),Opacity=.96,Stretch=Stretch.UniformToFill});
                     TextBlock Badge(bool stack){
                         var text=new TextBlock{FontSize=stack?7:6,FontWeight=FontWeights.Bold,Foreground=Brushes.White,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
-                        tile.Children.Add(new Border{Background=new SolidColorBrush(Color.FromArgb(235,10,14,17)),Height=stack?13:11,MinWidth=stack?13:0,Padding=new Thickness(2,0,2,0),Child=text,
-                            HorizontalAlignment=stack?HorizontalAlignment.Right:HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Bottom,CornerRadius=new CornerRadius(stack?7:4)});
+                        bool split=size<26&&e.Stacks>1&&e.End!=DateTimeOffset.MaxValue;
+                        tile.Children.Add(new Border{Background=new SolidColorBrush(Color.FromArgb(235,10,14,17)),Height=split?10:stack?13:11,MinWidth=stack?(split?10:13):0,Padding=new Thickness(2,0,2,0),Child=text,
+                            HorizontalAlignment=stack?HorizontalAlignment.Right:HorizontalAlignment.Left,VerticalAlignment=split&&stack?VerticalAlignment.Top:VerticalAlignment.Bottom,CornerRadius=new CornerRadius(stack?7:4)});
                         return text;
                     }
                     if(e.End!=DateTimeOffset.MaxValue)timers.Add((e.End,Badge(false)));

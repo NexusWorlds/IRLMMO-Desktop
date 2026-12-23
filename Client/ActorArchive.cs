@@ -13,8 +13,8 @@ internal sealed class ActorArchive
     private readonly Dictionary<string,(int offset,int size,int length)> entries = new();
     private static readonly WindowsPacks.Resource<ActorArchive> pets = new(packs => Load(packs,"pets",240));
 
-    private static readonly WindowsPacks.Resource<ActorArchive> enemies = new(packs => Load(packs,"enemies",827));
-    private static readonly WindowsPacks.Resource<ActorArchive> inventory = new(packs => Load(packs,"inventory",479));
+    private static readonly WindowsPacks.Resource<ActorArchive> enemies = new(packs => Load(packs,"enemies",828));
+    private static readonly WindowsPacks.Resource<ActorArchive> inventory = new(packs => Load(packs,"inventory",484));
 
     internal static string Pin(string name,WindowsPacks? packs)
     {
@@ -119,7 +119,7 @@ internal sealed class ActorArchive
 
     internal static void Test(Action<bool,string> check)
     {
-        var avatar=Load(WindowsPacks.Active,"avatar",49);
+        var avatar=Load(WindowsPacks.Active,"avatar",53);
         using var atlas=avatar.Open("avatar/layerlab/fantasy_character.atlas");
         using var text=new StreamReader(atlas);
         var pages=text.ReadToEnd().Split('\n',StringSplitOptions.TrimEntries).Where(p=>p.EndsWith(".webp")).ToArray();
@@ -127,11 +127,12 @@ internal sealed class ActorArchive
             using var png=avatar.Open("avatar/layerlab/"+name+".png");
             if(png.ReadByte()!=137)throw new InvalidDataException(name);
         }
+        foreach(var suffix in new[]{"","2","3","4"})using(var custom=avatar.Open("avatar/layerlab/custom_equipment"+suffix+".png"))check(custom.ReadByte()==137,"packed custom equipment page");
         check(pages.Length==47,"Packed avatar includes every live texture");
         var corrupt=(byte[])avatar.data.Clone();
         corrupt[^1]^=1;
         bool rejected=false;
-        try { _=new ActorArchive(corrupt,Pin("avatar",WindowsPacks.Active),49); } catch(InvalidDataException){rejected=true;}
+        try { _=new ActorArchive(corrupt,Pin("avatar",WindowsPacks.Active),53); } catch(InvalidDataException){rejected=true;}
         check(rejected,"Altered avatar pack rejected");
         string root=Path.Combine(ClientSettings.Installation,"Content");
         int count=0, enemyCount=0, bossCount=0;
@@ -159,16 +160,17 @@ internal sealed class ActorArchive
                 }
             }
         }
-        check(enemyCount==167 && bossCount==15 && enemyKeys.Count==827,"Enemy and boss archives resolve all unique animation grids");
+        check(enemyCount==173 && bossCount==15 && enemyKeys.Count==828,"Enemy and boss archives resolve all unique animation grids");
         var icons=inventory.Value;
         foreach(var entry in icons.entries.Values) {
             using var image=icons.Read(entry);
             var bitmap=UiCatalog.Decode(image);
             if(bitmap.PixelWidth<=0 || bitmap.PixelHeight<=0)throw new InvalidDataException("Invalid inventory image");
         }
-        check(icons.entries.Count==479,"All packed inventory images decode");
+        check(icons.entries.Count==484,"All packed inventory images decode");
         var catalogUi=new UiCatalog();
-        foreach(var key in new[]{"inventory.material.herb.wild","companion.pet.bat","icon_inventory_fallback_material",
+        foreach(var key in new[]{"inventory.frostlight.lights","inventory.frostlight.bell_wreath","inventory.frostlight.garland","inventory.frostlight.stockings",
+            "inventory.material.herb.wild","companion.pet.bat","icon_inventory_fallback_material",
             "equipment.armor.offhand.shield.warrior_initiate","home_furniture_wardrobe_v1","pack_scroll_magic1_b4a46f18ea2eaeb0"})
             check(catalogUi.Art(key)!=null,"Packed icon key resolves: "+key);
         check(catalogUi.Image("Inventory.layout.json","inv_major_healing_tonic")!=null,"Embedded inventory marker resolves from the pack");

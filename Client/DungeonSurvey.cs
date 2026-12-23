@@ -26,7 +26,7 @@ internal sealed partial class DungeonMap
     internal bool ApplySurvey(JsonNode? state,Action<string> sound){
         bool warped=Survey!=null&&state!=null&&Survey.Int("warp")!=state.Int("warp");
         var old=Markers.ToDictionary(m=>m.Str("id"),m=>m.Long("revision"));
-        Survey=state;Markers=state.Rows("markers").ToArray();received=Environment.TickCount64;
+        Survey=state;Markers=state.Rows("markers").Where(m=>m.Int("kind")!=10||!m.Bool("opening")).ToArray();received=Environment.TickCount64;
         var sight=(state.At("sight") as JsonArray??new JsonArray()).OfType<JsonArray>().Where(s=>s.Count==3)
             .Select(s=>((int)s[0]!, (int)s[1]!, (int)s[2]!)).ToArray();
         var rooms=(state.At("clearRooms") as JsonArray??new JsonArray()).OfType<JsonArray>().Where(s=>s.Count==4)
@@ -65,20 +65,61 @@ internal sealed partial class DungeonMap
         double from=m.Num("amount");
         return from+((m.Bool("opening")?1:0)-from)*Math.Clamp(age/(double)Math.Max(1,m.Long("remaining")),0,1);
     }
-    void DrawMarkers(DrawingContext dc,Point origin,double size){
+    internal static string? AutomaticNode(string asset,int index){
+        if(!asset.StartsWith("harvest_",StringComparison.Ordinal)||asset.TrimEnd('_').Length!=24||
+            !asset.Substring(8,16).All(Uri.IsHexDigit))return null;
+        return index switch{0=>"resource_node_ore",1=>"resource_node_herb",_=>null};
+    }
+    internal bool Route(JsonNode m){
+        var (x,y)=Cell(m);
+        return m.Int("kind")==7 && (m.Bool("route")||routes.Contains(m.Str("id"))) && Seen(x,y);
+    }
+    internal Rect RouteLabel(JsonNode m,Point center,double size,DrawingContext? dc=null){
+        string name=m.Str("name");
+        if(string.IsNullOrWhiteSpace(name))name="Travel";
+        var gold=Tint(m.Bool("locked")?0xc0c6d0:0xffd477);
+        var text=new FormattedText(name[..Math.Min(name.Length,36)],System.Globalization.CultureInfo.CurrentCulture,
+            FlowDirection.LeftToRight,new Typeface("Segoe UI Semibold"),12,gold,1);
+        var (x,y)=Cell(m);
+        bool north=y==0,south=y==Bounds.Height/Tile-1,west=x==0,east=x==Bounds.Width/Tile-1;
+        double half=text.Width/2+8;
+        double shift=north||south?(x<Math.Floor(Bounds.Width/Tile/2)?1:-1)*(half+.45*size):
+            west?half-.35*size:east?.35*size-half:0;
+        var box=new Rect(center.X+shift-half,north||south?center.Y-11:center.Y-size*.43-22,text.Width+16,22);
+        if(dc!=null){
+            var fill=Tint(0x1a3040,242);
+            var line=new Pen(gold,1.5);
+            dc.DrawRoundedRectangle(fill,line,box,7,7);
+            dc.DrawText(text,new Point(box.X+8,box.Y+(22-text.Height)/2));
+            dc.DrawEllipse(fill,line,center,size*.34,size*.34);
+            var arrow=new Pen(gold,size*.065);
+            Point Offset(double dx,double dy)=>new(center.X+dx*size,center.Y+dy*size);
+            dc.PushTransform(new RotateTransform(north?-90:south?90:west?180:0,center.X,center.Y));
+            dc.DrawLine(arrow,Offset(-.17,0),Offset(.16,0));
+            dc.DrawLine(arrow,Offset(.03,-.14),Offset(.17,.02));
+            dc.DrawLine(arrow,Offset(.03,.14),Offset(.17,-.02));
+            dc.Pop();
+        }
+        return box;
+    }
+    void DrawMarkers(DrawingContext dc,Point origin,double size,UiCatalog? catalog){
         if(Survey==null)return;
-        bool Art(string asset,int index,Rect dest){
-            if(!atlases.TryGetValue(asset,out var a))return false;
-            if(!cache.TryGetValue((asset,index),out var frame)){
-                frame=new CroppedBitmap(a.Image,new Int32Rect(index%a.Columns*a.Width,index/a.Columns*a.Height,a.Width,a.Height));
-                frame.Freeze();cache[(asset,index)]=frame;
+        bool Art(string asset,int index,Rect dest,bool harvest=false){
+            var local=harvest && AutomaticNode(asset,index) is {} key ? catalog?.Art(key) : null;
+            if(!atlases.TryGetValue(asset,out var a) && local==null)return false;
+            if(local==null && !cache.TryGetValue((asset,index),out local)){
+                local=new CroppedBitmap(a!.Image,new Int32Rect(index%a.Columns*a.Width,index/a.Columns*a.Height,a.Width,a.Height));
+                local.Freeze();cache[(asset,index)]=local;
             }
-            dc.DrawImage(frame,dest);return true;
+            dc.DrawImage(local,dest);return true;
         }
         foreach(var m in Markers){
             var (x,y)=Cell(m);
             int kind=m.Int("kind");
-            if(kind is 7 or 8)continue;
+            if(kind is 7 or 8){
+                if(Route(m))RouteLabel(m,new Point(origin.X+(x+.5)*size,origin.Y+(y+.5)*size),size,dc);
+                continue;
+            }
             var v=m.At("visual");
             double amount=Amount(m,Environment.TickCount64-received);
             if(amount>=1&&(v.Bool("hideWhenOpen")||kind==4&&v==null))continue;
@@ -105,7 +146,7 @@ internal sealed partial class DungeonMap
                 int index=part.Int(part==m?"spriteIndex":"index");
                 if(part.At("animation") is {} animation&&animation.At("frames") is JsonArray {Count:>0} frames)
                     index=frames[(int)((Environment.TickCount64-start)/Math.Max(1,animation.Int("frameMilliseconds"))%frames.Count)]!.GetValue<int>();
-                if(!Art(m.Str("assetId"),index,r)){
+                if(!Art(m.Str("assetId"),index,r,kind==10)){
                     {
                         var brush=Tint(kind switch{6=>0xffce60,10=>0x85dd63,11=>0xff955d,_=>0x55e2e1});
                         var point=new Point(r.X+size*.5,r.Y+size*.5);
@@ -125,7 +166,7 @@ internal sealed partial class DungeonMap
         foreach(var m in Markers){
             if(m.Int("kind")!=10||m.Bool("opening")||m.Bool("locked")||m.At("radar") is not {} radar)continue;
             var icon=radar.Str("resourceDefinitionId") switch{
-                "copper_ore_vein"=>"fantasy_rocks_tall_01","wild_herb_patch"=>"hud_gui_resource_leaf",_=>null};
+                "copper_ore_vein"=>"resource_node_ore","wild_herb_patch"=>"resource_node_herb",_=>null};
             var (x,y)=Cell(m);
             if(icon!=null&&x>=0&&y>=0&&Seen(x,y))
                 yield return new(x,y,icon,radar.Bool("objectiveTarget"),radar.Bool("outsideRadar"));
@@ -149,9 +190,15 @@ internal sealed partial class DungeonMap
                     var at=c+delta*(outer?.91*r/Math.Max(.01,delta.Length):r/10);
                     WorldMap.DrawRadarNode(canvas,catalog,node.Icon,at,node.Focus,outer,true);
                 }
+                foreach(var sign in Markers.Where(Route)){
+                    var (i,j)=Cell(sign);
+                    var delta=Offset(i,j);
+                    var at=c+delta*(delta.Length>10?.91*r/delta.Length:r/10);
+                    canvas.DrawEllipse(Tint(0xffce60),null,at,4,4);
+                }
                 foreach(var actor in Objects){
                     if(actor.Int("kind") is not (0 or 1)||Defeated.Contains(actor.Str("id")))continue;
-                    var (i,j)=Cell(actor);
+                    var (i,j)=ActorCell(actor);
                     var delta=Offset(i,j);
                     if(!Seen(i,j)||delta.Length>=10)continue;
                     RadarView.DrawActorDot(canvas,actor.Int("kind")==1?"npc":"creature",c+delta*(r/10));
@@ -178,9 +225,9 @@ internal sealed partial class DungeonMap
         }
         chartFog.Draw(dc,new Point(left,top),step,w,h);
         foreach(var m in Markers){
-            if(m.Int("kind") is 7 or 8 or 10||m.Int("kind")==11&&m.Bool("opening"))continue;
-            var (i,j)=Cell(m);double radius=Math.Max(2,step*.32);
-            dc.DrawEllipse(Tint(m.Int("kind") switch{6 or 9=>0xffce60,11=>0xff955d,4=>m.Bool("blocked")?0xef7963:0x84c394,_=>0x68e4da}),null,new Point(left+(i+.5)*step,top+(j+.5)*step),radius,radius);
+            if((m.Int("kind") is 7 or 8 or 10 && !Route(m))||m.Int("kind")==11&&m.Bool("opening"))continue;
+            var (i,j)=Cell(m);double radius=m.Int("kind")==7?Math.Max(4,step*.44):Math.Max(2,step*.32);
+            dc.DrawEllipse(Tint(m.Int("kind") switch{6 or 7 or 9=>0xffce60,11=>0xff955d,4=>m.Bool("blocked")?0xef7963:0x84c394,_=>0x68e4da}),null,new Point(left+(i+.5)*step,top+(j+.5)*step),radius,radius);
         }
         foreach(var node in HarvestContacts().OrderBy(n=>n.Focus)){
             double size=node.Focus?24:node.Outer?15:18;
@@ -195,8 +242,6 @@ internal sealed partial class DungeonMap
             if(outer)dc.PushOpacity(175/255d);
             dc.DrawImage(catalog.Art(node.Icon),new Rect(at.X-size/2,at.Y-size/2,size,size));
             if(outer)dc.Pop();
-            if(node.Focus)dc.DrawEllipse(null,new Pen(Tint(0xffab39),2.5),at,size*.66,size*.66);
-            if(outer)dc.DrawEllipse(null,new Pen(Tint(0xffcf68,210),1.5),at,size*.78,size*.78);
         }
         double dot=Math.Max(4,step*.46);
         dc.DrawEllipse(Brushes.White,null,new Point(left+x*step,top+y*step),dot,dot);

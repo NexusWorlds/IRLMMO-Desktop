@@ -196,7 +196,7 @@ internal sealed class SharedUi(UiCatalog catalog, string document, string band, 
         if (n.Str("kind")!="Text" && Get(Actions,n) is { } click)
         {
             var b=new Button { Content=inner, Tag=binding, Background=Brushes.Transparent, BorderThickness=new Thickness(0), Padding=new Thickness(0), Margin=new Thickness(0), MinHeight=0, HorizontalContentAlignment=HorizontalAlignment.Stretch, VerticalContentAlignment=VerticalAlignment.Stretch };
-            if(document is "WorldHud.editor.json" or "Social.editor.json" or "Guild.editor.json" or "AuctionHouse.editor.json" or "Crafting.editor.json")b.Template=RowTemplate();
+            if(document is "WorldHud.editor.json" or "Social.editor.json" or "Guild.editor.json" or "AuctionHouse.editor.json" or "Crafting.editor.json" or "Projects.editor.json")b.Template=RowTemplate();
             b.Click+=(_,_)=>click(); inner=b;
         }
         inner.Width=w; inner.Height=h; inner.Opacity=Math.Clamp(state.Num("opacity",1),0,1);

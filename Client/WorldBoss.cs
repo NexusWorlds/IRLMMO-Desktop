@@ -1,3 +1,4 @@
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json.Nodes;
@@ -23,37 +24,84 @@ public sealed partial class MainWindow
         internal bool AtBoss=>stageId!="";
         internal bool Positioned=>offset!=null;
         internal static bool Ritual(JsonNode item)=>item.Str("itemDefinitionId") is
-            "world_boss.ritual.cinder_lure" or "world_boss.ritual.hollow_standard" or "world_boss.ritual.skyward_seal";
+            "world_boss.ritual.cinder_lure" or "world_boss.ritual.hollow_standard" or "world_boss.ritual.skyward_seal" or "frostlight.idol";
 
+        const string RitualDoc="WorldPrompts.editor.json";
+        void RitualMessage(string title,string message){
+            if(!Current)return;
+            if(host.tradePrompt!=null||host.CombatOwnsInput){host.ShowInteractionNotice(message);return;}
+            Prompt("ui1069",message,host.CloseTradePrompt,doc:RitualDoc,title:title);
+        }
+        bool CanSummon(){
+            if(Active&&!AtBoss&&host.indoor==null&&!acting&&!host.gameplayBusy)return true;
+            RitualMessage("Cannot summon yet",acting||host.gameplayBusy
+                ?"Another action is still in progress. Wait for it to finish."
+                :"Return to the open world before summoning a World Boss.");
+            return false;
+        }
         internal void ConfirmRitual(JsonNode item){
-            if(!Active||AtBoss||host.indoor!=null||host.tradePrompt!=null||acting||!Ritual(item))return;
+            if(host.tradePrompt!=null||!Ritual(item)||!CanSummon())return;
+            host.CloseHudMenu(false);
+            string itemId=item.Str("inventoryItemId"),name=item.Str("name");
+            long itemRevision=item.Long("rowVersion");
+            var bag=host.panels.GetValueOrDefault("Inventory");
+            FrameworkElement? confirmation=null;
+            void Accept(){
+                // A queued click must never submit a second ritual or dismiss another prompt.
+                if(!Open||window!=confirmation)return;
+                host.CloseTradePrompt();
+                if(!CanSummon())return;
+                if(bag==null||host.panels.GetValueOrDefault("Inventory")!=bag||string.IsNullOrWhiteSpace(itemId)){
+                    RitualMessage("Check your bag","Reopen your bag and select the summoning item again.");
+                    return;
+                }
+                Pending=SubmitRitual(new{itemId,itemRevision},bag);
+            }
             Prompt("ui1059","This calls a World Boss at your location and alerts online players. Groups have five minutes to assemble.",
-                host.CloseTradePrompt,()=>{
-                    host.CloseTradePrompt();
-                    Pending=Summon("ritual-summon",new{itemId=item.Str("inventoryItemId"),itemRevision=item.Long("rowVersion")});
-                },"WorldPrompts.editor.json","Use "+item.Str("name")+"?");
+                host.CloseTradePrompt,Accept,RitualDoc,"Use "+name+"?");
+            confirmation=window;
+        }
+        async Task SubmitRitual(object payload,Border bag){
+            acting=host.gameplayBusy=true;
+            RitualMessage("Summoning World Boss","Waiting for the server. Closing this message will not cancel the summon.");
+            var waiting=window;
+            void FinishWaiting(){if(Open&&window==waiting)host.CloseTradePrompt();}
+            try{
+                var result=await client.PostAsync(Bosses+"/ritual-summon",payload,token);
+                if(!Current)return;
+                var evt=result.At("activeEvent");
+                if(evt.Str("id")=="")throw new InvalidDataException("Missing ritual confirmation.");
+                FinishWaiting();
+                if(host.panels.GetValueOrDefault("Inventory")==bag)host.ClosePanel("Inventory");
+                host.ShowInteractionNotice(evt.At("boss").Str("name","World Boss")+" summoned.");
+                nextMarker=0;
+                var notice=LoadNotice(++noticeSerial,false);
+                try{await client.GetAsync(BagApi,token);}
+                catch(Exception){ /* A failed refresh cannot undo an accepted ritual. */ }
+                await notice;
+            }catch(Exception ex){
+                if(!Current)return;
+                FinishWaiting();
+                if(ex is ApiException api && (int)api.Status is >=400 and <500 && api.Status!=HttpStatusCode.RequestTimeout)
+                    RitualMessage("Cannot summon",api.Message);
+                else{
+                    if(host.panels.GetValueOrDefault("Inventory")==bag)host.ClosePanel("Inventory");
+                    RitualMessage("Summon unconfirmed","Check your bag and the World Boss notice before trying again. The server may have used the item.");
+                    nextMarker=0;
+                    await LoadNotice(++noticeSerial,false);
+                }
+            }finally{acting=false;if(Current)host.gameplayBusy=false;}
         }
         async Task Summon(string route,object payload){
             if(!Active||acting||AtBoss||host.indoor!=null)return;
-            bool ritual=route=="ritual-summon";
-            if(ritual&&host.gameplayBusy)return;
             acting=true;
-            if(ritual)host.gameplayBusy=true;
             try{
                 await client.PostAsync(Bosses+"/"+route,payload,token);
                 if(!Current)return;
-                if(ritual){
-                    try{
-                        var inventory=await client.GetAsync(BagApi,token);
-                        if(Current&&host.panels.ContainsKey("Inventory"))host.panelData["Inventory"]=inventory;
-                    }catch(Exception)when(!token.IsCancellationRequested){ /* The next bag open always reads from the server. */ }
-                    if(!Current)return;
-                    host.ClosePanel("Inventory");
-                }
                 nextMarker=0;acting=false;
-                await LoadNotice(++noticeSerial,!ritual);
+                await LoadNotice(++noticeSerial,true);
             }catch(Exception ex){if(Current)host.ShowInteractionNotice(ex.Message);}
-            finally{acting=false;if(ritual&&Current)host.gameplayBusy=false;}
+            finally{acting=false;}
         }
         async Task TestOptions(int serial){
             bool Valid()=>Active&&noticeSerial==serial&&host.tradePrompt==null&&host.indoor==null&&!AtBoss;
@@ -140,7 +188,7 @@ public sealed partial class MainWindow
                 hp.At("health")==null?null:hp.Int("health"),hp.Int("maximumHealth"));
             host.map.BossMarker(info);
             if(played!=evt.Str("id")&&info.Age is >=0 and <=4&&host.map.Position.Distance(site)<=100){
-                played=evt.Str("id");host.audio.WorldEffect(info.Cinder?"ritual_cinder_awakening":"ritual_hollow_muster");
+                played=evt.Str("id");host.audio.WorldEffect(info.Frost?"ritual_frostlight":info.Cinder?"ritual_cinder_awakening":"ritual_hollow_muster");
             }
         }
         static bool Site(JsonNode? source,out GeoPoint point){

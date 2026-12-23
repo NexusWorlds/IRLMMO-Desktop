@@ -65,6 +65,20 @@ internal sealed class FantasyMap : IDisposable
     // two transparent tile borders with the meadow underneath.
     const int Gutter=1, RasterSize=ChunkSize+2*Gutter;
     readonly Dictionary<string,BitmapSource?> textures=new();
+    readonly Dictionary<string,BitmapSource> winterTextures=new();
+    bool snowCover;
+    internal void SetSnowCover(bool enabled)
+    {
+        if(snowCover==enabled)return;
+        if(enabled && winterTextures.Count==0){
+            foreach(var key in new[]{"fantasy_meadow_pattern","fantasy_lush_meadow_pattern","fantasy_forest_floor_pattern"})
+                if(textures[key] is {} image)winterTextures[key]=WinterGround.Cover(image,false);
+        }
+        snowCover=enabled;
+        chunks.Clear();
+        recency.Clear();
+        changed();
+    }
     readonly Dictionary<(int zoom,int x,int y),BitmapSource> chunks=new();
     readonly Dictionary<(int zoom,int x,int y),long> recency=new();
     readonly TerrainRasterWorker rasterWorker=new();
@@ -139,7 +153,7 @@ internal sealed class FantasyMap : IDisposable
         // their screen positions, not their geometry, brush origins or pixels.
         // Keep fractional shifts in sync with projected actors at walking speed.
         double left=camera.X-focus.X,top=camera.Y-focus.Y;
-        Brush meadow=Pattern("fantasy_meadow_pattern",256,new Point(-left,-top),"#9EAF69");
+        Brush meadow=Pattern("fantasy_meadow_pattern",256,new Point(-left,-top),"#9EAF69",winter:snowCover);
         dc.DrawRectangle(meadow,null,new Rect(0,0,w,h));
         if(!preview&&template==null){_=Source();if(!loading)RetryAt=nextSource;return;}
         int worldChunks=1<<zoom;
@@ -194,8 +208,9 @@ internal sealed class FantasyMap : IDisposable
         rasterBusy=true;
         try
         {
-            var image=await rasterWorker.RenderAsync(()=>RasterChunk(key,features,span,offset,previewScale,preview));
-            if(disposed)return;
+            var winter=snowCover;
+            var image=await rasterWorker.RenderAsync(()=>RasterChunk(key,features,span,offset,previewScale,preview,winter));
+            if(disposed||winter!=snowCover)return;
             if(chunks.Count>=MaxCachedChunks)
             {
                 var victim=recency.MinBy(p=>p.Value).Key;chunks.Remove(victim);recency.Remove(victim);
@@ -205,14 +220,14 @@ internal sealed class FantasyMap : IDisposable
         catch(Exception){if(!disposed){rasterRetry=DateTime.UtcNow.AddSeconds(2);RetryAt=rasterRetry;}}
         finally{rasterBusy=false;if(!disposed)changed();}
     }
-    BitmapSource RasterChunk((int zoom,int x,int y) key,List<MapFeature> features,double span,Point offset,double previewScale,bool preview)
+    BitmapSource RasterChunk((int zoom,int x,int y) key,List<MapFeature> features,double span,Point offset,double previewScale,bool preview,bool winter)
     {
         var visual=new DrawingVisual();
         var origin=new Point(-key.x*(double)ChunkSize,-key.y*(double)ChunkSize);
         using(var dc=visual.RenderOpen())
         {
             dc.PushTransform(new TranslateTransform(Gutter,Gutter));
-            dc.DrawRectangle(Pattern("fantasy_meadow_pattern",256,origin,"#9EAF69"),null,new Rect(-Gutter,-Gutter,RasterSize,RasterSize));
+            dc.DrawRectangle(Pattern("fantasy_meadow_pattern",256,origin,"#9EAF69",winter:winter),null,new Rect(-Gutter,-Gutter,RasterSize,RasterSize));
             // Road strokes and labels can extend outside a feature's extent:
             // include a border so cached chunks join without broken roads.
             double ppm=512*Math.Pow(2,key.zoom)/(2*Math.PI*6378137);
@@ -224,7 +239,7 @@ internal sealed class FantasyMap : IDisposable
                 var a=Project(f.Bounds.TopLeft,f.Extent);var b=Project(f.Bounds.BottomRight,f.Extent);
                 return selection.IntersectsWith(new Rect(a,b));
             }).ToList();
-            Paint(dc,local,Project,origin,key.zoom);
+            Paint(dc,local,Project,origin,key.zoom,winter);
             dc.Pop();
         }
         var bmp=new RenderTargetBitmap(RasterSize,RasterSize,96,96,PixelFormats.Pbgra32);
@@ -257,24 +272,25 @@ internal sealed class FantasyMap : IDisposable
         ];
     }
     static Brush Solid(string hex,double opacity=1)=>new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)){Opacity=opacity};
-    Brush Pattern(string key,double size,Point origin,string fallback,double opacity=1)
+    Brush Pattern(string key,double size,Point origin,string fallback,double opacity=1,bool winter=false)
     {
-        var img=textures.GetValueOrDefault(key);if(img==null)return Solid(fallback,opacity);
+        var img=winter&&winterTextures.TryGetValue(key,out var snow)?snow:textures.GetValueOrDefault(key);
+        if(img==null)return Solid(fallback,opacity);
         return new ImageBrush(img){TileMode=TileMode.Tile,ViewportUnits=BrushMappingMode.Absolute,Viewport=new Rect(origin.X%size,origin.Y%size,size,size),Stretch=Stretch.Fill,Opacity=opacity};
     }
     static Geometry Shape(MapFeature f,Func<Point,int,Point> project,bool closed)
     {
         var g=new StreamGeometry{FillRule=FillRule.Nonzero};using(var ctx=g.Open())foreach(var path in f.Parts){if(path.Length<2)continue;ctx.BeginFigure(project(path[0],f.Extent),closed,closed);ctx.PolyLineTo(path.Skip(1).Select(p=>project(p,f.Extent)).ToArray(),true,false);}g.Freeze();return g;
     }
-    void Paint(DrawingContext dc,List<MapFeature> features,Func<Point,int,Point> project,Point origin,int zoom)
+    void Paint(DrawingContext dc,List<MapFeature> features,Func<Point,int,Point> project,Point origin,int zoom,bool winter)
     {
         void Fill(Func<MapFeature,bool> predicate,Brush brush,Pen? pen=null){foreach(var f in features.Where(f=>f.Type==3&&predicate(f)))dc.DrawGeometry(brush,pen,Shape(f,project,true));}
-        Fill(f=>f.Layer=="landuse",Solid("#9EAF69",.38));
-        Fill(f=>f.Layer=="landuse"&&f.Class is "residential" or "commercial" or "retail",Pattern("fantasy_meadow_pattern",256,origin,"#9EAF69",.90));
-        Fill(f=>f.Layer=="landuse"&&f.Class is "agriculture" or "farmland" or "farm" or "allotments",Pattern("fantasy_meadow_pattern",256,origin,"#9EAF69",.88));
-        Fill(f=>f.Layer=="park",Pattern("fantasy_lush_meadow_pattern",256,origin,"#7C9856",.96),new Pen(Solid("#5E7C3E",.16),.72));
-        Fill(f=>f.Layer=="landcover"&&f.Class is "grass" or "meadow" or "farmland",Pattern("fantasy_lush_meadow_pattern",256,origin,"#7C9856",.90));
-        Fill(f=>f.Layer=="landcover"&&f.Class is "wood" or "forest",Pattern("fantasy_forest_floor_pattern",256,origin,"#57734A",.96));
+        Fill(f=>f.Layer=="landuse",Solid(winter?"#D7EAF9":"#9EAF69",.38));
+        Fill(f=>f.Layer=="landuse"&&f.Class is "residential" or "commercial" or "retail",Pattern("fantasy_meadow_pattern",256,origin,"#9EAF69",.90,winter));
+        Fill(f=>f.Layer=="landuse"&&f.Class is "agriculture" or "farmland" or "farm" or "allotments",Pattern("fantasy_meadow_pattern",256,origin,"#9EAF69",.88,winter));
+        Fill(f=>f.Layer=="park",Pattern("fantasy_lush_meadow_pattern",256,origin,"#7C9856",.96,winter),new Pen(Solid("#5E7C3E",.16),.72));
+        Fill(f=>f.Layer=="landcover"&&f.Class is "grass" or "meadow" or "farmland",Pattern("fantasy_lush_meadow_pattern",256,origin,"#7C9856",.90,winter));
+        Fill(f=>f.Layer=="landcover"&&f.Class is "wood" or "forest",Pattern("fantasy_forest_floor_pattern",256,origin,"#57734A",.96,winter));
         Fill(f=>f.Layer=="landcover"&&f.Class is "sand" or "rock" or "bare_ground" or "scrub",Pattern("fantasy_earth_pattern",256,origin,"#B4A477",.90));
         Fill(f=>f.Layer=="water",Pattern("fantasy_water_pattern",256,origin,"#34798A",.98),new Pen(Solid("#285F6D",.84),1.6));
         foreach(var f in features.Where(f=>f.Layer=="waterway"&&f.Type==2))dc.DrawGeometry(null,new Pen(Solid("#34798A",.95),f.Class=="river"?7:3.2){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round},Shape(f,project,false));

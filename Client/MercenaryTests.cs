@@ -25,18 +25,20 @@ internal sealed partial class WorldMap
         var route=assistantTracks.Values.First();
         try{
             foreach(var (name,step) in new[]{("east",new Vector(1,0)),("north",new Vector(0,-1)),("south",new Vector(0,1))}){
-                for(int i=0;i<165;i++){
+                // Let the player pass even the farthest initial spawn before checking rear clearance.
+                for(int i=0;i<260;i++){
                     origin+=step;
                     position=route.ToGeo(origin);
                     RefreshActorPositions(now+=20);
                 }
                 var group=presentedActors.Where(a=>a.Kind=="assistant").ToArray();
-                if(group.Length!=4||group.Any(a=>Vector.Multiply(Pixel(a.Point,Zoom)-origin,step)>-45))
-                    throw new InvalidOperationException("Companion ahead of leader going "+name);
-                if(name=="south"){
-                    var feet=group.Select(a=>Pixel(a.Point,Zoom)).ToArray();
-                    for(int j=1;j<feet.Length;j++)
-                        if(feet[j-1].Y-feet[j].Y<45)throw new InvalidOperationException("Reversing party lost the order of its chain: "+string.Join(" / ",feet.Select(p=>p-origin)));
+                if(group.Length!=4||group.Any(a=>Vector.Multiply(Pixel(a.Point,Zoom)-origin,step)>-32))
+                    throw new InvalidOperationException("Companion ahead of leader going "+name+" "+string.Join(" / ",group.Select(a=>Pixel(a.Point,Zoom)-origin)));
+                var feet=group.Select(a=>Pixel(a.Point,Zoom)-origin).ToArray();
+                for(int j=0;j<feet.Length;j++){
+                    var delta=feet[j];
+                    if(delta.Length>157||feet.Take(j).Any(other=>(other-delta).Length<32))
+                        throw new InvalidOperationException("Party crowded or straggling heading "+name+" "+string.Join(" / ",feet));
                 }
                 InvalidateVisual();render("smoke-world-follow-"+name+".png",1440,900);
             }

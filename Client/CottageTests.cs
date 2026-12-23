@@ -82,6 +82,24 @@ public sealed partial class MainWindow
             var layout=JsonNode.Parse("""{"layoutRevision":12}""")!;
             check(draft.Position==new Point()&&yard.Reject(draft,layout)!=null&&house.Reject(draft,layout)==null,"Indoor eligibility and position snap "+plan);
             draft.Position=house.Spawn;check(house.Reject(draft,layout)!=null,"Protected doorway "+plan);
+            var hanging=item.DeepClone();
+            hanging["itemDefinitionId"]="item.home.furniture.frostlight_bell_wreath";
+            hanging["footprintWidthCm"]=102;hanging["footprintDepthCm"]=10;hanging["layerType"]="floor_decoration";
+            var mount=new FurnitureDraft(hanging,null,new Point(0,0),12);
+            check(house.Reject(mount,layout)!=null&&yard.FindMount(mount,new Point(0,0))==null,"Reject floating and indoor-only yard hangings "+plan);
+            var outdoor=hanging.DeepClone();outdoor["placementEligibility"]="indoor_or_outdoor";
+            var wreath=new FurnitureDraft(outdoor,null,new(),12);
+            check(yard.Reject(wreath,layout)!=null,"Reject lawn anchor "+plan);
+            var yardMount=yard.FindMount(wreath,new Point(-380,780))!.Value;
+            wreath.Position=new Point(yardMount.X,yardMount.Y);
+            check(yardMount.Angle==0&&yardMount.X<0&&yard.Reject(wreath,layout)==null,"Face cottage wall "+plan);
+            var otherWall=yard.FindMount(wreath,yard.CenterOf(wreath),15)!.Value;
+            check(otherWall!=yardMount&&otherWall.Angle==0,"Cycle separate front wall panels "+plan);
+            foreach(var angle in new[]{0,90,270}){
+                var m=house.FindMount(mount,angle==0?new Point(0,760):house.CenterOf(mount),angle==0?0:1)!.Value;
+                mount.Position=new Point(m.X,m.Y);mount.Angle=m.Angle;
+                check(mount.Angle==angle&&house.Reject(mount,layout)==null&&mount.Request(local,"lease",false).Command.Int("rotationDegrees")==angle,"Wall snap and command "+plan+" "+angle);
+            }
             var (method,command)=draft.Request(local,"lease",false);
             check(method=="PlaceFurnishing"&&command.Str("roomId")=="main"&&command.Str("floorId")=="ground"&&command.Long("expectedZoneRevision")==3&&command.Long("expectedFurnishingRowVersion")==7,"Editor command versions "+plan);
         }
@@ -189,7 +207,36 @@ public sealed partial class MainWindow
                 if(view.ActualWidth!=root.ActualWidth||view.ActualHeight!=root.ActualHeight)throw new InvalidOperationException("Home viewport clipped.");
             }
             await view.PrimeAsync();Capture(owner?"yard":"expanded-yard");
-            if(owner)await CheckRoomFormation(view,"home-party-four",render);
+            var hanging=JsonNode.Parse("""{"furnishingId":"yard-lights","itemDefinitionId":"item.home.furniture.frostlight_lights","displayName":"Festival lights","footprintWidthCm":205,"footprintDepthCm":10,"layerType":"floor_decoration","placementEligibility":"indoor_or_outdoor"}""")!;
+            if(owner){
+                await BeginDecoration(view);
+                view.SelectFurniture(hanging);
+                view.PositionDraft(new Point(-370,440));
+                var selected=view.Draft!;
+                if(view.Scene!.Reject(selected,view.Furnishings)!=null||selected.Position.X>=0)throw new InvalidOperationException("Yard mounting failed.");
+                view.Nudge(new Vector(0,1));
+                view.RotateDraft(15);
+                if(selected.Shift.Y!=2||selected.Position.X<=0||selected.Angle!=0||view.Scene.Reject(selected,view.Furnishings)!=null)throw new InvalidOperationException("Yard section switch lost offset.");
+                Capture("yard-wall-edit");
+                await FinishDecoration(view);
+                await CheckRoomFormation(view,"home-party-four",render);
+            }else{
+                var snapshot=view.Furnishings!.DeepClone();
+                snapshot["furnishings"]!.AsArray().Add(hanging);
+                foreach(int y in new[]{790,-910}){
+                    if(y<0){hanging=hanging.DeepClone();hanging["furnishingId"]="yard-garland";snapshot["furnishings"]!.AsArray().Add(hanging);}
+                    var test=new FurnitureDraft(hanging,null,new(),snapshot.Long("layoutRevision"));
+                    var m=view.Scene!.FindMount(test,new Point(-385,y))!.Value;
+                    snapshot["placements"]!.AsArray().Add(new JsonObject{
+                        ["furnishingId"]=hanging.Str("furnishingId"),["zoneKey"]="front_yard",["floorId"]="yard",
+                        ["positionXCm"]=m.X,["positionYCm"]=m.Y,["rotationDegrees"]=m.Angle,
+                        ["isMaterialized"]=true,["placementState"]="active",["layerType"]="floor_decoration"
+                    });
+                }
+                view.Scene!.Furnish(snapshot);
+                Capture("expanded-yard-walls");
+                view.Scene.Furnish(view.Furnishings);
+            }
             if(RoomMenu(view).Any(row=>row.Item1=="Edit Mode")!=owner||RoomMenu(view).Any(row=>row.Item1=="Home Access")!=owner)throw new InvalidOperationException("Home permissions.");
             var mail=view.Services.Rows("services").Last();view.Local.Location=view.Local.Server=IndoorMovement.Position(mail)+new Vector(100,0);
             if(view.NearbyRings!=0||LocationDestination(view).Title!=(owner?"Home":"Inside"))throw new InvalidOperationException("Unexpected distant ring or room destination.");
@@ -220,6 +267,45 @@ public sealed partial class MainWindow
             view.Local.Location=view.Local.Server=door.Anchor-new Vector(0,100);await UseRoomDoor(view,door);
             if(view.Local.Floor!="ground"||view.Scene!.Furniture.Count!=2)throw new InvalidOperationException("Home interior transition.");
             Capture(owner?"interior":"expanded-interior");
+            if(!owner){
+                var old=view.Furnishings!;
+                var seasonal=old.DeepClone();
+                foreach(var (key,x,angle) in new[]{("frostlight_lights",-1240,90),("frostlight_icicles",1075,270)}){
+                    var id="item.home.furniture."+key;
+                    var spec=FurnitureArt.Find(id);
+                    seasonal["furnishings"]!.AsArray().Add(JsonSerializer.SerializeToNode(new{furnishingId=key,displayName=key,
+                        itemDefinitionId=id,footprintWidthCm=spec.Int("width"),footprintDepthCm=10,layerType="floor_decoration"}));
+                    seasonal["placements"]!.AsArray().Add(JsonSerializer.SerializeToNode(new{furnishingId=key,zoneKey="interior",floorId="ground",
+                        isMaterialized=true,placementState="active",layerType="floor_decoration",positionXCm=x,positionYCm=345,rotationDegrees=angle}));
+                }
+                view.Scene.Furnish(seasonal);
+                Capture("wall-strings");
+                view.Scene.Furnish(old);view.InvalidateVisual();
+            }
+            if(owner){
+                var old=view.Furnishings!;
+                var next=old.DeepClone();
+                foreach(var (key,x,y) in new[]{("hearth_chair",115,-130),("jade_fern",135,140),("spell_library",-115,170),("ember_hearth",310,20)}){
+                    next["furnishings"]!.AsArray().Add(JsonSerializer.SerializeToNode(new{furnishingId=key,displayName=key,
+                        itemDefinitionId="item.home.furniture."+key,footprintWidthCm=100,footprintDepthCm=80}));
+                    next["placements"]!.AsArray().Add(JsonSerializer.SerializeToNode(new{furnishingId=key,zoneKey="interior",floorId="ground",
+                        isMaterialized=true,placementState="active",layerType="furniture",positionXCm=x,positionYCm=y}));
+                }
+                view.Scene!.Furnish(next);
+                if(view.Scene.Furniture.Count!=6||view.Scene.Furniture.First(p=>p.Id=="hearth_chair").Width!=136)
+                    throw new System.IO.InvalidDataException("Furniture size or binding");
+                foreach(var (key,x,y) in new[]{("frostlight_lights",0,245),("frostlight_bell_wreath",-420,245),("frostlight_stockings",340,135)}){
+                    next["furnishings"]!.AsArray().Add(JsonSerializer.SerializeToNode(new{furnishingId=key,displayName=key,
+                        itemDefinitionId="item.home.furniture."+key,footprintWidthCm=100,footprintDepthCm=10}));
+                    next["placements"]!.AsArray().Add(JsonSerializer.SerializeToNode(new{furnishingId=key,zoneKey="interior",floorId="ground",
+                        isMaterialized=true,placementState="active",layerType="floor_decoration",positionXCm=x,positionYCm=y}));
+                }
+                view.Scene.Furnish(next);
+                if(view.Scene.Furniture.Count!=9||!view.Scene.Furniture.First(p=>p.Id=="frostlight_lights").Bounds.IsEmpty)
+                    throw new System.IO.InvalidDataException("Wall decor should not block the floor");
+                view.InvalidateVisual();Capture("furniture-workshop");
+                view.Scene.Furnish(old);view.InvalidateVisual();
+            }
             if(owner)await CheckGearAliases(render,true);
             ActivateHudButton("location");Capture(owner?"owner":"visitor");CloseHudMenu();
             var chest=view.Services.Rows("services").First();view.Local.Location=view.Local.Server=IndoorMovement.Position(chest)+new Vector(120,0);
@@ -239,21 +325,66 @@ public sealed partial class MainWindow
                 await BeginDecoration(view);view.SelectFurniture(view.Furnishings.Rows("furnishings").First());
                 var camera=view.Scene.CameraAt(view.EditCenter!.Value,view.ActualWidth,view.ActualHeight);
                 if(!view.EditBounds(view.Draft!,camera).Pick.IsEmpty)throw new InvalidOperationException("Cannot pick up a permanent fixture.");
+                if(view.Draft!.Rules.CanRotate||view.Draft.Rules.Mode!="Fixed")throw new InvalidOperationException("Fixture controls");
                 view.SelectFurniture(view.Furnishings.Rows("furnishings").ElementAt(2));
                 camera=view.Scene.CameraAt(view.EditCenter!.Value,view.ActualWidth,view.ActualHeight);
                 var controls=view.EditBounds(view.Draft!,camera);
                 if(controls.Pick.IsEmpty)throw new InvalidOperationException("Missing Pick Up.");
                 view.EditPress(controls.Left.TopLeft+new Vector(21,21));
+                if(view.Draft?.Angle!=270)throw new InvalidOperationException("Directional table turn failed.");
+                view.RotateDraft(15);
+                if(view.Draft?.Angle!=0)throw new InvalidOperationException("Directional table return failed.");
+                var flat=view.Draft.Item.DeepClone();
+                flat["itemDefinitionId"]="item.home.furniture.woven_rug";
+                flat["displayName"]="Woven rug";
+                view.SelectFurniture(flat);
+                controls=view.EditBounds(view.Draft!,camera);
+                view.EditPress(controls.Left.TopLeft+new Vector(21,21));
                 if(view.Draft?.Angle!=345)throw new InvalidOperationException("Left rotation failed.");
                 view.EditPress(controls.Right.TopLeft+new Vector(21,21));
                 view.EditPress(controls.Right.TopLeft+new Vector(21,21));
                 if(!view.Editing||view.Draft?.Angle!=15||view.Scene.Reject(view.Draft,view.Furnishings)!=null||view.Draft.Request(view.Local,"x",false).Method!="RotateFurnishing")throw new InvalidOperationException("Furniture rotation failed.");
+                for(int n=0;n<16;n++)view.Nudge(new Vector(1,0));
+                var fine=view.Draft.Request(view.Local,"x",false);
+                if(fine.Method!="MoveFurnishing"||fine.Command.At("adjustment").Int("x")!=25)throw new InvalidOperationException("Nudge cap and wire");
+                view.Nudge(new Vector());
+                if(view.Draft.Shift.X!=0)throw new InvalidOperationException("Reset offset");
                 view.Draft.Position=new Point(0,150);
                 if(view.Draft.Request(view.Local,"x",false).Method!="MoveFurnishing"||view.Draft.Request(view.Local,"x",true).Method!="RemoveFurnishing")throw new InvalidOperationException("Furniture actions.");
                 Capture("edit");
                 bool picked=false;var previous=view.PickUp;view.PickUp=()=>picked=true;
                 view.EditPress(view.EditBounds(view.Draft,camera).Pick.TopLeft+new Vector(42,17));view.PickUp=previous;
                 if(!picked)throw new InvalidOperationException("Pick Up hit target.");
+                var previousDraft=view.Draft;var previousCenter=view.EditCenter;
+                var books=flat.DeepClone();books["itemDefinitionId"]="item.home.furniture.tabletop_books";books["furnishingId"]="books";
+                books["footprintWidthCm"]=22;books["footprintDepthCm"]=10;books["layerType"]="floor_decoration";
+                var table=new IndoorScene.Furnishing("desk","Desk","item.home.furniture.simple_table",new Point(190,40),180,125,0,Rect.Empty){
+                    Rules=new IRLMMO.Placement.PositionRules(Surface:new IRLMMO.Placement.Shelf())};
+                view.Scene.Furniture.Add(table);
+                view.SelectFurniture(books);view.EditCenter=new Point(150,50);
+                var top=view.Scene.Tables().First(t=>t.Id=="desk");
+                view.PositionDraft(top.Resolve(new()));
+                view.RotateDraft(15);
+                if(view.Draft!.Shift.ParentFurnishingId!="desk"||view.Draft.Angle!=0||!view.EditBounds(view.Draft,camera).Left.IsEmpty)
+                    throw new InvalidOperationException("Tabletop attachment and disabled rotate");
+                view.Nudge(new Vector(1,0));
+                if(view.Draft.Shift.U<=500)throw new InvalidOperationException("Move on surface");
+                Capture("tabletop");
+                view.PositionDraft(new Point(-103,7));
+                if(view.Draft.Shift.Attached||view.VisualBase(view.Draft)!=new Point(-103,7))throw new InvalidOperationException("Free detach");
+                view.Scene.Furniture.Remove(table);
+                var wallItem=flat.DeepClone();
+                wallItem["itemDefinitionId"]="item.home.furniture.frostlight_bell_wreath";wallItem["displayName"]="Hollybell wreath";
+                wallItem["footprintWidthCm"]=102;wallItem["footprintDepthCm"]=10;wallItem["layerType"]="floor_decoration";
+                view.SelectFurniture(wallItem);
+                view.PositionDraft(new Point(-583,180));
+                if(view.Draft!.Angle!=90||view.Scene.Reject(view.Draft,view.Furnishings)!=null)throw new InvalidOperationException("Left wall placement");
+                view.Nudge(new Vector(0,-25));Capture("wall-left");
+                camera=view.Scene.CameraAt(view.EditCenter!.Value,view.ActualWidth,view.ActualHeight);
+                view.EditPress(view.EditBounds(view.Draft,camera).Right.TopLeft+new Vector(21,21));
+                if(view.Draft.Angle!=270||view.Draft.Request(view.Local,"x",false).Method!="MoveFurnishing")throw new InvalidOperationException("Wall transfer");
+                Capture("wall-right");
+                view.Draft=previousDraft;view.EditCenter=previousCenter;view.InvalidateVisual();
                 FurnitureList(view,true);Capture("staged");await FinishDecoration(view);
                 Capture("after-edit");
             }

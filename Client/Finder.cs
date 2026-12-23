@@ -23,6 +23,32 @@ public sealed partial class MainWindow
         int revision;
         long next,second;
         internal Task Pending {get;private set;}=Task.CompletedTask;
+        bool CanFestival=>Active&&!AtBoss&&!changing&&!travelling&&queue==null;
+        internal Task FestivalLookup{get;private set;}=Task.CompletedTask;
+        internal void CheckFestival(Func<bool> open,Action show){
+            if(CanFestival)FestivalLookup=LookupFestival(open,show);
+        }
+        async Task LookupFestival(Func<bool> open,Action show){
+            bool Live()=>CanFestival&&open();
+            JsonNode? access;
+            try{
+                try{access=await client.GetAsync(Endpoint+"/festival",token);}
+                catch(Exception e) when(e is System.Net.Http.HttpRequestException or TaskCanceledException ||
+                    e is ApiException apiError&&(int)apiError.Status>=500){
+                    await Task.Delay(350,token);
+                    if(!Live())return;
+                    access=await client.GetAsync(Endpoint+"/festival",token);
+                }
+            }catch(ApiException e) when((int)e.Status==404){return;}
+            catch(Exception){
+                if(Live())host.ShowInteractionNotice("Couldn’t check festival access. Reopen Social to retry.");
+                return;
+            }
+            if(!Live())return;
+            if(access.Bool("available"))show();
+            else if(access.Str("reason") is {Length:>0} reason)host.ShowInteractionNotice(reason);
+        }
+        internal void EnterFestival(){if(CanFestival)Change("festival");}
         internal void Tick(long now){
             if(panel!=null)panel.Visibility=Active&&!AtBoss?Visibility.Visible:Visibility.Collapsed;
             if(!Active||travelling||!host.IsActive&&!host.preview)return;
@@ -37,11 +63,15 @@ public sealed partial class MainWindow
             if(!Active||AtBoss||changing||polling||travelling)return;
             Pending=Status(null);
         }
-        void Change(string action){
+        void Change(string action,string? ticket=null,string? selected=null){
             if(!Active||AtBoss||changing||travelling||(action is "queue" or "role")&&role=="")return;
+            if(ticket!=null&&(ticket!=Check?.Str("id")||action=="declineReady"&&Check.Bool("leader")))return;
             if(Open)host.CloseTradePrompt();
-            Pending=Status(new JsonObject{["action"]=action,["role"]=action=="leave"?null:role,["dungeonId"]=action=="queue"?dungeon:null,
-                ["dungeonType"]=action=="queue"?dungeonType:null,["offerId"]=action is "accept" or "decline"?queue.At("offer").Str("offerId"):null});
+            var body=new JsonObject{["action"]=action,["role"]=action switch{"festival" or "leave" or "declineReady"=>null,"ready"=>selected,_=>role},
+                ["dungeonId"]=action=="queue"?dungeon:null,["dungeonType"]=action=="queue"?dungeonType:null,
+                ["offerId"]=action is "accept" or "decline"?queue.At("offer").Str("offerId"):null};
+            if(ticket!=null)body["readyCheckId"]=ticket;
+            Pending=Status(body);
         }
         async Task Status(JsonObject? command){
             bool write=command!=null;
@@ -52,22 +82,33 @@ public sealed partial class MainWindow
                 var data=write?await client.PostAsync(Endpoint,command!,token):await client.GetAsync(Endpoint,token);
                 if(!Active||AtBoss||revision!=serial)return;
                 bool changed=(queue==null)!=(data.At("queue")==null);
+                var previous=Check;
                 queue=data.At("queue");
+                stale=false;
                 ShowQueue();
-                if(changed&&Open&&catalogue!=null&&!dialog&&scene is "ui337" or "ui348" or "ui355")DrawBoard();
                 string id=data.At("travel").Str("runId");
+                if(string.IsNullOrWhiteSpace(id)){
+                    UpdateConfirmation(previous);
+                    if(changed&&Open&&reviewing==null&&catalogue!=null&&!dialog&&scene is "ui337" or "ui348" or "ui355")DrawBoard();
+                }
                 if(!string.IsNullOrWhiteSpace(id)&&!travelling&&host.CanEnterRun){
                     travelling=true;
                     if(Open)host.CloseTradePrompt();
                     await host.EnterRun(client,id,token);
                 }
-            }catch(Exception e){if(Active&&(write||travelling))host.ShowInteractionNotice(e.Message);}
+            }catch(Exception e){
+                if(!Active||revision!=serial)return;
+                if(command?.At("readyCheckId")!=null){asked=null;next=0;}
+                if(write||travelling)host.ShowInteractionNotice(e.Message);
+                else stale=true;
+            }
             finally{
                 if(write){changing=false;EnableLeave(true);}else polling=false;
                 travelling=false;
             }
         }
         internal void Board(){
+            if(Active&&!changing&&!travelling&&host.tradePrompt==null&&Check!=null){Review();return;}
             if(Active&&!changing&&!travelling&&host.indoor?.Tavern==true&&host.tradePrompt==null)
                 Pending=LoadBoard(false);
         }
@@ -156,7 +197,7 @@ public sealed partial class MainWindow
                 var scope=new SharedUi(host.catalog,Doc,"Phone",ui.Scene);
                 var key=node.Str("binding");
                 scope.Values[key]=row.Text;
-                if(row.Key=="dungeon"){
+                if(row.Key=="dungeon"||row.Key=="message"&&reviewing!=null){
                     var label=SharedUi.Text(node,row.Text);
                     label.Measure(new Size(286,double.PositiveInfinity));
                     node["h"]=Math.Max(node.Num("h"),label.DesiredSize.Height+22);
@@ -181,7 +222,7 @@ public sealed partial class MainWindow
             if(Open){host.promptDismissed=null;host.CloseTradePrompt();}
             host.held.Clear();host.ShowPrompt(ui,frame);
             window=host.tradePrompt;scene=id;goBack=back;dialog=back!=null;
-            host.promptDismissed=()=>{window=null;scene=boss="";goBack=null;dialog=false;scroll=null;timer=null;lobby=null;lobbyBusy=writingBoss=false;bossRevision++;};
+            host.promptDismissed=()=>{window=null;reviewing=null;scene=boss="";goBack=null;dialog=false;scroll=null;timer=null;lobby=null;lobbyBusy=writingBoss=false;bossRevision++;};
         }
         void Prompt(string id,string message,Action back,Action? accept=null,string doc=Prompts,string? title=null){
             var frame=host.catalog.Node(doc,id)!.DeepClone();

@@ -18,6 +18,7 @@ public sealed partial class MainWindow : Window
     private GameApi? api;
     private Canvas? hud, floating;
     private WorldMap? map;
+    private SeasonLayer? seasons;
     private RadarView? radar;
     private Movement? movement;
     private WorldConnection? world;
@@ -56,6 +57,7 @@ public sealed partial class MainWindow : Window
         layoutPreferences = persistLayout ? LayoutPreferences.Default : null;
         positions = layoutPreferences?.Load() ?? new();
         Title = $"IRLMMO Desktop - Alpha {UpdateCheck.Current}";
+        Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/IRLMMO.ico"));
         Width = 1280; Height = 850; MinWidth = 850; MinHeight = 600;
         WindowStartupLocation = WindowStartupLocation.CenterScreen; WindowState = WindowState.Maximized;
         frame.Children.Add(root);
@@ -356,6 +358,16 @@ public sealed partial class MainWindow : Window
         }
         map.ActorAction=HandleActorAction;map.InteractionNotice=ShowInteractionNotice;map.HomeSelected=home=>_=OpenHousing(home);
         root.Children.Add(map);
+        seasons=null;
+        if(!preview){
+            var owner=map;
+            seasons=new SeasonLayer(scene=>{
+                if(map!=owner)return;
+                owner.SetSeason(scene);
+                indoor?.InvalidateVisual();
+            },()=>indoor?.WeatherCamera??owner.WeatherCamera);
+            root.Children.Add(seasons);
+        }
         worldFeedback=new CombatFeedback();root.Children.Add(worldFeedback);
         levelUp=new LevelUpNotice(catalog,()=>map.PlayerEffectPoint){IsHitTestVisible=false};root.Children.Add(levelUp);
         hud = new PassThroughCanvas { IsHitTestVisible = true }; root.Children.Add(hud);
@@ -441,6 +453,7 @@ public sealed partial class MainWindow : Window
     private bool TextInputFocused => Keyboard.FocusedElement is TextBox or PasswordBox or ComboBox;
     private void KeyDownHandler(object sender, KeyEventArgs e)
     {
+        if(arena!=null){if(e.Key==Key.Escape)arena.Close();e.Handled=true;return;}
         if(sessionOverlay!=null){
             if(!e.IsRepeat&&e.Key is Key.Enter or Key.Space)_=AcknowledgeSessionAsync();
             e.Handled=true;return;
@@ -538,6 +551,8 @@ public sealed partial class MainWindow : Window
         if (movement == null || map == null || worldLifetime == null) return;
         if(changingRoom)return;
         TickEffects(BuffNow);
+        if(!preview&&api!=null)seasons?.Tick(api,worldLifetime.Token,
+            indoor==null ? (InProcedural?"":"world") : indoor.Scene is { Zone:"front_yard" } room ? (room.Hall?"guild":"home") : "");
         TickField();
         gathering?.Tick();
         if(tradePrompt is ContractRing ring)ring.Follow();
@@ -719,6 +734,23 @@ public sealed partial class MainWindow : Window
         root.Measure(new Size(1440, 900)); root.Arrange(new Rect(0, 0, 1440, 900)); LayoutHud();
         await map!.PrimeTerrainAsync(1440,900);
         Render("smoke-world.png", 1440, 900);
+        var frostlightWeather=new SeasonScene(60,true,true,true,new(),"frostlight");
+        map.SetSeason(frostlightWeather);
+        await map.PrimeTerrainAsync(1440,900);
+        var snowfall=new SeasonLayer(_=>{},()=>map.WeatherCamera);
+        root.Children.Insert(root.Children.IndexOf(map)+1,snowfall);
+        snowfall.UpdateWeather(frostlightWeather,"world",12000);
+        Render("smoke-world-frostlight.png",1440,900);
+        snowfall.UpdateWeather(frostlightWeather,"world",12500);
+        Render("smoke-world-frostlight-drift.png",1440,900);
+        map.PanBy(new Vector(116,-64));
+        await map.PrimeTerrainAsync(1440,900);
+        snowfall.UpdateWeather(frostlightWeather,"world",12500);
+        Render("smoke-world-frostlight-pan.png",1440,900);
+        map.CenterCamera();
+        root.Children.Remove(snowfall);
+        map.SetSeason(null);
+        await map.PrimeTerrainAsync(1440,900);
         if(mailIndicator==null||mailIndicator.Visibility!=Visibility.Collapsed||catalog.Art("home_service_mailbox_v1")==null)
             throw new InvalidOperationException("Mail HUD must start hidden with packed mailbox art.");
         ApplyInbox(PreviewMail());LayoutHud();
@@ -753,9 +785,8 @@ public sealed partial class MainWindow : Window
         ClickBar("character");ClickBar("social");Render("smoke-social-menu.png",1440,900);
         if(!Equals(hudMenu?.Tag,"social"))throw new InvalidOperationException("Social did not replace Character.");
         var shortcuts=Descendants(hudMenu!).OfType<Button>().ToArray();
-        var expected=new List<string>{"Friends","Guild","Enter Guild Hall"};
-        if(tavernUnlocked)expected.Add("Teleport to Tavern");
-        expected.Add("Party");
+        var expected=new List<string>{"Friends","Guild","Party","Guild Hall"};
+        if(tavernUnlocked)expected.Add("The Tavern");
         if(!shortcuts.Select(b=>b.Tag as string).SequenceEqual(expected)||
            shortcuts.Any(b=>b.TranslatePoint(new Point(0,b.ActualHeight),hudMenu).Y>hudMenu!.ActualHeight+.5))
             throw new InvalidOperationException("Incorrect or clipped Social shortcut.");
@@ -819,7 +850,13 @@ public sealed partial class MainWindow : Window
             ghost.MoveTo(new Point(-1,-1));if(ghost.Visual.Visibility!=Visibility.Hidden)throw new InvalidOperationException("Item drag shadow remained visible outside viewport.");
         }
         if(root.Children.Count!=beforeGhost)throw new InvalidOperationException("Item drag shadow remained after cleanup.");
-        OpenPanel("Inventory"); OpenPanel("Character"); root.Measure(new Size(1440,900));root.Arrange(new Rect(0,0,1440,900));root.UpdateLayout(); foreach(var avatar in VisualAvatars(root))await avatar.PrimeAsync(); await Task.Delay(100); Render("smoke-character.png",1440,900); OpenPanel("Character"); OpenPanel("Talents"); Render("smoke-talents.png",1440,900); OpenPanel("Talents"); OpenPanel("Abilities"); Render("smoke-abilities.png",1440,900); OpenPanel("Abilities"); OpenPanel("Settings"); Render("smoke-settings.png",1440,900);RenderSettings(true);Render("smoke-sounds.png",1440,900);if(Descendants(panelHosts["Settings"]).OfType<Slider>().Count()!=5)throw new InvalidOperationException("Missing audio channels."); OpenPanel("Settings"); OpenPanel("Quests");
+        OpenPanel("Inventory"); OpenPanel("Character"); root.Measure(new Size(1440,900));root.Arrange(new Rect(0,0,1440,900));root.UpdateLayout(); foreach(var avatar in VisualAvatars(root))await avatar.PrimeAsync(); await Task.Delay(100); Render("smoke-character.png",1440,900);
+        await StudioFixtures(async name=>{
+            root.Measure(new Size(1440,900));root.Arrange(new Rect(0,0,1440,900));root.UpdateLayout();
+            foreach(var avatar in VisualAvatars(root))await avatar.PrimeAsync();
+            Render("smoke-"+name+".png",1440,900);
+        });
+        OpenPanel("Character"); OpenPanel("Talents"); Render("smoke-talents.png",1440,900); OpenPanel("Talents"); OpenPanel("Abilities"); Render("smoke-abilities.png",1440,900); OpenPanel("Abilities"); OpenPanel("Settings"); Render("smoke-settings.png",1440,900);RenderSettings(true);Render("smoke-sounds.png",1440,900);if(Descendants(panelHosts["Settings"]).OfType<Slider>().Count()!=5)throw new InvalidOperationException("Missing audio channels."); OpenPanel("Settings"); OpenPanel("Quests");
         Render("smoke-quests.png", 1440, 900);
         IEnumerable<DependencyObject> Descendants(DependencyObject item)
         {
@@ -899,7 +936,8 @@ public sealed partial class MainWindow : Window
         OpenPanel("Abilities");var bardSkills=CombatParityTests.BardBook;bardSkills["className"]="Bard";bardSkills["loadout"]=CombatParityTests.BardLoadout;RenderSkills("Abilities",bardSkills,1);Render("smoke-bard-abilities.png",1440,900);if(!Descendants(panelHosts["Abilities"]).OfType<Button>().Any(b=>Equals(b.Tag,"skill.phrases")))throw new InvalidOperationException("Abilities omitted the Bard phrasebook control.");ShowSkillPhrasebook("Abilities",bardSkills,0);Render("smoke-bard-skill-phrasebook.png",1440,900);if(!Descendants(panelHosts["Abilities"]).OfType<TextBlock>().Any(t=>t.Text=="Song A"))throw new InvalidOperationException("Abilities phrasebook omitted server phrase.");ClosePanel("Abilities");
         await CheckRoomScreen(Render,VisualAvatars);
         await CheckFinder(Render,VisualAvatars,Descendants);
-        await CheckTestDungeon(Render,VisualAvatars);
+        await CheckArena(Render);
+        await CheckTestDungeon(Render,VisualAvatars,Descendants);
         await ExitWorldAsync();
     }
 }

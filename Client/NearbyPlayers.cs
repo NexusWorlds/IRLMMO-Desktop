@@ -27,7 +27,8 @@ internal sealed class NearbyPlayers(string localId)
         public long Sequence=long.MinValue,Received=now,Started=now,Duration;
         public string Name="Nearby adventurer",Guild="",AppearanceVersion="",EquipmentVersion="";
         public int Level;
-        public bool Facing,Running,Ghost,Combat,PartyInvite,GuildInvite;
+        public bool Facing,Running,Ghost,Combat,GuildInvite;
+        public bool? PartyInvite;
         public PetVisual? Pet,ClassPet;
         public JsonNode? Appearance;
         public JsonNode[] Assistants=[];
@@ -124,7 +125,8 @@ internal sealed class NearbyPlayers(string localId)
             e.Sequence=seq;
         }
         e.Received=now;e.Name=n.Str("displayName","Nearby adventurer");e.Guild=n.Str("guildTag").Trim().ToUpperInvariant();e.Level=Math.Max(0,n.Int("level"));
-        e.PartyInvite=n.Bool("canInviteToParty");e.GuildInvite=n.Bool("canInviteToGuild");
+        if(n.At("canInviteToParty")!=null)e.PartyInvite=n.Bool("canInviteToParty");
+        e.GuildInvite=n.Bool("canInviteToGuild");
         e.Ghost=n.Str("lifeState")=="ghost"||n.Str("worldState")=="ghost";
         e.Combat=n.Str("worldState") is "in_combat" or "encounter_locked";
         e.Pet=PetVisual.Parse(n.At("activeCompanion"),false);e.ClassPet=PetVisual.Parse(n.At("activeClassPet"),true);

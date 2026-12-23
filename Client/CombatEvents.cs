@@ -42,7 +42,7 @@ internal sealed partial class CombatView
             foreach(var actor in snapshot.Rows("participants")){
                 var pid=actor.Str("participantId");
                 if(!anchors.TryGetValue(pid,out var at))continue;
-                if(CombatTiming.Cast(snapshot,actor,now) is {} cast&&(Definition(cast.Str("abilityId")).Num("commitmentMilliseconds")>0||cast.Str("abilityId") is "enemy_angel_shatter" or "enemy_angel_teal_lock" or "enemy_angel_bolt"))
+                if(CombatTiming.Cast(snapshot,actor,now) is {} cast&&(Definition(cast.Str("abilityId")).Num("commitmentMilliseconds")>0||cast.Str("abilityId").StartsWith("enemy_frostlight_")||cast.Str("abilityId") is "enemy_angel_shatter" or "enemy_angel_teal_lock" or "enemy_angel_bolt"))
                     Cues("action_committed",cast.Str("abilityId"),actor,ById(cast.Str("targetParticipantId")),null,null,cast.Str("actionId"),Remaining(cast)*1000);
                 if(!CombatApi.Living(actor)||snapshot.At("defeatRelease").Bool("isPending"))continue;
                 void Aura(string name,string tint)=>feedback.Show(name,at,false,tint,key:pid+name,persistent:true);
@@ -173,7 +173,7 @@ internal sealed partial class CombatView
         switch(type){
             case "action_committed":
                 if(Profile("commitmentProfiles"))break;
-                var tint=id switch{"enemy_angel_shatter"=>"6FE6FF","enemy_angel_bolt"=>"BA57FF","enemy_angel_teal_lock"=>"38DCC5","enemy_arcane_burst"=>EnemyTint(actor),_=>""};
+                var tint=id.StartsWith("enemy_frostlight_")?(id=="enemy_frostlight_chime"?"FFD766":"7EEAFF"):id switch{"enemy_angel_shatter"=>"6FE6FF","enemy_angel_bolt"=>"BA57FF","enemy_angel_teal_lock"=>"38DCC5","enemy_arcane_burst"=>EnemyTint(actor),_=>""};
                 if(tint!="")Play("CASTING_ORBIT",tint,self:true);
                 else if(Member("defensiveAbilities",id))Play("BARRIER",self:true);
                 else if(Member("tacticalBuffAbilities",id))Play("BUFF",self:true);
@@ -186,6 +186,7 @@ internal sealed partial class CombatView
                 break;
             case "damage_resolved":
                 if(p.Str("contactOutcome").Equals("avoided",StringComparison.OrdinalIgnoreCase))break;
+                if(id.StartsWith("enemy_frostlight_")){Play("TIME_NOVA","8FDDFF");break;}
                 if(id=="enemy_angel_shatter"){Play("TIME_NOVA","6FE6FF");break;}
                 if(id=="enemy_angel_bolt"){Play("STAR_NOVA","BA57FF");break;}
                 if(id=="enemy_arcane_burst"){Play("STAR_NOVA",EnemyTint(actor));break;}

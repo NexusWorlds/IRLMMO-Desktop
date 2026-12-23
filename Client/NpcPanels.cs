@@ -203,7 +203,11 @@ public sealed partial class MainWindow
             if(!Current())return;
             var result=preview?PreviewInspection(actor):await new ActorInteractionApi(api!).InspectAsync(actor,ct);
             if(Current())RenderInspection(actor,result);
-        }catch(OperationCanceledException){}catch(Exception ex){if(Current())NpcStatus(ex.Message,true,true);}
+        }catch(OperationCanceledException){}catch(Exception ex){
+            if(Current())NpcStatus(actor.Kind=="player" && ex is ApiException failure && (int)failure.Status is >=500 and <=599
+                ? $"The server couldn't load this player's inspection (HTTP {(int)failure.Status}). Select the player on the map for party invitations."
+                : ex.Message,true,true);
+        }
         finally{if(gen==worldGeneration)npcBusy=false;}
     }
     // Android's inspection Activities are native, not editor documents.

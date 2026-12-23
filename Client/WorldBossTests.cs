@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 
 namespace IRLMMO.Desktop;
 
@@ -43,6 +44,11 @@ public sealed partial class MainWindow
         object? fight=null;
         bool active=false,staff=true,gone=false,wrong=false,failLeave=false;
         int atSite=10,starts=0,leaves=0,inventoryReads=0;
+        int rituals=0;
+        string outcome="success";
+        var release=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var winter=new{id="frostlight-test",boss=new{key="kragthorn",name="Kragthorn, the Bellbreaker"},closesAt=now.AddMinutes(5)};
+        bool summoned=false;
         string state="outside";
         using var client=new GameApi("https://test.invalid",new SelfTest.FakeHandler{Handle=async request=>{
             string url=request.RequestUri!.AbsolutePath;
@@ -51,13 +57,23 @@ public sealed partial class MainWindow
             var body=request.Content==null?null:JsonNode.Parse(await request.Content.ReadAsStringAsync());
             object reply=empty;
             switch(url){
-                case path+"/ritual-summon":ritual=body;break;
+                case path+"/ritual-summon":
+                    Check(request.Method==HttpMethod.Post,"ritual verb");
+                    rituals++;ritual=body;
+                    if(outcome=="reject"){
+                        var blocked=SelfTest.Json("""{"error":"ritual_site_blocked","message":"Move farther away from the village."}""");
+                        blocked.StatusCode=System.Net.HttpStatusCode.Conflict;
+                        return blocked;
+                    }
+                    if(outcome=="lost")throw new HttpRequestException("Connection lost.");
+                    if(outcome=="wait"){await release.Task;summoned=true;}
+                    reply=new{activeEvent=summoned?(object)winter:evt};break;
                 case BagApi:inventoryReads++;reply=DemoData.For("Inventory");break;
                 case path+"/testing":
                     if(request.Method==HttpMethod.Get)reply=new{bosses=new[]{new{key="cinderback",name="Cinderback",visualAssetKey="enemy.turtle.volcano"},boss}};
                     else{test=body;active=true;}
                     break;
-                case path+"/current":reply=new{serverTimeUtc=now,activeEvent=active?evt:null,canJoin=true,canStartNow=staff,state,atSite};break;
+                case path+"/current":reply=new{serverTimeUtc=now,activeEvent=summoned?(object)winter:active?evt:null,canJoin=true,canStartNow=staff,state,atSite};break;
                 case path+"/map":reply=new{serverTimeUtc=now,marker=publicMarker};break;
                 case path+"/"+id:reply=new{lobby=new{site=location,isSummoner=false}};break;
                 case path+"/"+id+"/start-now":starts++;break;
@@ -94,6 +110,21 @@ public sealed partial class MainWindow
             await session.Pending;
         }
         async Task Current(bool manual=false){session.Notice(manual);await session.Pending;}
+        Button Target(string binding){
+            var button=Find(binding)!;
+            Check(button?.IsEnabled==true,"enabled "+binding);
+            foreach(double x in new[]{.15,.5,.85}){
+                var point=button!.TranslatePoint(new Point(button.ActualWidth*x,button.ActualHeight/2),root);
+                // Like the training fixture, this offscreen window has no PresentationSource.
+                DependencyObject? hit=null;
+                VisualTreeHelper.HitTest(root,
+                    o=>o is UIElement e&&(!e.IsHitTestVisible||e.Visibility!=Visibility.Visible)?
+                        HitTestFilterBehavior.ContinueSkipSelfAndChildren:HitTestFilterBehavior.Continue,
+                    r=>{hit=r.VisualHit;return HitTestResultBehavior.Stop;},new PointHitTestParameters(point));
+                Check(hit!=null&&(hit==button||button.IsAncestorOf(hit)),"pointer target "+binding+" at "+point+" hit "+hit?.GetType().Name);
+            }
+            return button!;
+        }
         try{
             OpenPanel("Inventory");var bag=panelData["Inventory"];
             var item=JsonNode.Parse("""
@@ -119,6 +150,40 @@ public sealed partial class MainWindow
                 Check(ritual.Str("itemId")=="unique-"+key&&!panels.ContainsKey("Inventory"),key+" ritual request");
             }
             Check(inventoryReads==3&&!FinderSession.Ritual(new JsonObject{["itemDefinitionId"]="world_boss.ritual.dawn_plume"}),"no reagent summon");
+            var idol=JsonNode.Parse("""
+                {"itemDefinitionId":"frostlight.idol","inventoryItemId":"75a71282-baca-424c-b6e1-ba7a745290cc",
+                 "rowVersion":8800000001,"iconKey":"inventory.world_boss.ritual.frozen_starlight","name":"Frostlight Idol",
+                 "category":"materials","description":"Santa sealed a Solstice Ember in rimeglass and crowned it with winterberries. Keep it for the Frostlight ritual in the overworld.",
+                 "rarity":"rare","quantity":1,"maxStackSize":50,"containerSlot":3,"reservedQuantity":0}
+                """)!;
+            void ShowIdol(){
+                OpenPanel("Inventory");
+                RenderItemDetail(panelData["Inventory"],idol);
+            }
+            ShowIdol();await Press("item.use");Capture("idol");
+            Target("ui.positive");Target("ui.negative");await Press("ui.negative");
+            Check(rituals==3&&tradePrompt==null,"idol cancelled");
+            await Press("item.use");gameplayBusy=true;await Press("ui.positive");
+            Check(rituals==3&&tradePrompt!=null&&gameplayBusy,"busy stops before submit");
+            gameplayBusy=false;await Press("ui.positive");
+            outcome="reject";await Press("item.use");await Press("ui.positive");Capture("idol-error");
+            Check(rituals==4&&inventoryReads==3&&panels.ContainsKey("Inventory")&&!gameplayBusy&&
+                tradePrompt!=null&&MercButtons(tradePrompt).Count()==1,"rejected idol stays in bag");
+            await Press("ui.positive");
+            outcome="lost";await Press("item.use");await Press("ui.positive");Capture("idol-unknown");
+            Check(rituals==5&&!panels.ContainsKey("Inventory")&&!gameplayBusy&&tradePrompt!=null,"unknown result has no retry");
+            await Press("ui.positive");
+            ShowIdol();outcome="wait";await Press("item.use");
+            var submit=Target("ui.positive");
+            submit.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            submit.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Capture("idol-wait");
+            Check(rituals==6&&gameplayBusy&&tradePrompt!=null&&MercButtons(tradePrompt).Count()==1,"one pending summon");
+            release.SetResult();await session.Pending;
+            Check(rituals==6&&ritual.Str("itemId")==idol.Str("inventoryItemId")&&ritual.Long("itemRevision")==8800000001&&
+                !gameplayBusy&&inventoryReads==4&&tradePrompt==null&&!panels.ContainsKey("Inventory")&&
+                session.Invitation?.Id=="summon:"+winter.id,"idol response and Kragthorn invitation");
+            summoned=false;await Current();interactionNotice=null;RefreshStatus();
             foreach(var (key,name,visual) in new[]{("cinderback","Cinderback","enemy.turtle.volcano"),("marshal","Hollow Marshal","enemy.skeleton.warlord")}){
                 Check(await map!.PrimeBoss(visual),key+" map art");
                 publicMarker=new{@event=new{id=key,boss=new{key,name,visualAssetKey=visual},ritualStartedAt=now.AddSeconds(-3),
@@ -192,6 +257,19 @@ public sealed partial class MainWindow
             cast["committedAt"]=DateTimeOffset.UtcNow.ToString("O");cast["resolvesAt"]=DateTimeOffset.UtcNow.AddSeconds(9).ToString("O");
             live["stateVersion"]=2;CombatTick();LayoutMerc();await Task.Delay(650);Capture("orbs");
             Check(!CombatTiming.CanAct(live,CombatApi.Player(live,MyCharacterId),DateTimeOffset.UtcNow),"Teal Lock");
+            Check(FinderSession.Ritual(new JsonObject{["itemDefinitionId"]="frostlight.idol"}),"Frostlight idol");
+            Check(BalanceText("100",null)=="100"&&BalanceText("100",0).Contains("0  ")&&BalanceText("100",25).Contains("25"),"Seasonal wallet");
+            var krag=live.Rows("participants").First(p=>p.Str("team")=="enemies"&&p.Str("participantId")!="teal"&&p.Str("participantId")!="purple");
+            krag["visualAssetKey"]="enemy.boss.demon_goat";krag["creatureRank"]="world_boss";krag["displayName"]="Kragthorn";
+            foreach(var actor in live.Rows("participants").Where(p=>p.Str("participantId") is "teal" or "purple")){
+                bool bell=actor.Str("participantId")=="teal";
+                actor["visualAssetKey"]=bell?"enemy.frostlight.bell":"enemy.frostlight.hollyhorn";
+                actor["displayName"]=bell?"Dawn Bell":"Hollyhorn";
+            }
+            live["statusEffects"]!.AsArray().Clear();
+            frostlightBalance=25;ApplyGold(1240);
+            cast["abilityId"]="enemy_frostlight_chime";live["stateVersion"]=3;
+            CombatTick();LayoutMerc();await Task.Delay(600);Capture("frostlight");frostlightBalance=null;ApplyGold(1240);
             CombatApi.Player(live,MyCharacterId)!["state"]="retreated";await ReturnFromCombatAsync();
             Check(!session.AtBoss&&leaves==2&&map.Position==origin,"retreat releases stage");
             session=finder=new(this,client,MyCharacterId,worldLifetime.Token);

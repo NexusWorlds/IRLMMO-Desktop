@@ -55,6 +55,10 @@ public sealed partial class MainWindow
             LoadPreview(room);
             var start=Environment.TickCount64;
             var origin=room.ServerTime!.Value;
+            var testVoice=new MerrickChatter(room.Local.Id,origin);
+            testVoice.Configure(JsonNode.Parse("""{"house":["The winter bell rings!"],"guests":["Hello"],"atBar":["Hello"],"atBoard":["Hello"],"withPet":["Hello"]}"""));
+            if(testVoice.Poll(testVoice.Due(0),room.Local,room.Roster,true,room.Exchanges)?.Text!="The winter bell rings!")
+                throw new InvalidOperationException("Published Merrick line was not used.");
             room.Chatter=new(room.Local.Id,origin);
             room.SyncTime=start;
             room.Exchanges.Clear();
@@ -105,6 +109,33 @@ public sealed partial class MainWindow
     }
     internal static void CheckInstanceContracts(Action<bool,string> check){
         CheckHallContracts(check);CheckCottageContracts(check);
+        var patrol=new NpcPatrol(JsonNode.Parse("""{"walkPath":[{"x":4,"y":2},{"x":5,"y":2}]}""")!);
+        patrol.Sync(JsonNode.Parse("""{"elapsed":100}""")!,1000);
+        check(patrol.Position(1400)==new Point(4.5,2)&&patrol.Moving(1400),"NPC walks between waypoints");
+        patrol.Sync(JsonNode.Parse("""{"elapsed":500,"paused":true}""")!,1400);
+        check(patrol.Position(8500)==new Point(4.5,2)&&!patrol.Moving(8500),"NPC holds while talking");
+        patrol.Sync(JsonNode.Parse("""{"elapsed":500}""")!,8500);
+        check(patrol.Position(10000)==new Point(4,2)&&patrol.Right,"NPC resumes from the stopped step and reverses");
+        var timed=new NpcPatrol(JsonNode.Parse("""{"walkPath":[{"x":4,"y":2},{"x":5,"y":2}],"walkTimes":[500,2000]}""")!);
+        timed.Sync(JsonNode.Parse("""{"elapsed":0}""")!,100);
+        check(timed.Position(350)==new Point(4.5,2)&&timed.Position(600)==new Point(5,2),"Fast approach ends exactly at a waypoint");
+        check(timed.Position(1600)==new Point(4.5,2),"Slow return uses the second edge");
+        timed.Speak(0,"Evening!",1600);
+        check(timed.Line=="Evening!"&&timed.Slot==0,"NPC bubble independent of the chat session");
+        timed.Sync(JsonNode.Parse("""{"elapsed":1500,"paused":true}""")!,1600);
+        check(timed.Position(9900)==new Point(4.5,2)&&timed.Line=="","Conversation pauses timed walk and quiets bubble");
+        timed.Sync(JsonNode.Parse("""{"elapsed":1500}""")!,9900);
+        check(timed.Position(10900)==new Point(4,2),"Timed walk loops after resume");
+        var member=new NpcPatrol(JsonNode.Parse("""{"kind":0,"walkPath":[{"x":4,"y":3},{"x":5,"y":3}],"walkTimes":[500,2000]}""")!);
+        member.Sync(JsonNode.Parse("""{"elapsed":1500}""")!,9900);
+        check(member.Position(10200)-timed.Position(10200)==new Vector(0,1)&&!member.Right,"Patrol member keeps formation and turns with its leader");
+        member.Sync(JsonNode.Parse("""{"elapsed":0,"pursuit":[{"x":4,"y":3},{"x":4,"y":4}],"travel":100}""")!,11000);
+        check(member.Position(11150)==new Point(4,3.5)&&member.Position(11900)==new Point(4,4)&&!member.Moving(11900),"Chase path stops at its destination");
+        member.Sync(JsonNode.Parse("""{"elapsed":0}""")!,12000);
+        check(member.Position(12250)==new Point(4.5,3),"Chase clears on patrol resume");
+        var guard=new NpcPatrol(JsonNode.Parse("""{"patrolLeader":"chief"}""")!);
+        guard.Sync(JsonNode.Parse("""{"elapsed":0,"stepMs":100,"pursuit":[{"x":2.1,"y":4.2},{"x":2.3,"y":4.1}]}""")!,100);
+        check(guard.Position(150) is Point p0 && (p0-new Point(2.2,4.15)).Length<.001&&guard.Moving(150)&&!guard.Moving(300),"Independent guard motion retains fractional samples");
         var scene=PreviewRoom();var actor=new IndoorMovement(PreviewInstance());
         foreach(int hz in new[]{30,60,120,144}){
             var walking=new IndoorMovement(PreviewInstance());
@@ -232,6 +263,7 @@ public sealed partial class MainWindow
         ActivateHudButton("location");render("smoke-tavern-location.png",1440,900);
         CloseHudMenu();OpenSocial("Party voice");render("smoke-tavern-voice.png",1440,900);ClosePanel("Social");
         await CheckMercenaries(indoor,render);
+        await CheckProject(render,VisualAvatars);
         indoor.Reset();
         if(ActivityScene()!=null||indoor.Ready||indoor.Scene!=null)throw new InvalidOperationException("Disconnected Tavern still published activity.");
         await TravelRoom(false);

@@ -43,8 +43,12 @@ public sealed partial class MainWindow
         check(GatherRequest.Definitive("interaction_expired")&&!GatherRequest.Definitive("http_503"),"Gather recovery distinguishes transport and expiry");
         foreach(var name in new[]{"herbalism_harvest_stage_","mining_ore_stage_"})
             check(Enumerable.Range(0,4).All(i=>catalog.Art(name+i)!=null),name+" four Android stages");
-        foreach(var name in new[]{"herbalism_sickle","herbalism_leaf_particle","mining_pickaxe_first_person","fantasy_rocks_tall_01","hud_gui_resource_leaf"})
+        foreach(var name in new[]{"herbalism_sickle","herbalism_leaf_particle","mining_pickaxe_first_person","fantasy_rocks_tall_01","hud_gui_resource_leaf","resource_node_ore","resource_node_herb"})
             check(catalog.Art(name)!=null,name+" Android art");
+        check(DungeonMap.AutomaticNode("harvest_1234ABCDEF567890",0)=="resource_node_ore"&&
+            DungeonMap.AutomaticNode("harvest_1234ABCDEF567890",1)=="resource_node_herb"&&
+            DungeonMap.AutomaticNode("harvest_custom",0)==null&&DungeonMap.AutomaticNode("harvest_1234ABCDEF567890",2)==null,
+            "automatic harvest frames and authored overrides");
         foreach(var key in new[]{"gather_reward","gather_herb_swipe","gather_pickaxe_strike"})
             check(MediaArchive.Has("audio/"+key),key+" sound");
         foreach(var item in new[]{"wild_herb","wild_fiber","brightroot","moonleaf","starbloom","copper_ore","gemstone","iron_ore","coal","manganite_ore","chromite_ore","graveiron_ore"})
@@ -139,6 +143,7 @@ public sealed partial class MainWindow
             Capture("harvest");Click("Done");
             await Task.Delay(1020);Capture("level");levelUp!.Stop();
             Require(!view.SiteActions(view.Site("herb")!)[1].Enabled,"receipt cooldown");
+            Require(!view.Contacts().Any(c=>c.Site.Id=="herb"),"cooling resource absent from radar");
             view.SelectActor(WorldMap.GatherMarker(view.Site("herb")!));work.Action("herb","details");Capture("cooldown");
             var orePoint=view.ActorScreenPoint(WorldMap.GatherMarker(ore));
             Require(view.PressAt(orePoint)&&view.FinishLeftPress(orePoint)&&work.Surface!=null,"direct click opens mining");

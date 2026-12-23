@@ -140,6 +140,39 @@ public sealed partial class MainWindow
                 await client.LoginAsync("","");api=client;
                 await HomeRecipes(view,service,dir);root.UpdateLayout();
                 CraftCheck(Contains("2 / 2 recipes"),"catalogue "+string.Join(" ",Find<TextBlock>().Select(x=>x.Text)));
+                if(id!="blacksmith_forge"){
+                    var (tag,item)=p switch{
+                        "alchemy"=>("lights","Lights"),"tailoring"=>("garland","Garland"),
+                        "leatherworking"=>("stockings","Stockings"),_=>("bell_wreath","Bell Wreath")};
+                    var seasonal=recipe.DeepClone();
+                    seasonal["recipeDefinitionId"]="recipe.season.frostlight."+tag+".v1";
+                    seasonal["name"]="Frostlight "+item;
+                    seasonal["description"]="Carry your decoration to the Great Frostlight Tree in the village.";
+                    seasonal["qualityEligible"]=false;seasonal["baseProfessionExperience"]=12;
+                    var goods=seasonal["outputs"]![0]!;
+                    goods["itemName"]="Frostlight "+item;goods["itemDefinitionId"]="frostlight_"+tag;
+                    goods["iconKey"]="inventory.frostlight."+tag;
+                    if(p=="alchemy"){
+                        var ingredients=seasonal["ingredients"]!;
+                        ingredients[0]!["itemName"]="Verdant Herbal Extract";ingredients[0]!["itemDefinitionId"]="herbal_extract";
+                        ingredients[0]!["iconKey"]="inventory.material.herbal_extract";
+                        ingredients[1]!["itemName"]="Creature Essence";ingredients[1]!["itemDefinitionId"]="creature_essence";
+                        ingredients[1]!["iconKey"]="pack_magicdust_blue_e9b270665f3eee4e";
+                    }
+                    data["recipes"]!.AsArray().Add(seasonal);
+                    var workshop=new CraftBook(data);
+                    var found=workshop.Search(new("frostlight",Type:"Festival Decorations")).Single();
+                    CraftCheck(workshop.Request(found,1).Str("recipeDefinitionId")==seasonal.Str("recipeDefinitionId"),"seasonal output and skill");
+                    if(p=="alchemy"){
+                        await crafting!.Load();root.UpdateLayout();
+                        CraftCheck(Contains("FESTIVAL DECORATIONS"),"seasonal filter");
+                        capture("frostlight-recipes");Click(Action("craft.row.0"));root.UpdateLayout();
+                        CraftCheck(Contains("Frostlight Lights")&&Action("craft.start").IsEnabled,"light recipe");
+                        capture("frostlight-batch");Click(Action("craft.back"));
+                    }
+                    data["recipes"]!.AsArray().RemoveAt(3);
+                    await crafting!.Load();root.UpdateLayout();
+                }
                 if(id=="alchemy"){
                     capture("recipes");Click(Action("craft.class"));capture("craft-class");crafting!.Back();
                     var search=Find<TextBox>().Single();search.Text="copper mana";CraftCheck(Contains("1 / 2"),"ingredient filter");

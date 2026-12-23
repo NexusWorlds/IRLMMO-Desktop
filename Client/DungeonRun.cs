@@ -23,7 +23,7 @@ public sealed partial class MainWindow
         try{
             if(voice!=null)await LeaveVoice();
             if(indoor!=null){await client.PostAsync("/api/game/home/leave",new{},token);left=true;}
-            var data=await client.PostAsync(DungeonRun.Path,new{action="enter",runId=id,layoutSha256=""},token);
+            var data=await client.PostAsync(DungeonRun.Path,DungeonRun.Entry(id),token);
             token.ThrowIfCancellationRequested();
             if(data.Str("runId")!=id)throw new InvalidOperationException("The assigned dungeon has changed.");
             string owner=MyCharacterId;
@@ -79,6 +79,9 @@ public sealed partial class MainWindow
         }
         readonly MainWindow host;
         readonly GameApi client;
+        internal static object Entry(string id)=>new{action="enter",runId=id,layoutSha256="",mapLinks=1};
+        internal static bool Reload(JsonNode state,string id,string action)=>
+            action!="leave"&&id!=""&&state.Bool("mapChanged")&&state.Str("runId")==id;
         readonly JsonNode initial;
         internal readonly DungeonMap Map;
         internal readonly JsonNode Instance;
@@ -108,6 +111,7 @@ public sealed partial class MainWindow
         }
         internal void Attach(IndoorView room){
             view=room;
+            view.SyncDungeonLooks(host.partyState);
             view.SelectDungeon=Select;
             if(!host.preview)host.Dispatcher.BeginInvoke(new Action(()=>{
                 if(!Current)return;
@@ -119,7 +123,8 @@ public sealed partial class MainWindow
             observeAt=stepAt+(initial.At("combat")!=null||initial.Bool("completed")?0:650);
         }
         bool Current=>host.run==this&&host.indoor==view&&host.worldLifetime!=null;
-        JsonObject Body(string action)=>new(){["action"]=action,["runId"]=view.Local.Id,["layoutSha256"]=Map.Hash};
+        JsonObject Body(string action)=>new(){["action"]=action,["runId"]=view.Local.Id,["layoutSha256"]=Map.Hash,
+            ["mapLinks"]=1,["mapToken"]=initial.Str("mapToken")};
         HashSet<string> visibleAssistants=new(StringComparer.OrdinalIgnoreCase);
         internal bool ShowPartyMember(JsonNode member)=>test||!member.Str("memberKind").Equals("party_assistant",StringComparison.OrdinalIgnoreCase)||
             visibleAssistants.Contains(member.Str("characterId"));
@@ -165,26 +170,32 @@ public sealed partial class MainWindow
         }
         // Android's staff run draws the selected player's own summoned assistants
         // from party updates. Finder groups instead receive run-specific rosters.
-        internal void SyncTestParty(JsonNode? state){
-            if(!test||view==null||!Current||state==null)return;
+        internal void SyncParty(JsonNode? state){
+            if(view==null||!Current||state==null)return;
+            view.SyncDungeonLooks(state);
+            if(!test)return;
             var roster=state.At("party").Rows("members").Where(m=>
                 m.Str("memberKind")=="party_assistant"&&m.Str("assistantSummonerCharacterId").Equals(view.Local.Character,StringComparison.OrdinalIgnoreCase));
             view.ApplyDungeon(new JsonObject{["assistants"]=new JsonArray(roster.Select(m=>m.DeepClone()).ToArray())});
         }
+        internal const string MarshalId="adventure.frostlight_bellrunner.nell";
+        static readonly Lazy<JsonNode> Guide=new(()=>JsonNode.Parse(ClientData.Text("SnowgroundsGuide.json"))!);
         bool ApplyMap(JsonNode data){
+            Map.Project.Update(data.At("project"));
             UpdateRelease(data.At("release"));
             var prior=Map.Survey.At("reward");
             var reward=data.At("exploration").At("reward");
             if(reward.At("notice") is JsonObject notice && notice.Str("id")!=prior.At("notice").Str("id"))
                 host.ShowInteractionNotice(notice.Str("text"));
             if(reward.At("offer") is JsonObject offer && offer.Str("id")!=prior.At("offer").Str("id"))
-                host.ShowInteractionNotice($"Location · Roll or pass on {offer.Str("itemName")} ({offer.Int("seconds")}s)");
+                host.ShowInteractionNotice($"Dungeon · Roll or pass on {offer.Str("itemName")} ({offer.Int("seconds")}s)");
             var warped=Map.ApplySurvey(data.At("exploration"),s=>host.audio.Play(s));
             if(warped){stepAt=Environment.TickCount64;moves.Clear();view.ResetTrails();host.audio.Play("TELEPORT");}
             if(!host.CombatOwnsInput)host.audio.Music(Map.Track);
             return warped;
         }
         void ApplyRoster(JsonNode data){
+            SyncPatrols(data);
             var quest=Objective(data);
             var missions=data.At("dungeonQuests");
             if(!JsonNode.DeepEquals(Journal,quest)||!JsonNode.DeepEquals(WorldTasks,missions)){
@@ -193,7 +204,7 @@ public sealed partial class MainWindow
             }
             if(test){
                 view.ApplyDungeon(data,partyFromRun:false);
-                SyncTestParty(host.partyState);
+                SyncParty(host.partyState);
                 return;
             }
             view.ApplyDungeon(data);
@@ -207,7 +218,17 @@ public sealed partial class MainWindow
         }
         internal void RefreshGroup()=>observeAt=0;
         internal void Tick(Vector direction){
-            if(!Current||InHarvest||host.CombatOwnsInput||fighting||failed||host.panels.ContainsKey("NPC")||leaving||host.changingRoom){
+            KeepConversation();
+            if(Current&&Map.Project.Focus!=null){view.InvalidateVisual();direction=default;}
+            if(Current&&Map.Project.Watching!=null){
+                Map.Project.Tick(host.IsActive&&view.IsVisible&&!fighting&&host.arena==null&&host.tradePrompt==null,()=>host.audio.Play("TELEPORT"),id=>{
+                    if(waiting||leaving||priority!=null||busy||InHarvest||host.CombatOwnsInput||fighting||failed)return false;
+                    Command("projectSeen",id);return true;
+                });
+                view.InvalidateVisual();
+                if(Map.Project.Watching!=null)direction=default;
+            }
+            if(host.arena!=null||!Current||InHarvest||host.CombatOwnsInput||fighting||failed||host.panels.ContainsKey("NPC")||leaving||host.changingRoom){
                 stepAt=Environment.TickCount64;return;
             }
             if(dialogueOpen){
@@ -243,7 +264,7 @@ public sealed partial class MainWindow
             moves.Clear();view.Local.Walking=false;
             harvesting=true;priority=retry;Dispatch();
         }
-        internal void Command(string action,string? id=null){
+        internal void Command(string action,string? id=null,string? marketChoice=null){
             if(!Current||InHarvest||host.CombatOwnsInput||fighting||leaving)return;
             if(!host.panels.ContainsKey("NPC"))dialogueOpen=false;
             if(action=="beginHarvest"){
@@ -255,6 +276,9 @@ public sealed partial class MainWindow
             }
             leaving=action=="leave";
             moves.Clear();priority=Body(action);
+            if(action=="project")priority["clientActionId"]=Guid.NewGuid().ToString();
+            if(marketChoice!=null)
+                priority[marketChoice.StartsWith("snow:",StringComparison.Ordinal)?"guideChoice":"marketChoice"]=marketChoice;
             if(action=="beginHarvest"){
                 harvesting=true;
                 priority["clientActionId"]=Guid.NewGuid().ToString();
@@ -271,10 +295,12 @@ public sealed partial class MainWindow
         async Task Send(JsonObject body,CancellationToken ct){
             busy=true;
             string action=body.Str("action");
+            string guideChoice=body.Str("guideChoice");
+            body.Remove("guideChoice"); // All marshal pages use an ordinary, range-checked talk.
             try{
                 JsonNode data;
                 try { data=await client.PostAsync(test?TestPath:Path,body,ct); }
-                catch(System.Net.Http.HttpRequestException) when(action=="finishHarvest"&&!recovery.Recovering&&Current&&!ct.IsCancellationRequested){
+                catch(System.Net.Http.HttpRequestException) when((action=="project"||action=="finishHarvest")&&!recovery.Recovering&&Current&&!ct.IsCancellationRequested){
                     data=await client.PostAsync(test?TestPath:Path,body,ct);
                 }
                 if(action is "beginHarvest" or "finishHarvest")harvesting=false;
@@ -282,6 +308,17 @@ public sealed partial class MainWindow
                 if(action=="leave"){await host.EnterWorldAsync(host.preview);return;}
                 if(leaving)return;
                 if(data.Str("runId",view.Local.Id)!=view.Local.Id)throw new InvalidOperationException("Dungeon run changed.");
+                if(!test&&Reload(data,view.Local.Id,action)){
+                    moves.Clear();priority=null;host.held.Clear();view.Local.Walking=false;
+                    failed=true;
+                    var destination=await client.PostAsync(Path,Entry(view.Local.Id),ct);
+                    if(!Current||ct.IsCancellationRequested)return;
+                    if(destination.Str("runId")!=view.Local.Id)throw new InvalidOperationException("Dungeon assignment changed.");
+                    var owner=host.MyCharacterId;
+                    var next=await Task.Run(()=>new DungeonRun(host,client,destination,owner),ct);
+                    if(Current&&!ct.IsCancellationRequested)await host.EnterWorldAsync(host.preview,dungeon:next);
+                    return;
+                }
                 failed=false;waiting=data.Bool("encounterInProgress");
                 bool warped=ApplyMap(data);ApplyRoster(data);
                 if(warped||!body.Bool("observe")||data.At("combat")!=null){
@@ -294,8 +331,18 @@ public sealed partial class MainWindow
                 if(waiting){moves.Clear();view.Local.Walking=false;}
                 if(data.Bool("completed"))Command("leave");
                 else if(data.At("combat") is {} combat)await Launch(combat,ct);
+                else if(!waiting&&action=="project"&&data.At("projectBook") is {} book){
+                    host.nextGoldRefresh=DateTime.MinValue;
+                    if(book.Int("tab")==2&&book.At("reveal") is JsonArray{Count:>0}){
+                        Map.Project.FocusStart=Environment.TickCount64;
+                        Map.Project.Focus=book.At("festival");
+                        try{await Task.Delay(830,ct);}finally{Map.Project.Focus=null;view.InvalidateVisual();}
+                        if(!Current||fighting||leaving)return;
+                    }
+                    if(host.tradePrompt==null)new ProjectSheet(host,book,cmd=>Command("project",cmd)).Show(book.Int("tab"));
+                }
                 else if(!waiting && action is ("beginHarvest" or "finishHarvest"))GatherResponse(body,data);
-                else if(action is "talk" or "acceptQuest" or "turnInQuest")Dialogue(data,body.Str("targetId"),landing);
+                else if(action is "talk" or "acceptQuest" or "turnInQuest")Dialogue(data,body.Str("targetId"),landing,guideChoice.Length>0?guideChoice:body.Str("marketChoice"));
             }catch(Exception ex){
                 if(!Current)return;
                 if(action is "beginHarvest" or "finishHarvest")harvesting=false;
@@ -310,7 +357,9 @@ public sealed partial class MainWindow
                     host.TradeQuestion("ui1332",()=>Command("state"),Map.Name,ex.Message,doc:"AdventurePrompts.editor.json",cancel:()=>Command("leave"));
                     host.promptDismissed=()=>{if(failed&&Current&&!busy&&!leaving)failed=false;};
 
-                }else host.ShowInteractionNotice(action=="finishHarvest"&&recovery.Pending?
+                }else if((guideChoice.Length>0||body.At("marketChoice")!=null)&&host.panels.ContainsKey("NPC"))
+                    host.NpcStatus(ex.Message,true);
+                else host.ShowInteractionNotice(action=="finishHarvest"&&recovery.Pending?
                     "Harvest saved. Reconnect or tap a node to check the previous result.":ex.Message);
             }finally{
                 busy=false;
@@ -365,29 +414,63 @@ public sealed partial class MainWindow
         void Select(JsonNode spawn){
             if(!Current||waiting||leaving||failed||host.tradePrompt!=null||host.CombatOwnsInput||host.panels.ContainsKey("NPC"))return;
             var id=spawn.Str("id");
-            if(spawn.Int("kind") is 9 or 10 or 11){
+            if(Map.Project.Focus!=null)return;
+            if(id.StartsWith("@gift:",StringComparison.Ordinal)){if(priority==null&&!InHarvest&&Map.Project.Claim==id[6..])Command("project",id[6..]);return;}
+            if(id=="@community"){if(priority==null&&!InHarvest)Command("project","open");return;}
+            if(spawn.Int("kind") is 7 or 9 or 10 or 11){
                 if(InHarvest||priority!=null)return;
                 var marker=Map.Markers.FirstOrDefault(m=>m.Str("id")==id&&!m.Bool("opening"));
-                if(marker==null)return;
+                if(marker==null||spawn.Int("kind")==7&&!Map.Route(marker))return;
                 if(marker.Bool("locked"))host.ShowInteractionNotice("Locked. Requirements have not been met.");
                 else if(!marker.Bool("use"))host.ShowInteractionNotice("Move closer to interact.");
                 else Command(marker.Int("kind")==10?"beginHarvest":"use",id);
                 return;
             }
             if(spawn.Int("kind")==1){Converse(id,null,true,null);return;}
-            host.TradeQuestion("ui1313",()=>Command("engage",id),$"{spawn.Str("name")} · Level {spawn.Int("level")}","",doc:"AdventurePrompts.editor.json");
+            var assist=spawn.Bool("adventureAssist");
+            host.TradeQuestion("ui1313",()=>Command(assist?"assist":"engage",id),$"{spawn.Str("name")} · Level {spawn.Int("level")}","",doc:"AdventurePrompts.editor.json",positive:assist?"Assist":null);
+        }
+        internal void Shop(WorldActor actor,string choice){
+            if(!Current||leaving||InHarvest||fighting||host.CombatOwnsInput||priority!=null||
+                host.npcTarget!=actor||!host.panels.ContainsKey("NPC")||!dialogueOpen)return;
+            host.NpcStatus(choice=="winter:shop"?"Loading shop.":"Confirming purchase.");
+            landing=true;
+            Command("talk",actor.Id,choice);
         }
         bool landing;
         internal void Converse(string id,string? choice,bool first,string? objective){
             if(priority!=null||leaving||!Current)return;
             if(!Map.Objects.Any(o=>o.Str("id")==id&&o.Int("kind")==1))return;
+            if(choice?.StartsWith("snow:",StringComparison.Ordinal)==true){
+                if(test||!Map.FestivalVillage||!dialogueOpen||host.npcTarget?.Id!=id||!host.panels.ContainsKey("NPC")||
+                    !Map.Objects.Any(o=>o.Str("id")==id&&o.Str("contentId")==MarshalId))return;
+                landing=false;Command("talk",id,choice);return;
+            }
+            if(choice?.StartsWith("winter:",StringComparison.Ordinal)==true){landing=true;Command("talk",id,choice);return;}
             string action=choice switch{null=>"talk","dungeon_accept_quest"=>"acceptQuest","dungeon_turn_in_quest"=>"turnInQuest",_=>""};
             if(action=="")return;
             landing=first;Command(action,id);
         }
-        void Dialogue(JsonNode state,string id,bool first){
+        void Dialogue(JsonNode state,string id,bool first,string choice){
+            if(choice=="winter:shop"||choice.StartsWith("winter:order:",StringComparison.Ordinal)){
+                host.nextGoldRefresh=DateTime.MinValue;
+                if(host.npcTarget is not {} actor||actor.Id!=id||!host.panels.ContainsKey("NPC"))return;
+                var page=state.At("market");
+                if(page.At("catalogue") is not {} cat||cat.At("tokenBalance")==null||
+                    cat.Str("npcDefinitionId")!=Map.Objects.Single(n=>n.Str("id")==id).Str("contentId")){
+                    host.NpcStatus(page.Str("text","The market is unavailable."),true);
+                    return;
+                }
+                host.RenderVendor(actor,cat,false,cat.Str("notice"));
+                if(choice!="winter:shop" && host.panels.TryGetValue("Inventory",out var frame))
+                    _=host.PopulatePanelAsync("Inventory",host.panelHosts["Inventory"],frame);
+                return;
+            }
             var npc=Map.Objects.Single(n=>n.Str("id")==id);
             var record=Map.Content[npc.Str("contentId")];
+            bool marshal=!test&&Map.FestivalVillage&&record.Str("id")==MarshalId;
+            if(choice.StartsWith("snow:",StringComparison.Ordinal)&&
+               (!marshal||!dialogueOpen||host.npcTarget?.Id!=id||!host.panels.ContainsKey("NPC")))return;
             var q=state.At("quest");
             bool accepted=state.Bool("questAccepted"),done=state.Bool("questTurnedIn"),ready=accepted&&!done&&q.Int("progress")>=q.Int("required");
             if(!host.panels.ContainsKey("NPC"))host.OpenPanel("NPC");
@@ -406,7 +489,31 @@ public sealed partial class MainWindow
                     if(!accepted||ready)response["choices"]=new JsonArray(new JsonObject{["id"]=ready?"dungeon_turn_in_quest":"dungeon_accept_quest",["label"]=ready?"Turn In Quest":"Accept Quest"});
                 }
             }
+            if(npc.At("walkPath")!=null||npc.Bool("speaks")){talkingTo=id;renewAt=Environment.TickCount64+7000;}
             dialogueOpen=true;moves.Clear();view.Local.Walking=false;
+            if(state.At("market") is {} market){
+                response["speakerText"]=market.Str("text");
+                response["canTrade"]=market.Bool("canTrade");
+                if(!market.Bool("canTrade"))response["choices"]=market.At("choices")?.DeepClone();
+                response["isLanding"]=true;
+                host.nextGoldRefresh=DateTime.MinValue;
+            }
+            if(marshal){
+                host.npcObjective=null;
+                string key=!state.Bool("arenaAvailable")||waiting||state.Bool("completed")?"closed":
+                    choice.Length==0?"landing":choice;
+                var page=Guide.Value.At(key);
+                if(key=="snow:queue"&&page.Bool("openQueue")){
+                    host.ClosePanel("NPC");
+                    dialogueOpen=false;
+                    host.OpenArena();
+                    return;
+                }
+                response=new JsonObject{
+                    ["isLanding"]=choice.Length==0,["dialogueId"]=key,
+                    ["speakerText"]=page.Str("text",greeting),["choices"]=page.At("choices")?.DeepClone()
+                };
+            }
             host.RenderNpcTalk(response);
         }
     }

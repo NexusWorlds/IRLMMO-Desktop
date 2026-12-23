@@ -50,7 +50,7 @@ internal sealed partial class CombatView
             var target=ById(action.Str("targetParticipantId"));var state=actor.At("classEngineState");
             var payload=snapshot.Rows("recentEvents").LastOrDefault(e=>e.Str("eventType")=="action_committed"&&e.At("payload").Str("actionId").Equals(key,StringComparison.OrdinalIgnoreCase)).At("payload");
             bool foe=actor.Str("team")=="enemies",local=target!=null&&target.Str("participantId")==player.Str("participantId");
-            bool raid=id is "enemy_eruption" or "enemy_marshal_hold_the_line" or "enemy_angel_shatter";
+            bool raid=id.StartsWith("enemy_frostlight_")||id is "enemy_eruption" or "enemy_marshal_hold_the_line" or "enemy_angel_shatter";
             bool tactic=state.Str("tacticActionId").Equals(key,StringComparison.OrdinalIgnoreCase);
             string family=def.Str("actionFamily"),category=def.Str("category").ToLowerInvariant();
             bool Kind(string group)=>Member("cast_"+group,family)||Member("cast_"+group,category);
@@ -60,7 +60,11 @@ internal sealed partial class CombatView
             bool mechanic=raid||id is "enemy_angel_bolt" or "enemy_angel_teal_lock"||family=="mechanic"||category=="mechanic"||id.StartsWith("encounter_");
             (string icon,string color)=heal?("ability_priest_mend_green","67E799"):charged?("ability_warrior_break_step","FF635A"):
                 guard?("ability_warrior_iron_turn","68C6FF"):mechanic?("ability_necromancer_command_undead_violet","D399FF"):("ability_warrior_measured_cut","FFB555");
-            string label=id switch{"enemy_angel_shatter"=>"Shatter","enemy_angel_bolt"=>"Violet Bolt","enemy_angel_teal_lock"=>"Teal Lock",_=>payload.Str("displayName")};
+            string label=id switch{
+                "enemy_frostlight_chime"=>"The Last Chime","enemy_frostlight_despair"=>"Bell of Despair",
+                "enemy_frostlight_smash"=>"Frosthorn Smash","enemy_frostlight_hooves"=>"Frozen Hooves",
+                "enemy_frostlight_breath"=>"Winter's Breath","enemy_frostlight_blizzard"=>"Midnight Blizzard",
+                "enemy_frostlight_shatter"=>"Shatterfrost","enemy_angel_shatter"=>"Shatter","enemy_angel_bolt"=>"Violet Bolt","enemy_angel_teal_lock"=>"Teal Lock",_=>payload.Str("displayName")};
             if(label=="")label=def.Str("displayName");
             if(label=="")label=EquipmentRequirements.Humanize(id.StartsWith("enemy_")?id[6..]:id);
             var name=local?"you":target.Str("displayName");if(name.Length>14)name=name[..14];
@@ -68,6 +72,13 @@ internal sealed partial class CombatView
             string hint=id switch{
                 "enemy_eruption"=>"Heal, shield, or finish Cinderback. Cannot be interrupted.",
                 "enemy_marshal_hold_the_line"=>"Interrupt before the Marshal raises his shield.",
+                "enemy_frostlight_chime"=>"Break all three bells before the last chime!",
+                "enemy_frostlight_despair"=>"Interrupt the bell or shield the raid.",
+                "enemy_frostlight_shatter"=>"Shield allies before Shatterfrost.",
+                "enemy_frostlight_blizzard"=>"Heal through four waves of frost.",
+                "enemy_frostlight_hooves"=>"Active cooldowns will take two seconds longer.",
+                "enemy_frostlight_smash"=>"Heavy strike on the marked fighter.",
+                "enemy_frostlight_breath"=>"Shield the raid against the cold.",
                 "enemy_angel_shatter"=>"Raid-wide damage. Heal and shield the raid.",
                 "enemy_angel_teal_lock"=>"Destroy the Teal Orb to free the stunned ally.",
                 "enemy_angel_bolt"=>"Heavy damage to the marked fighter.",

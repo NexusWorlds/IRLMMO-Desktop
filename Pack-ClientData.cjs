@@ -35,11 +35,12 @@ function renderInputs(){
 renderInputs();
 for(const file of ['HomeArt.json','MerrickLines.json','art-index.json','baseline.json','combat-presentation.json',
     'creature-spine-frames/index.json','creatures/creature_visual_catalog.json','dungeon_tilesets/stone_dungeon_01/tileset.json',
-    'guild-hall-v1.json','skill-presentation.json','DiscordPresenceLines.txt'])add(file,bytes(file));
+    'SnowgroundsGuide.json','guild-hall-v1.json','skill-presentation.json','DiscordPresenceLines.txt'])add(file,bytes(file));
 add('client-settings.json',fs.readFileSync(path.join(client,'client-settings.json')));
 for(const file of fs.readdirSync(path.join(source,'packs/media/ui')).sort()){
     if(file.endsWith('.json'))add('ui/'+file,bytes('packs/media/ui/'+file));
 }
+for(const part of ['layers.dat','pine.png','garland.png','lights.png','bell_wreath.png','stockings.png','gifts.png','star.png'])add('project/'+part,bytes('packs/project/'+part));
 const output=path.join(source,'packs');
 function emit(file,value){
     const p=path.join(output,file);
