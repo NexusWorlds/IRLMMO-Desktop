@@ -1,4 +1,6 @@
-IRLMMO RELEASE MANAGER 1.3.0
+IRLMMO RELEASE MANAGER 1.3.1
+
+Use this version for Android 770 and Windows 0.0.179 feeds. Enemy archives now support up to 48 MiB. Keep the existing feed directory and public keys.
 
 UPGRADING FROM 1.2
 

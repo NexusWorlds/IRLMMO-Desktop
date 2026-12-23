@@ -13,12 +13,14 @@ namespace IRLMMO.Desktop;
 public sealed partial class MainWindow
 {
     SnowArena? arena;
-    void OpenArena(){
+    void OpenArena(HashSet<string>? modes,string title,string queue="",string spawn=""){
         if(arena!=null||run==null||api==null)return;
-        CloseHudMenu();held.Clear();arena=new(this);arena.Open();
+        CloseHudMenu();held.Clear();arena=new(this){Allowed=modes,ArenaTitle=title,QueueId=queue,Spawn=spawn};arena.Open();
     }
     sealed partial class SnowArena(MainWindow host):FrameworkElement
     {
+        internal HashSet<string>? Allowed;
+        internal string ArenaTitle="",QueueId="",Spawn="";
         const string Doc="AdventurePrompts.editor.json";
         readonly Grid layer=new();
         readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(20)};
@@ -71,14 +73,23 @@ public sealed partial class MainWindow
             }
         }
         void Show(string screen){
-            page=screen;labels.Clear();Layout();InvalidateVisual();
+            page=screen;labels.Clear();
+            if(page=="Lobby"){
+                if(QueueId!="")labels["back"]="Back to map";
+                if(ArenaTitle.Length>0)labels["title"]=ArenaTitle;
+                if(Allowed!=null&&!Allowed.Contains("duel"))labels["line"]="Choose an available queue to join.";
+            }
+            Layout();InvalidateVisual();
         }
         void Layout(){
             if(page==""||layer.ActualWidth<1)return;
             if(panel!=null)layer.Children.Remove(panel);
             ui=new(host.catalog,Doc,"Phone","Snowgrounds · "+page);
             foreach(var (id,value) in labels)ui.Values["arena_"+id]=value;
-            foreach(string key in new[]{"duel","teams","solo","guild","practice"})ui.Actions["ui."+key]=()=>{if(link==null&&!host.preview)_=Join(key);};
+            foreach(string key in new[]{"duel","teams","solo","guild","practice"}){
+                if(Allowed!=null && !Allowed.Contains(key))ui.Hidden.Add("ui."+key);
+                else ui.Actions["ui."+key]=()=>{if(link==null&&!host.preview)_=Join(key);};
+            }
             foreach(string key in new[]{"back","exit","return"})ui.Actions["ui."+key]=Close;
             ui.Actions["ui.again"]=()=>{Stop();Show("Lobby");};
             string root="arena"+(page=="Match"?"Play":page);
@@ -111,7 +122,7 @@ public sealed partial class MainWindow
                 if(link!=hub||page=="Results")return;
                 Stop();Show("Lobby");SetCaption("line",message.Length>100?message[^100..]:message);
             }
-            Listen("Closed",_=>Fail("Snowgrounds closed. Return to the village."));
+            Listen("Closed",_=>Fail("Arena closed. Speak to the marshal again."));
             Listen("Waiting",n=>SetCaption("line",$"Queued · {title} · {n.Int("count")} ready. Back cancels."));
             Listen("StartRound",Begin);
             Listen("Frame",Update);
@@ -119,7 +130,7 @@ public sealed partial class MainWindow
             hub.Closed+=_=>Dispatcher.InvokeAsync(()=>Fail("Disconnected. Select the same mode within 15s to rejoin.")).Task;
             try{
                 await hub.StartAsync(host.worldLifetime!.Token);
-                if(link==hub)await hub.InvokeAsync("Join",choice);
+                if(link==hub){if(QueueId=="")await hub.InvokeAsync("Join",choice);else await hub.InvokeAsync("JoinQueue",QueueId,Spawn,choice);}
             }catch(Exception ex){Fail(ex.Message);}
         }
         void Begin(JsonNode n){
@@ -128,7 +139,7 @@ public sealed partial class MainWindow
                 terrain=DungeonMap.Activity(rules.Str("layout"),host.preview?null:host.run?.Map,
                     host.preview?System.IO.File.ReadAllBytes(System.IO.Path.Combine(AppContext.BaseDirectory,"arena-test.png")):null);
             }catch(Exception) when (!host.preview){
-                Stop();Show("Lobby");SetCaption("line","Update the Snowgrounds map and village before playing.");return;
+                Stop();Show("Lobby");SetCaption("line","Update the arena and host map before playing.");return;
             }
             players=[];views.Clear();bursts.Clear();state=null;
             for(int i=0;i<actors.Length;i++){
@@ -140,7 +151,7 @@ public sealed partial class MainWindow
         }
         void Reward(JsonNode n){
             int credit=n.Int("credit");
-            SetCaption("reward",credit<0?"Reward could not be confirmed":!n.Bool("eligible")?mode=="practice"?"Practice · no tokens":"Participation requirement not met":
+            SetCaption("reward",n.Bool("exhibition")?"Exhibition · no tokens":credit<0?"Reward could not be confirmed":!n.Bool("eligible")?mode=="practice"?"Practice · no tokens":"Participation requirement not met":
                 credit==0?"Daily token limit reached":$"+{credit} Frostlight Tokens");
         }
         void Send(string action,Vector v,int id=-1){
@@ -168,7 +179,7 @@ public sealed partial class MainWindow
             }
             bool solo=mode=="solo";
             string Side(int i){
-                if(mode!="duel")return i==0?"Frostfangs":"Emberbells";
+                if(mode!="duel")return i==0?rules.Str("team1","Frostfangs"):rules.Str("team2","Emberbells");
                 var name=actors[i].Str("name").Trim();
                 if(name.Length==0)return i==0?"Blue":"Red";
                 return name[..Math.Min(9,name.Length)];
@@ -189,7 +200,7 @@ public sealed partial class MainWindow
             if(!n.Bool("done"))return;
             Show("Results");Cursor=Cursors.Arrow;
             int win=n.Int("winner");
-            SetCaption("result",win<0?"Draw":solo||mode=="duel"?actors[win].Str("name")+" wins!":win==0?"Frostfangs win!":"Emberbells win!");
+            SetCaption("result",win<0?"Draw":solo||mode=="duel"?actors[win].Str("name")+" wins!":Side(win)+" win!");
             SetCaption("final",blue+"   ·   "+red);
             int hits=p.Int("score"),shots=p.Int("throws");
             SetCaption("stats",$"{hits} hits  ·  {shots} throws  ·  {hits*100/Math.Max(1,shots)}% accuracy\n{p.Int("frozen")} freezes  ·  {p.Int("thaws")} rescues\nLongest hit  {p.Num("best"):0.0} tiles");

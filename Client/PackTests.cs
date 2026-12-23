@@ -17,6 +17,19 @@ internal static class PackTests
             var signature=key.SignData(payload,HashAlgorithmName.SHA256,RSASignaturePadding.Pss);
             return JsonSerializer.SerializeToUtf8Bytes(new{payload,signature});
         }
+        // Signed override descriptors must agree with ActorArchive's 48 MiB limit.
+        void VerifySize(string name,long bytes,bool accepted){
+            var hash=new string('A',64);
+            var f=new PackFile(name,hash,bytes,Enumerable.Repeat(hash,(int)((bytes+8388607)/8388608)).ToArray());
+            bool ok;
+            try{WindowsCatalog.Verify(Sign(1,[f]),pem,build);ok=true;}
+            catch(InvalidDataException){ok=false;}
+            check(ok==accepted,$"Pack descriptor {name} {bytes}");
+        }
+        VerifySize("enemies.irlpak",42233226,true);
+        VerifySize("enemies.irlpak",48L*1048576,true);
+        VerifySize("enemies.irlpak",48L*1048576+1,false);
+        VerifySize("inventory.irlpak",32L*1048576+1,false);
         var parts=new Dictionary<string,byte[]>();
         PackFile Pack(string name,byte[] data)
         {

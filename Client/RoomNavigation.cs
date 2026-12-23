@@ -7,13 +7,13 @@ namespace IRLMMO.Desktop;
 
 public sealed partial class MainWindow
 {
-    internal static bool CanEnterHall(JsonNode? data,string character){
+    internal static bool CanEnterHall(JsonNode? data,string character,bool temporary=false){
         var guild=data.At("guild");var progress=guild.At("progression");
         var member=guild.Rows("members").FirstOrDefault(m=>m.Str("characterId").Equals(character,StringComparison.OrdinalIgnoreCase));
         var housing=progress.Rows("features").FirstOrDefault(f=>f.Str("key")=="guild.feature.housing.v1");
         return !string.IsNullOrWhiteSpace(character)&&guild.Str("guildId")!=""&&guild.Str("status")=="active"&&
-            member.Str("role").ToLowerInvariant() is "owner" or "officer" or "member"&&progress.Int("level")>=12&&
-            (housing==null||housing.Bool("isUnlocked")&&progress.Int("level")>=housing.Int("unlockLevel"));
+            member.Str("role").ToLowerInvariant() is "owner" or "officer" or "member"&&(temporary||progress.Int("level")>=12&&
+            (housing==null||housing.Bool("isUnlocked")&&progress.Int("level")>=housing.Int("unlockLevel")));
     }
     (string,string,Action)[] RoomMenu(IndoorView view){
         if(run is {} current){
@@ -47,6 +47,7 @@ public sealed partial class MainWindow
         }
         if(!view.Ready)return [("Leave "+view.Place,"hud_gui_location",()=>_=TravelRoom(false))];
         if(view.Cottage)return CottageMenu(view);
+        if(view.Hall&&view.Editing)return DecorationMenu(view);
         var door=view.Scene!.Nearest(view.Local.Location);
         int max=view.Roster.Int("maximumOccupants");
         string occupants=max>0?$"Occupants {view.Roster.Int("currentOccupants",view.Roster.Rows("occupants").Count())}/{max}":"Occupants";
@@ -58,7 +59,11 @@ public sealed partial class MainWindow
             }),
             (occupants,"hud_gui_social",()=>ShowOccupants(view)),
             (RoomVoiceLabel(view),"hud_gui_party",()=>OpenRoomVoice(view))];
-        if(view.Hall)choices.Add(("View Furnishings","hud_gui_home",()=>ShowOccupants(view,true)));
+        if(view.Hall&&view.Local.Zone=="front_yard")choices.Add(("Courtyard star","icon_frostlight_bell",()=>view.StarOpen?.Invoke()));
+        if(view.Hall){
+            if(view.CanDecorate)choices.Add(("Edit Mode","hud_gui_home",()=>_=BeginDecoration(view)));
+            else choices.Add(("View Furnishings","hud_gui_home",()=>ShowOccupants(view,true)));
+        }
         return choices.ToArray();
     }
     void ShowOccupants(IndoorView view,bool furniture=false,int page=0){

@@ -63,6 +63,9 @@ internal sealed partial class IndoorView
     internal bool Cottage=>Local.Cottage;
     internal bool Tavern=>Local.PlanKey==IndoorScene.Plan;
     internal bool Owner=>Cottage&&Local.Role=="owner";
+    internal bool HallManager;
+    internal long AccessDue;
+    internal bool CanDecorate=>Owner||Hall&&HallManager;
     internal string Place=>Scene?.Dungeon?.Name??(Cottage?(Owner?"Home":"Visiting"):(Hall?"Guild Hall":"Tavern"));
     internal Dictionary<string,IndoorScene> Rooms=new();
     internal JsonNode? Roster,Furnishings,Services;
@@ -111,6 +114,7 @@ internal sealed partial class IndoorView
         return best;
     }
     internal void RoomClick(Point p){
+        if(Hall&&Local.Zone=="front_yard"&&!Editing&&StarBox.Contains(p)){StarOpen?.Invoke();return;}
         if(Scene?.Dungeon is {Expanded:false}){
             var logical=Scene.FromDisplay(p);
             if(DungeonHit(logical,dungeonTargets) is {} target){SelectDungeon?.Invoke(target);return;}
@@ -162,6 +166,7 @@ internal sealed partial class IndoorView
             if(services.Find(n=>n.Str("furnishingId")==item.Id) is {} service)serviceTargets.Add((rect,service));
         }
         if(drawDraft)DrawDecoration(dc,room,camera);
+        if(Hall && Local.Zone=="front_yard" && !Editing)DrawStar(dc,project,scale);
         foreach(var service in services){
             var p=project(IndoorMovement.Position(service));
             if(Cottage&&service.Str("furnishingId")==""&&catalog.Art(service.Str("assetKey")) is {} art){

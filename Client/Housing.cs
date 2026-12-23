@@ -12,7 +12,7 @@ public sealed partial class MainWindow
     bool viewingHousing=>housingBusy||panels.ContainsKey("Housing")||indoor?.Editing==true;
     void ResetHousing(){
         if(panels.ContainsKey("Housing")){CloseTradePrompt();ClosePanel("Housing");}
-        if(indoor is {Cottage:true} view)view.ClearEdit();
+        if(indoor is {} view&&(view.Cottage||view.Hall))view.ClearEdit();
         housingBusy=false;
     }
     void HousingPanel(string id,string title,StackPanel rows,WindowForm? form=null){

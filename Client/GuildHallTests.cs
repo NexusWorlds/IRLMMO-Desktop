@@ -7,6 +7,10 @@ namespace IRLMMO.Desktop;
 public sealed partial class MainWindow
 {
     static void CheckHallContracts(Action<bool,string> check){
+        var stale=JsonNode.Parse("""{"characterId":"abc","connectionState":"offline"}""")!;
+        check(RosterPresence(stale,"ABC")=="Online"&&RosterPresence(stale,"def")=="Offline","Self presence in a private room does not change another character");
+        stale["connectionState"]="hidden";
+        check(RosterPresence(stale,"abc")=="Live status hidden","Guild privacy status preserved");
         var rooms=HallSnapshot().Rows("zones").Select(z=>new IndoorScene(z)).ToDictionary(z=>z.Zone);
         foreach(var room in rooms.Values){
             foreach(var (width,height) in new[]{(960,600),(1440,900),(1920,1080),(3440,1440)}){
@@ -85,7 +89,33 @@ public sealed partial class MainWindow
             if(view.DrawnPets!=1)throw new InvalidOperationException("Guild companion missing in "+view.Local.Zone);
             if(view.ActualWidth!=root.ActualWidth||view.ActualHeight!=root.ActualHeight)throw new InvalidOperationException("Guild Hall viewport is clipped.");
         }
-        Capture();await CheckRoomFormation(view,"hall-party-four",render);
+        Capture();
+        var arrival=view.Local.Location;
+        view.Local.Location=view.Local.Server=new(500,-350);
+        if(view.CanDecorate||RoomMenu(view).Any(x=>x.Item1=="Edit Mode")||!RoomMenu(view).Any(x=>x.Item1=="View Furnishings"))
+            throw new InvalidOperationException("Member or temporary courtyard exposed editing.");
+        view.HallManager=true;
+        if(view.Owner||!view.CanDecorate||!RoomMenu(view).Any(x=>x.Item1=="Edit Mode")||RoomMenu(view).Any(x=>x.Item1=="Housing Management"))
+            throw new InvalidOperationException("Hall permission did not enable only decoration.");
+        ActivateHudButton("location");
+        render("smoke-hall-manager.png",1440,900);
+        CloseHudMenu(false);
+        RoomMenu(view).Single(x=>x.Item1=="Edit Mode").Item3();
+        if(!view.Editing||RoomMenu(view).Any(x=>x.Item1=="Courtyard star"))throw new InvalidOperationException("Edit action did not take the preview lease.");
+        render("smoke-hall-edit.png",1440,900);
+        RoomMenu(view).Single(x=>x.Item1=="Finish Editing").Item3();
+        if(view.Editing||!RoomMenu(view).Any(x=>x.Item1=="Courtyard star"))throw new InvalidOperationException("Finish editing did not restore courtyard actions.");
+        view.HallManager=false;
+        foreach(var (stage,label) in new[]{(0,"Fresh courtyard"),(1,"Snow mound"),(2,"Sapling preview"),(3,"Reinforced body"),(4,"Scarf and face"),(6,"Heart glowing"),(7,"Guardian awakened")}){
+            view.ProjectState=new JsonObject{["active"]=true,["stage"]=stage,["caption"]=stage==0?"Snow mound":label,["trophies"]=stage==0?new JsonArray():new JsonArray(new JsonObject{["spot"]=1})};
+            if(stage==2)view.ProjectState["art"]="item.home.furniture.frostlight_sapling";
+            view.InvalidateVisual();render($"smoke-hall-snow-{stage}.png",1440,900);
+            if(view.StarBox.IsEmpty||!view.StarBox.IntersectsWith(new Rect(0,0,1440,900))||FurnitureArt.Image("item.home.furniture.frostlight_snowman")==null)
+                throw new InvalidOperationException("Courtyard construction or trophy art missing at stage "+stage);
+        }
+        view.ProjectState=null;
+        view.Local.Location=view.Local.Server=arrival;
+        await CheckRoomFormation(view,"hall-party-four",render);
         foreach(string target in new[]{"interior","commons","gallery","sun","gallery","moon","gallery","commons","interior","treasury","interior","front_yard"}){
             var door=view.Scene!.Doors.Single(d=>d.Target==target);
             if(!view.Scene!.Allowed(door.Anchor))throw new InvalidOperationException("Unreachable door "+door.Key);

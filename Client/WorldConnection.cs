@@ -47,6 +47,37 @@ internal sealed class WorldConnection(GameApi api, string characterId) : IAsyncD
         MovementBlock="Checking server world state…";
     }
     public bool Connected => hub?.State == HubConnectionState.Connected;
+    internal static IHubConnectionBuilder PresenceBuilder(GameApi api) =>
+        new HubConnectionBuilder().WithUrl(api.Resolve("/realtime/presence"), api.ConfigureHub);
+
+    // PresenceHub registers the selected character on connect. Never enter the
+    // overworld, transition the joystick or send room coordinates on this hub.
+    internal static async Task KeepIndoorPresenceAsync(Func<HubConnection> connect, CancellationToken ct)
+    {
+        int retrySeconds = 2;
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await using var presence = connect();
+                var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                presence.Closed += _ => { closed.TrySetResult(); return Task.CompletedTask; };
+                await presence.StartAsync(ct);
+                retrySeconds = 2;
+                await closed.Task.WaitAsync(ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch (Exception ex)
+            {
+                // The home channel owns gameplay and can stay healthy during a presence outage.
+                System.Diagnostics.Trace.WriteLine($"Indoor presence unavailable ({ex.GetType().Name}).");
+            }
+            try { await Task.Delay(TimeSpan.FromSeconds(retrySeconds), ct); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            retrySeconds = Math.Min(30, retrySeconds * 2);
+        }
+    }
+
     public async Task<Movement> EnterAsync(CancellationToken ct,JsonNode homeResponse)
     {
         var home = homeResponse.At("home");
@@ -60,7 +91,7 @@ internal sealed class WorldConnection(GameApi api, string characterId) : IAsyncD
         if(villageSnapshot.At("activeMovement") is JsonObject active)
             ResumedVillage=new VillageWalk(Village??throw new InvalidOperationException("Village map unavailable."),active,characterId);
         }
-        hub = new HubConnectionBuilder().WithUrl(api.Resolve("/realtime/presence"), api.ConfigureHub).Build();
+        hub = PresenceBuilder(api).Build();
         foreach(var eventName in new[]{"NearbyStateUpdated","PlayerAppeared","PlayerDisappeared"})
         {
             var name=eventName;

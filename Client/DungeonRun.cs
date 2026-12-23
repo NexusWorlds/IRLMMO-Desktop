@@ -428,7 +428,7 @@ public sealed partial class MainWindow
             }
             if(spawn.Int("kind")==1){Converse(id,null,true,null);return;}
             var assist=spawn.Bool("adventureAssist");
-            host.TradeQuestion("ui1313",()=>Command(assist?"assist":"engage",id),$"{spawn.Str("name")} · Level {spawn.Int("level")}","",doc:"AdventurePrompts.editor.json",positive:assist?"Assist":null);
+            host.TradeQuestion("ui1313",()=>Command(assist?"assist":"engage",id),$"{spawn.Str("name")} · Level {spawn.Int("level")}",spawn.Str("eventDetail"),doc:"AdventurePrompts.editor.json",positive:assist?"Assist":null);
         }
         internal void Shop(WorldActor actor,string choice){
             if(!Current||leaving||InHarvest||fighting||host.CombatOwnsInput||priority!=null||
@@ -438,12 +438,12 @@ public sealed partial class MainWindow
             Command("talk",actor.Id,choice);
         }
         bool landing;
+        string marshalSpawn="";
         internal void Converse(string id,string? choice,bool first,string? objective){
             if(priority!=null||leaving||!Current)return;
             if(!Map.Objects.Any(o=>o.Str("id")==id&&o.Int("kind")==1))return;
             if(choice?.StartsWith("snow:",StringComparison.Ordinal)==true){
-                if(test||!Map.FestivalVillage||!dialogueOpen||host.npcTarget?.Id!=id||!host.panels.ContainsKey("NPC")||
-                    !Map.Objects.Any(o=>o.Str("id")==id&&o.Str("contentId")==MarshalId))return;
+                if(test||marshalSpawn!=id||!dialogueOpen||host.npcTarget?.Id!=id||!host.panels.ContainsKey("NPC"))return;
                 landing=false;Command("talk",id,choice);return;
             }
             if(choice?.StartsWith("winter:",StringComparison.Ordinal)==true){landing=true;Command("talk",id,choice);return;}
@@ -468,9 +468,13 @@ public sealed partial class MainWindow
             }
             var npc=Map.Objects.Single(n=>n.Str("id")==id);
             var record=Map.Content[npc.Str("contentId")];
-            bool marshal=!test&&Map.FestivalVillage&&record.Str("id")==MarshalId;
+            var service=state.At("arenaService");
+            bool configured=!test&&service!=null&&service.Str("spawn")==id&&service.Str("npc")==record.Str("id");
+            bool marshal=configured||(!test&&!state.Bool("arenaCatalogue")&&Map.FestivalVillage&&record.Str("id")==MarshalId);
+            bool guideChoice=choice.StartsWith("snow:",StringComparison.Ordinal);
+            if(!guideChoice)marshalSpawn=marshal?id:"";
             if(choice.StartsWith("snow:",StringComparison.Ordinal)&&
-               (!marshal||!dialogueOpen||host.npcTarget?.Id!=id||!host.panels.ContainsKey("NPC")))return;
+               (marshalSpawn!=id||!dialogueOpen||host.npcTarget?.Id!=id||!host.panels.ContainsKey("NPC")))return;
             var q=state.At("quest");
             bool accepted=state.Bool("questAccepted"),done=state.Bool("questTurnedIn"),ready=accepted&&!done&&q.Int("progress")>=q.Int("required");
             if(!host.panels.ContainsKey("NPC"))host.OpenPanel("NPC");
@@ -498,20 +502,32 @@ public sealed partial class MainWindow
                 response["isLanding"]=true;
                 host.nextGoldRefresh=DateTime.MinValue;
             }
-            if(marshal){
+            if(configured&&first&&!guideChoice){
+                var options=response["choices"] as JsonArray;
+                if(options==null)response["choices"]=options=new JsonArray();
+                options.Add(new JsonObject{["id"]="snow:welcome",["label"]=service.Str("title")});
+            }
+            else if(guideChoice||marshal&&!configured){
                 host.npcObjective=null;
-                string key=!state.Bool("arenaAvailable")||waiting||state.Bool("completed")?"closed":
+                string key=!marshal||!state.Bool("arenaAvailable")||waiting||state.Bool("completed")?"closed":
                     choice.Length==0?"landing":choice;
                 var page=Guide.Value.At(key);
                 if(key=="snow:queue"&&page.Bool("openQueue")){
                     host.ClosePanel("NPC");
                     dialogueOpen=false;
-                    host.OpenArena();
+                    host.OpenArena(state.At("arenaModes")?.AsArray().Select(x=>x!.GetValue<string>()).ToHashSet(),state.Str("arenaTitle"),configured?service.Str("id"):"",id);
                     return;
                 }
                 response=new JsonObject{
                     ["isLanding"]=choice.Length==0,["dialogueId"]=key,
-                    ["speakerText"]=page.Str("text",greeting),["choices"]=page.At("choices")?.DeepClone()
+                    ["speakerText"]=key switch {
+                        "snow:welcome" when configured=>"Welcome to "+service.Str("title")+"! Want a quick lesson, or shall we find you a match?",
+                        "snow:modes" when configured=>service.Bool("exhibition")
+                            ?"Choose an available match in the lobby. Exhibition games award no tokens."
+                            :"Choose an available match in the lobby. Earn Frostlight tokens by participating. Practice awards no tokens.",
+                        "closed" when state.Bool("arenaCatalogue")=>"This arena is closed. Speak to the marshal again later.",
+                        _=>page.Str("text",greeting)
+                    },["choices"]=page.At("choices")?.DeepClone()
                 };
             }
             host.RenderNpcTalk(response);

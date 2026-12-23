@@ -71,6 +71,7 @@ internal sealed partial class IndoorScene
         if(d.Item.Str("furnitureScope")=="home"&&Hall)return "Personal home only.";
         if(eligibility is not ("" or "indoor_or_outdoor")&&eligibility!=(Zone=="front_yard"?"outdoor":"indoor"))return "For "+eligibility+" use only.";
         var b=d.Footprint;
+        if(Hall&&Zone=="front_yard"&&GuildStar.Hits(b,d.Shift.Delta))return "Keep the courtyard star clear for events.";
         if(d.Wall&&(FindMount(d,CenterOf(d)-d.Shift.Delta) is not {} mount||d.Angle!=mount.Angle||d.Position!=new Point(mount.X,mount.Y)))
             return "Drag to a clear wall section.";
         if(d.Shift.Attached&&(!d.Rules.Attach||!Tables().Any(t=>t.Id==d.Shift.ParentFurnishingId)))return "Missing supporting furniture.";
@@ -222,10 +223,16 @@ internal sealed partial class IndoorView
     static void DrawPlacementGrid(DrawingContext dc,IndoorScene scene,IndoorScene.Projection camera){
         var minor=new Pen(new SolidColorBrush(Color.FromArgb(52,244,222,176)),1);
         var major=new Pen(new SolidColorBrush(Color.FromArgb(105,244,222,176)),1);
+        bool star=scene.Hall&&scene.Zone=="front_yard";
+        if(star){
+            var p=camera.Screen(new(0,85));double radius=(camera.Screen(new(535,85))-p).Length;
+            dc.PushClip(new CombinedGeometry(GeometryCombineMode.Exclude,new RectangleGeometry(new Rect(-100000,-100000,200000,200000)),new EllipseGeometry(p,radius,radius)));
+        }
         foreach(var r in scene.EditRegions){
             for(double x=Math.Ceiling(r.Left/50)*50;x<=r.Right;x+=50)dc.DrawLine(x%100==0?major:minor,camera.Screen(new(x,r.Top)),camera.Screen(new(x,r.Bottom)));
             for(double y=Math.Ceiling(r.Top/50)*50;y<=r.Bottom;y+=50)dc.DrawLine(y%100==0?major:minor,camera.Screen(new(r.Left,y)),camera.Screen(new(r.Right,y)));
         }
+        if(star)dc.Pop();
     }
     void DrawDecoration(DrawingContext dc,IndoorScene scene,IndoorScene.Projection camera){
         if(Draft is not {} d)return;
@@ -270,7 +277,7 @@ public sealed partial class MainWindow
         }catch{if(!ct.IsCancellationRequested)RefreshFurniture(view);}
     }
     internal static JsonNode? FromBackpack(IndoorView view,JsonNode item){
-        if(!view.Owner||!view.Editing||!CanMoveItem(item)||item.Int("quantity")<=item.Int("reservedQuantity")||item.Str("inventoryItemId")=="")return null;
+        if(!view.CanDecorate||!view.Editing||!CanMoveItem(item)||item.Int("quantity")<=item.Int("reservedQuantity")||item.Str("inventoryItemId")=="")return null;
         return view.Furnishings.Rows("furnishings").FirstOrDefault(n=>n.Bool("isInventoryBacked")&&!n.Bool("isPermanentFixture")&&
             n.Str("inventoryItemId").Equals(item.Str("inventoryItemId"),StringComparison.OrdinalIgnoreCase)&&view.Placement(n)==null);
     }
@@ -323,7 +330,7 @@ public sealed partial class MainWindow
         foreach(string name in new[]{"RequestFurnishings","RequestServices"})_=RequestRoom(view,hub,name,worldLifetime.Token);
     }
     async Task BeginDecoration(IndoorView view,bool staged=false){
-        if(!view.Owner||view!=indoor||view.Editing||!view.Ready||changingFloor||changingRoom||housingBusy||worldLifetime==null)return;
+        if(!view.CanDecorate||view!=indoor||view.Editing||!view.Ready||changingFloor||changingRoom||housingBusy||worldLifetime==null)return;
         var ct=worldLifetime.Token;var hub=homeHub;
         if(view.Furnishings==null){RefreshFurniture(view);ShowInteractionNotice("Waiting for furnishings.");return;}
         housingBusy=true;held.Clear();
@@ -336,7 +343,7 @@ public sealed partial class MainWindow
                 if(lease.Str("leaseToken")=="")throw new InvalidOperationException();
                 view.Lease=lease.Str("leaseToken");renewEditAt=Renewal(lease);
             }
-            ClosePanel("Housing");view.EditCenter=view.Local.DisplayLocation;
+            ClosePanel("Housing");view.EditCenter=view.Local.DisplayLocation;view.InvalidateVisual();
             if(staged)FurnitureList(view,true);
             else ShowInteractionNotice("Drag to move and save. Use arrows for fine placement when available. Enter saves.");
         }catch{if(!ct.IsCancellationRequested)ShowInteractionNotice("Cannot start editing. Check that no other session is editing.");}
@@ -353,7 +360,7 @@ public sealed partial class MainWindow
     }
     async Task FinishDecoration(IndoorView view){
         if(view!=indoor||housingBusy||!view.Editing)return;
-        var token=view.Lease;ResetHousing();
+        var token=view.Lease;ResetHousing();interactionNotice=null;RefreshStatus();
         if(preview||homeHub is not {} hub||worldLifetime==null)return;
         try{await hub.InvokeAsync("EndEdit",view.Local.Id,token,worldLifetime.Token);}
         catch{if(homeHub==hub)ReconnectRoom(view,hub);}
@@ -385,7 +392,7 @@ public sealed partial class MainWindow
         if(staged&&!view.Editing)HomeRow(rows,"Start Editing",()=>_=BeginDecoration(view,true),true);
         foreach(var item in (staged?Staged(view):view.Furnishings.Rows("furnishings")).OrderBy(i=>i.Str("displayName"))){
             var p=view.Placement(item);
-            if(!view.Owner&&p==null)continue;
+            if(!view.CanDecorate&&p==null)continue;
             var title=item.Str("displayName")+"   "+(p==null?item.Str("containerScope").Replace('_',' '):view.Rooms.GetValueOrDefault(p.Str("zoneKey"))?.Name);
             if(!view.Editing||p!=null&&p.Str("zoneKey")!=view.Local.Zone){HomeText(rows,title);continue;}
             var button=Button(title,()=>{view.SelectFurniture(item);ClosePanel("Housing");});
@@ -396,7 +403,7 @@ public sealed partial class MainWindow
         HousingPanel(staged?"ui278":"ui250",staged?"Housing Move Storage":"Furnishings",rows);
     }
     async Task SaveDecoration(IndoorView view,bool remove=false){
-        if(view!=indoor||housingBusy||worldLifetime==null||!view.Editing||view.Draft is not {} d||view.Scene==null)return;
+        if(view!=indoor||housingBusy||worldLifetime==null||!view.CanDecorate||!view.Editing||view.Draft is not {} d||view.Scene==null)return;
         if(!remove&&view.Scene.Reject(d,view.Furnishings) is {} error){ShowInteractionNotice(error);return;}
         if(remove&&!d.CanRemove)return;
         if(remove&&view.Scene.Furniture.Any(f=>f.Shift.ParentFurnishingId==d.Item.Str("furnishingId"))){

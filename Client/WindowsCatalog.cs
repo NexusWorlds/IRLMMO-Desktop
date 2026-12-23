@@ -35,7 +35,8 @@ internal record WindowsCatalog(string Format,string Build,long Revision,PackFile
             int limit=f.Name switch
             {
                 "media.index"=>2, "layouts.irlpak" or "combat-vfx.irlpak"=>16,
-                "avatar.irlpak" or "pets.irlpak" or "inventory.irlpak" or "enemies.irlpak"=>32,
+                "enemies.irlpak"=>48,
+                "avatar.irlpak" or "pets.irlpak" or "inventory.irlpak"=>32,
                 "music.irlpak"=>256, "world.irlpak" or "crafting.irlpak" or "interiors.irlpak" or "interface.irlpak" or "sounds.irlpak"=>128,
                 _=>0
             };

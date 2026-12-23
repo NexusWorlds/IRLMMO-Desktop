@@ -78,11 +78,13 @@ internal sealed class SeasonLayer : FrameworkElement
             InvalidateVisual();
         }
     }
+    static long courtExpiry;
+    internal static bool GuildCourt=>Environment.TickCount64<courtExpiry;
     void Reset()
     {
         if(scene!=null)apply(null);
         scene=null;
-        revision=null;
+        revision=null;courtExpiry=0;
         _=Task.Run(cache.Clear);
     }
 
@@ -106,7 +108,7 @@ internal sealed class SeasonLayer : FrameworkElement
             expires=now+offer.Lease*1000L;
             next=Math.Min(next,expires);
             if(Environment.TickCount64>=expires){ Reset();return; }
-            revision=offer;
+            revision=offer;courtExpiry=offer.GuildCourt?expires:0;
             if(scene!=loaded){ scene=loaded;apply(loaded); }
         }
         catch(ApiException ex) when(ex.Status==HttpStatusCode.NotFound){ if(!token.IsCancellationRequested)Reset(); }

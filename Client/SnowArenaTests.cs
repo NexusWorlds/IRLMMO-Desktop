@@ -20,6 +20,10 @@ public sealed partial class MainWindow
             Capture("arenaLobby");
             if(ui!.Elements["arena_teams"] is not System.Windows.Controls.Button||!ui.Actions.ContainsKey("ui.practice"))throw new Exception("Missing queue action");
             if(ui.Elements["arena_duel"] is not System.Windows.Controls.Button || !ui.Actions.ContainsKey("ui.duel"))throw new Exception("Missing duel action");
+            ArenaTitle="Snowcap Ridge";Allowed=["teams","solo"];Show("Lobby");Capture("arenaRestricted");
+            if(ui.Actions.ContainsKey("ui.duel")||!labels.ContainsKey("line")||labels["title"]!=ArenaTitle||ui.Actions.ContainsKey("ui.guild")||!ui.Actions.ContainsKey("ui.teams")||ui.Elements.ContainsKey("arena_practice"))
+                throw new Exception("Restricted arena modes");
+            ArenaTitle="";Allowed=null;Show("Lobby");
             SetCaption("line","Queued · teams · 4 ready. Back cancels.");Capture("arenaWaiting");
             var rules=JsonNode.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"arena-rules.test.json")))!;
             var walls=string.Concat(rules!["rows"]!.AsArray().Select(r=>r!.GetValue<string>())).Select((c,i)=>(c,i))
@@ -48,6 +52,15 @@ public sealed partial class MainWindow
                 throw new Exception("Arena tile and pickup projection must use phone scale");
             if(!labels["tip"].Contains("Collecting")||labels["clock"]!="2:16")throw new Exception("Pickup and timer");
             if(ui!.Elements["arena_clock"].Visibility!=Visibility.Hidden)throw new Exception("Visible board repeated in HUD");
+            this.rules!["team1"]="Elks";
+            foreach(var o in terrain.Objects.Where(o=>o.Str("arenaRole")=="blue"))o["arenaRole"]="blueScore";
+            foreach(var o in terrain.Objects.Where(o=>o.Str("arenaRole")=="red"))o["arenaRole"]="redName";
+            Update(data);Capture("arenaSplit");
+            if(labels["blue"]!="Elks  12"||ui.Elements["arena_blue"].Visibility!=Visibility.Visible)
+                throw new Exception("Partial signs must leave the HUD visible");
+            this.rules.AsObject().Remove("team1");
+            foreach(var o in terrain.Objects.Where(o=>o.Str("arenaRole")=="blueScore"))o["arenaRole"]="blue";
+            foreach(var o in terrain.Objects.Where(o=>o.Str("arenaRole")=="redName"))o["arenaRole"]="red";
             data["players"]![0]!["x"]=16.0;data["players"]![0]!["y"]=12.0;
             data["piles"]=JsonNode.Parse("""[{"x":14.5,"y":12.5,"id":12},{"x":17.5,"y":12.5,"id":13}]""");
             data["players"]![0]!["x"]=15.85;

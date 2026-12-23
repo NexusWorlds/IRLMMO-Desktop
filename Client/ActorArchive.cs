@@ -3,6 +3,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace IRLMMO.Desktop;
 
@@ -13,8 +15,8 @@ internal sealed class ActorArchive
     private readonly Dictionary<string,(int offset,int size,int length)> entries = new();
     private static readonly WindowsPacks.Resource<ActorArchive> pets = new(packs => Load(packs,"pets",240));
 
-    private static readonly WindowsPacks.Resource<ActorArchive> enemies = new(packs => Load(packs,"enemies",828));
-    private static readonly WindowsPacks.Resource<ActorArchive> inventory = new(packs => Load(packs,"inventory",484));
+    private static readonly WindowsPacks.Resource<ActorArchive> enemies = new(packs => Load(packs,"enemies",903));
+    private static readonly WindowsPacks.Resource<ActorArchive> inventory = new(packs => Load(packs,"inventory",489));
 
     internal static string Pin(string name,WindowsPacks? packs)
     {
@@ -33,7 +35,7 @@ internal sealed class ActorArchive
     {
         var path = packs?.Resolve(name+".irlpak") ?? WindowsPacks.Original(name+".irlpak");
         using var file=File.OpenRead(path);
-        if(file.Length is <12 or >33554432) throw new InvalidDataException("Actor pack length");
+        if(file.Length is <12 or >50331648) throw new InvalidDataException("Actor pack length");
         var buffer=new byte[(int)file.Length];
         file.ReadExactly(buffer);
         return new ActorArchive(buffer,packs?.Hash(name+".irlpak")?.ToLowerInvariant() ?? OriginalPin(name),count);
@@ -160,15 +162,31 @@ internal sealed class ActorArchive
                 }
             }
         }
-        check(enemyCount==173 && bossCount==15 && enemyKeys.Count==828,"Enemy and boss archives resolve all unique animation grids");
+        check(enemyCount==188 && bossCount==30 && enemyKeys.Count==903,"Enemy and boss archives resolve all unique animation grids");
         var icons=inventory.Value;
         foreach(var entry in icons.entries.Values) {
             using var image=icons.Read(entry);
             var bitmap=UiCatalog.Decode(image);
             if(bitmap.PixelWidth<=0 || bitmap.PixelHeight<=0)throw new InvalidDataException("Invalid inventory image");
         }
-        check(icons.entries.Count==484,"All packed inventory images decode");
+        check(icons.entries.Count==489,"All packed inventory images decode");
         var catalogUi=new UiCatalog();
+        static byte[] Pixels(BitmapSource source){
+            var bitmap=new FormatConvertedBitmap(source,PixelFormats.Bgra32,null,0);
+            var pixels=new byte[bitmap.PixelHeight*bitmap.PixelWidth*4];
+            bitmap.CopyPixels(pixels,bitmap.PixelWidth*4,0);
+            return pixels;
+        }
+        string[] parts=["snow","frame","scarf","hat","heart"];
+        for(int i=0;i<parts.Length;i++){
+            var key="inventory.frostlight."+parts[i];
+            const string file="Projects.editor.json";
+            var node=catalogUi.Node(file,"guildProject_icon"+i);
+            var item=catalogUi.Art(key);
+            var menu=catalogUi.Image(file,node.Str("art"));
+            check(item!=null&&menu!=null&&item.PixelWidth==menu.PixelWidth&&item.PixelHeight==menu.PixelHeight&&
+                Pixels(item).SequenceEqual(Pixels(menu)),"Inventory matches guild project artwork: "+key);
+        }
         foreach(var key in new[]{"inventory.frostlight.lights","inventory.frostlight.bell_wreath","inventory.frostlight.garland","inventory.frostlight.stockings",
             "inventory.material.herb.wild","companion.pet.bat","icon_inventory_fallback_material",
             "equipment.armor.offhand.shield.warrior_initiate","home_furniture_wardrobe_v1","pack_scroll_magic1_b4a46f18ea2eaeb0"})

@@ -169,6 +169,17 @@ public sealed partial class MainWindow
                         capture("frostlight-recipes");Click(Action("craft.row.0"));root.UpdateLayout();
                         CraftCheck(Contains("Frostlight Lights")&&Action("craft.start").IsEnabled,"light recipe");
                         capture("frostlight-batch");Click(Action("craft.back"));
+                        seasonal["recipeDefinitionId"]="recipe.season.frostlight.heart.v1";
+                        seasonal["name"]="Frostlight Heart";
+                        seasonal["description"]="Craft a tradeable guild construction part.";
+                        goods["itemName"]="Frostlight Heart";goods["itemDefinitionId"]="frostlight_heart";
+                        goods["iconKey"]="inventory.frostlight.heart";
+                        seasonal["ingredients"]![1]!["quantityPerCraft"]=1;
+                        await crafting.Load();root.UpdateLayout();
+                        CraftCheck(Contains("Frostlight Heart"),"snowman recipe");
+                        capture("snowman-recipes");Click(Action("craft.row.0"));root.UpdateLayout();
+                        CraftCheck(Contains("Frostlight Heart")&&Action("craft.start").IsEnabled,"heart recipe");
+                        capture("snowman-batch");Click(Action("craft.back"));
                     }
                     data["recipes"]!.AsArray().RemoveAt(3);
                     await crafting!.Load();root.UpdateLayout();

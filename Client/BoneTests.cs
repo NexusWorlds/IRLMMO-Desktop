@@ -7,6 +7,17 @@ using System.Windows.Controls.Primitives;
 
 namespace IRLMMO.Desktop;
 
+internal sealed partial class CombatView
+{
+    internal EnemyDeath? TestDeath(string id)=>enemyDeaths.GetValueOrDefault(id);
+    internal void FinishTestDeath(string id){
+        var entry=enemyDeaths[id];
+        enemyDeaths[id]=entry with {Started=Environment.TickCount64-entry.Delay};
+        foreach(var sprite in actors.OfType<CreatureBattleSprite>())sprite.InvalidateVisual();
+        UpdateLayout();
+    }
+    internal int TestTombstones=>actors.OfType<CreatureBattleSprite>().Count(s=>s.ShowingTombstone);
+}
 public sealed partial class MainWindow
 {
     async Task CheckBones(Action<string,int,int> render,Func<DependencyObject,IEnumerable<DependencyObject>> descendants){
@@ -119,7 +130,28 @@ public sealed partial class MainWindow
             session.AnimatePhase(session.ObservedAt+1300);Capture("transition");session.ClearPhase();worldFeedback?.Stop();
             Capture("graves");
             await Engage();Check(combatSnapshot.Rows("participants").Count(p=>p.Str("team")=="enemies")==2,"guardians");
-            Capture("guardians");await StopCombatAsync();
+            Capture("guardians");
+            var pair=combatSnapshot!.DeepClone();
+            var minion=pair.Rows("participants").Single(p=>p.Str("participantId")=="guard2");
+            var pairView=combatView!;
+            var liveHealth=minion.Num("currentHealth");
+            void RefreshPair(){pairView.Update(pair,"guard2","","",true,false);LayoutMerc();}
+            minion["state"]="incapacitated";minion["currentHealth"]=0;
+            RefreshPair();
+            var initial=pairView.TestDeath("guard2");
+            Check(initial is {Delay:>=430}&&pairView.TestTombstones==0&&CombatTiming.SelectedEnemy(pair,"guard2")!=minion,"death precedes RIP and excludes targeting");
+            RefreshPair();Check(pairView.TestDeath("guard2")==initial,"poll preserves death clock");
+            pairView.FinishTestDeath("guard2");Capture("tombstone");
+            Check(pairView.TestTombstones==1,"ordinary minion replaced by RIP");
+            var extra=minion.DeepClone();extra["participantId"]="guard3";extra["state"]="ready";extra["currentHealth"]=liveHealth;
+            pair["participants"]!.AsArray().Add(extra);RefreshPair();Capture("reinforced");
+            Check(pairView.TestTombstones==1,"reinforcements preserve the marker");
+            minion["state"]="ready";minion["currentHealth"]=liveHealth;RefreshPair();Capture("revived");
+            Check(pairView.TestTombstones==0&&pairView.TestDeath("guard2")==null&&CombatTiming.SelectedEnemy(pair,"guard2")==minion,"revived minion selectable again");
+            minion["state"]="incapacitated";minion["currentHealth"]=0;RefreshPair();
+            pair["participants"]!.AsArray().Remove(minion);RefreshPair();
+            Check(pairView.TestDeath("guard2")==null,"removed actors cannot leave markers");
+            await StopCombatAsync();
             spent=true;await session.Poll();
             Check(Count()==4&&EventMarkers.State(view.FieldEvents.Single()).First().EndsWith("Broken"),"spent grave");
             Capture("spent");
@@ -160,7 +192,9 @@ public sealed partial class MainWindow
             }
             Update();Check(await cv.PrimeTestActorsAsync()&&cv.Protection(bossId)=="BONE WARD \u00b7 50% REDUCTION","two protectors");
             Capture("ward");
-            guards[0]["currentHealth"]=0;Update();
+            guards[0]["currentHealth"]=0;guards[0]["state"]="incapacitated";Update();
+            cv.FinishTestDeath(guards[0].Str("participantId"));
+            Check(cv.GraveCount==2&&cv.TestTombstones==0,"authored grave suppresses ordinary RIP");
             Check(cv.Protection(bossId).Contains("25%")&&CombatTiming.SelectedEnemy(battle,"enemy_top")!=guards[0],"one protector");
             Capture("weakened");
             guards[1]["state"]="incapacitated";Update();Check(cv.Protection(bossId)=="","ward drops");

@@ -8,13 +8,13 @@ using System.Windows.Media.Imaging;
 
 namespace IRLMMO.Desktop;
 
-internal sealed record SeasonOffer(string Id,string Hash,long Bytes,int Lease)
+internal sealed record SeasonOffer(string Id,string Hash,long Bytes,int Lease,bool GuildCourt=false)
 {
     internal static SeasonOffer? Parse(JsonNode reply)
     {
         if(reply is not JsonObject obj || !obj.ContainsKey("active"))throw new InvalidDataException();
         if(reply["active"] is not {} active)return null;
-        var offer=new SeasonOffer(active.Str("id"),active.Str("sha256"),active.Long("bytes"),active.Int("leaseSeconds"));
+        var offer=new SeasonOffer(active.Str("id"),active.Str("sha256"),active.Long("bytes"),active.Int("leaseSeconds"),active.Bool("guildCourt"));
         if(!Regex.IsMatch(offer.Id,@"\A[a-z][a-z0-9_]{0,47}\z")||!Regex.IsMatch(offer.Hash,@"\A[A-F0-9]{64}\z")||
            offer.Bytes is <1 or >33554432 || offer.Lease is <1 or >600)throw new InvalidDataException();
         return offer;

@@ -16,7 +16,45 @@ internal sealed partial class DungeonMap
     internal readonly bool FestivalVillage;
     internal readonly Rect Bounds;
     internal readonly int Tile;
-    internal readonly JsonNode[] Objects;
+    internal readonly int Columns,RowsCount;
+    internal JsonNode[] Objects;
+    readonly JsonNode[] permanent;
+    JsonNode[] events=[];
+    internal void ApplyEvents(JsonNode state){
+        if(state.At("zoneEvents")==null&&(events.Length==0||state.At("defeated")==null))return;
+        foreach(var wave in events)foreach(var n in wave.Rows("actors"))Content.Remove(n.Str("contentId"));
+        events=state.Rows("zoneEvents").ToArray();
+        var actors=new List<JsonNode>();
+        foreach(var wave in events)foreach(var n in wave.Rows("actors")){
+            var id=n.Str("contentId");
+            if(!id.StartsWith("@event/")||n.At("eventRecord") is not {} record)continue;
+            Content[id]=record;
+            n["eventDetail"]=wave.Str("detail");
+            n["adventureBase"]=n.Int("level");
+            actors.Add(n);
+        }
+        Objects=actors.Count==0?permanent:[..permanent,..actors];
+    }
+    void DrawEvents(DrawingContext dc,Point origin,double size,double dpi,UiCatalog? catalog){
+        foreach(var wave in events){
+            double x=origin.X+size*wave.Int("x"),y=origin.Y+size*wave.Int("y");
+            double w=size*wave.Int("width"),h=size*wave.Int("height");
+            dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(63,141,102,201)),new Pen(new SolidColorBrush(Color.FromArgb(170,227,202,132)),2),new Point(x+w/2,y+h/2),w/2,h/2);
+            foreach(var prop in wave.Rows("props")){
+                var key=prop.Str("visualAssetKey").Replace('.','_');
+                if(key==""||catalog?.Art(key) is not {} image)continue;
+                double px=origin.X+size*(prop.Int("x")+.5),py=origin.Y+size*(prop.Int("y")+.5);
+                double width=1.15*size,height=width*image.PixelHeight/image.PixelWidth;
+                dc.PushOpacity(prop.Bool("spent")?135/255d:1);
+                dc.DrawImage(image,new Rect(px-width/2,py-height*.72,width,height));dc.Pop();
+            }
+            var title=new FormattedText(wave.Str("label"),System.Globalization.CultureInfo.InvariantCulture,FlowDirection.LeftToRight,
+                new Typeface("Segoe UI Semibold"),Math.Clamp(size*.52,11,38),Brushes.Wheat,dpi);
+            var p=new Point(x+(w-title.Width)/2,y+2);
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(224,26,22,39)),null,new Rect(p.X-8,p.Y-2,title.Width+16,title.Height+4),6,6);
+            dc.DrawText(title,p);
+        }
+    }
     readonly HashSet<string> routes=[];
     internal readonly Dictionary<string,JsonNode> Content;
     readonly Dictionary<(int,int),List<string>> blockers=[];
@@ -53,7 +91,7 @@ internal sealed partial class DungeonMap
             package["assets"]=new JsonObject{[asset.Str("file")]=Convert.ToBase64String(fixtureSheet)};
         }
         var map=new DungeonMap(package,village);
-        if(map.Bounds.Width!=map.Tile*32 || map.Bounds.Height!=map.Tile*24)throw new InvalidDataException("Invalid activity bounds.");
+        if(map.Columns is <12 or >64 || map.RowsCount is <12 or >64)throw new InvalidDataException("Invalid activity bounds.");
         return map;
     }
     internal DungeonMap(JsonNode? package,DungeonMap? village=null){
@@ -68,6 +106,7 @@ internal sealed partial class DungeonMap
         Name=map.Str("name","Dungeon");
         Tile=checked((int)Math.Round(map.Num("metersPerTile")*100,MidpointRounding.AwayFromZero));
         if(Tile<=0||map.Int("width")<=0||map.Int("height")<=0)throw new InvalidDataException("Invalid dungeon geometry.");
+        Columns=map.Int("width");RowsCount=map.Int("height");
         Bounds=new(0,-(double)map.Int("height")*Tile,(double)map.Int("width")*Tile,(double)map.Int("height")*Tile);
         
         foreach(var a in definition.Rows("assets")){
@@ -112,7 +151,7 @@ internal sealed partial class DungeonMap
             if(ground==null||Blocks(ground)&&(ground.Bool("collisionOverride")||!overlay.Bool("walkableSurface")))continue;
             if(!group.Any(n=>n.Int("layer") is >=1 and <=3&&Blocks(n)))floor.Add(group.Key);
         }
-        Objects=map.Rows("objects").ToArray();
+        Objects=permanent=map.Rows("objects").ToArray();
         foreach(var route in Objects.Where(m=>m.Int("kind")==7 && !m.At("passage").Bool("automatic") &&
                 !string.IsNullOrWhiteSpace(m.At("passage").Str("toMap"))))
             routes.Add(route.Str("id"));
@@ -139,6 +178,7 @@ internal sealed partial class DungeonMap
     internal void Draw(DrawingContext dc,IndoorScene.Projection camera,double pixelsPerUnit=1,UiCatalog? catalog=null){
         var origin=camera.Screen(default);double size=Tile*camera.Scale;
         DrawTerrain(dc,origin,size,camera.Width,camera.Height,pixelsPerUnit);
+        DrawEvents(dc,origin,size,pixelsPerUnit,catalog);
         Project.World(dc,origin,size);
         veil.Draw(dc,origin,size,camera.Width,camera.Height);
         DrawMarkers(dc,origin,size,catalog);
@@ -152,7 +192,7 @@ internal sealed partial class DungeonMap
             foreach(var s in sprites){
                 double x=origin.X+s.X*size,y=origin.Y+s.Y*size;
                 if(x+size<0||y+size<0||x>width||y>height)continue;
-                if(hp==null?!ShowTile((int)s.X,(int)s.Y,s.Wall):s.Breakable&&hp[(int)s.X+32*(int)s.Y]==0)continue;
+                if(hp==null?!ShowTile((int)s.X,(int)s.Y,s.Wall):s.Breakable&&hp[(int)s.X+Columns*(int)s.Y]==0)continue;
                 var topLeft=new Point(PixelEdge(origin.X,s.X,size,pixelsPerUnit),PixelEdge(origin.Y,s.Y,size,pixelsPerUnit));
                 var bottomRight=new Point(PixelEdge(origin.X,s.X+1,size,pixelsPerUnit),PixelEdge(origin.Y,s.Y+1,size,pixelsPerUnit));
                 tiles.DrawImage(s.Frames[elapsed/s.Period%s.Frames.Length],new Rect(topLeft,bottomRight));

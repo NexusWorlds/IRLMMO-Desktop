@@ -12,7 +12,7 @@ public sealed partial class MainWindow
         static SolidColorBrush BrushOf(int n){
             var b=new SolidColorBrush(Color.FromRgb((byte)(n>>16),(byte)(n>>8),(byte)n));b.Freeze();return b;
         }
-        static readonly int[] NoCover = new int[32*24];
+        static readonly int[] NoCover = new int[64*64];
         // A quiet static backdrop. Never feed live cover, players, ammo or projectiles into the fog.
         void Frost(DrawingContext dc,Rect sight,Point origin,double t,double dpi){
             var outside=new CombinedGeometry(GeometryCombineMode.Exclude,
@@ -55,7 +55,8 @@ public sealed partial class MainWindow
                 dc.DrawText(text,a-new Vector(text.Width/2,text.Height/2));
             }
 
-            var hp=new int[768];
+            if(terrain==null)return;
+            var hp=new int[terrain.Columns*terrain.RowsCount];
             foreach(var row in state.At("walls")!.AsArray())hp[row![0]!.GetValue<int>()]=row[1]!.GetValue<int>();
             double dpi=VisualTreeHelper.GetDpi(this).PixelsPerDip;
             var sight=Sight;
@@ -65,11 +66,12 @@ public sealed partial class MainWindow
             var visible=new HashSet<string>();
             foreach(var o in terrain.Objects){
                 var role=o.Str("arenaRole");
-                if(role is not ("blue" or "red" or "clock"))continue;
+                if(role is not ("blue" or "red" or "clock" or "blueName" or "blueScore" or "redName" or "redScore"))continue;
+                string source=role.StartsWith("blue")?"blue":role.StartsWith("red")?"red":"clock";
                 var pos=ProjectWorld(o.At("cell").Int("x"),o.At("cell").Int("y"));
                 if(sight.Contains(new Rect(pos.X,pos.Y,2*t,t)))visible.Add(role);
-                var value=labels.GetValueOrDefault(role,"");
-                var ink=role switch{"blue"=>blue,"red"=>red,_=>Brushes.Black};
+                var value=labels.GetValueOrDefault(source,"");
+                var ink=source switch{"blue"=>blue,"red"=>red,_=>Brushes.Black};
                 void Line(string line,double offset,double scale){
                     var text=new FormattedText(line,CultureInfo.CurrentCulture,FlowDirection.LeftToRight,
                         new Typeface("Segoe UI Bold"),t*scale,ink,dpi);
@@ -77,15 +79,18 @@ public sealed partial class MainWindow
                     dc.DrawGeometry(Brushes.White,new Pen(Brushes.White,.055*t),geometry);
                     dc.DrawGeometry(ink,null,geometry);
                 }
-                Line(role=="clock"?"TIME":value[..Math.Max(0,value.LastIndexOf(' '))].TrimEnd(),.43,.245);
-                Line(role=="clock"?value:value.Split(' ')[^1],.89,.44);
+                string team=role=="clock"?"TIME":value[..Math.Max(0,value.LastIndexOf(' '))].TrimEnd();
+                string score=role=="clock"?value:value.Split(' ')[^1];
+                if(role.EndsWith("Name"))Line(team,.6,.245);
+                else if(role.EndsWith("Score"))Line(score,.69,.48);
+                else {Line(team,.43,.245);Line(score,.89,.44);}
             }
             foreach(string role in new[]{"blue","red","clock"})
                 if(ui?.Elements.GetValueOrDefault("arena_"+role) is {} label)
-                    label.Visibility=visible.Contains(role)?Visibility.Hidden:Visibility.Visible;
+                    label.Visibility=(visible.Contains(role)||visible.Contains(role+"Name")&&visible.Contains(role+"Score"))?Visibility.Hidden:Visibility.Visible;
             int maxHealth=rules.Int("wallHits");
             for(int i=0;i<hp.Length;i++)if(hp[i]>0&&hp[i]<maxHealth){
-                var a=ProjectWorld(i%32+.5,i/32+.5);
+                var a=ProjectWorld(i%terrain.Columns+.5,i/terrain.Columns+.5);
                 var ink=new Pen(blue,3);
                 dc.DrawLine(ink,a-new Vector(0,t*.38),a-new Vector(.16*t,0));
                 dc.DrawLine(ink,a-new Vector(.16*t,0),a+new Vector(.08*t,.2*t));

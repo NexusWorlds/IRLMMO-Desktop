@@ -838,6 +838,19 @@ public sealed partial class MainWindow : Window
         if(!Descendants(panelHosts["Abilities"]).OfType<TextBlock>().Any(t=>t.Text.Contains("Current effective class stats")))throw new InvalidOperationException("Ability details omitted Android value basis.");ClosePanel("Abilities");
         ClosePanel("NPC");
         OpenPanel("Inventory"); Render("smoke-inventory.png", 1440, 900);
+        var supplies=panelData["Inventory"].DeepClone();
+        var supplyItems=new JsonArray();
+        string[] supplyKeys=["snow","frame","scarf","hat","heart"];
+        for(int i=0;i<supplyKeys.Length;i++){
+            var key=supplyKeys[i];
+            supplyItems.Add(new JsonObject{
+                ["itemDefinitionId"]=i==0?"frostlight_packed_snow":"frostlight_"+key,
+                ["name"]=GuildStar.Parts[i],["containerSlot"]=i,["quantity"]=i==0?12:2,
+                ["category"]="materials",["itemType"]="crafting_material",["iconKey"]="inventory.frostlight."+key});
+        }
+        supplies["entries"]=supplyItems;
+        RenderInventory(supplies);Render("smoke-snowman-inventory.png",1440,900);
+        RenderInventory(panelData["Inventory"]);
         var dragInventory=panelData["Inventory"];var dragItem=dragInventory.Rows("entries").First();int beforeGhost=root.Children.Count;
         // Use the exact production icon and overlay at two known positions.
         // Input hit-testing must remain identical over the ghost's footprint.

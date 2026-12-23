@@ -232,12 +232,12 @@ static class Program
             var sample=RandomNumberGenerator.GetBytes(8388613);
             var pieces=new[]{sample[..4194307],sample[4194307..]};
             string Sha(byte[] a)=>Convert.ToHexString(SHA256.HashData(a));
-            string MakeAndroid(long revision,bool corrupt=false,bool restore=false,bool tamper=false)
+            string MakeAndroid(long revision,bool corrupt=false,bool restore=false,bool tamper=false,long enemies=42233226)
             {
                 var path=Path.Combine(dir,Guid.NewGuid()+".zip");
                 var rows=androidNames.Select(n=>n=="world.irlpak"&&!restore?
                     new PackFile(n,Sha(sample),sample.Length,pieces.Select(Sha).ToArray()):
-                    new PackFile(n,Sha(sample),256,[])).ToArray();
+                    new PackFile(n,Sha(sample),n=="enemies.irlpak"?enemies:256,[])).ToArray();
                 var payload=JsonSerializer.SerializeToUtf8Bytes(new { format="irlmmo-android-packs-v1",build=686,revision,files=rows },Publishing.Json);
                 var signature=androidKey.SignData(payload,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
                 if(tamper)signature[0]^=1;
@@ -250,6 +250,10 @@ static class Program
                 }
                 return path;
             }
+            await win.ReviewAndroid(MakeAndroid(1,enemies:48L*1048576+1));
+            Check(!win.AndroidApply.IsEnabled&&win.Status.Text.Contains("enemies.irlpak"),"reject oversized enemy archive");
+            await win.ReviewAndroid(MakeAndroid(1,enemies:48L*1048576));
+            Check(win.AndroidApply.IsEnabled,"accept enemy archive up to 48 MiB");
             await win.ReviewAndroid(MakeAndroid(1,tamper:true));
             Check(!win.AndroidApply.IsEnabled&&win.Status.Text.Contains("signature"),"Android signature rejected");
             await win.ReviewAndroid(MakeAndroid(1,corrupt:true));

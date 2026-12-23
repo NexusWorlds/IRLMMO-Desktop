@@ -45,7 +45,7 @@ internal static class AndroidPublishing
         foreach(var f in data.Files)
         {
             int limit=f.Name switch{"media.index"=>2,"documents.irlpak"=>8,"combat-vfx.irlpak"=>16,
-                "avatar.irlpak" or "inventory.irlpak" or "pets.irlpak" or "enemies.irlpak"=>32,_=>128};
+                "enemies.irlpak"=>48, "avatar.irlpak" or "inventory.irlpak" or "pets.irlpak"=>32,_=>128};
             if(!Digest(f.Sha256)||f.Bytes<12||f.Bytes>limit*1048576L||
                (f.Parts.Length!=0&&f.Parts.Length!=(f.Bytes+8388607)/8388608)||!f.Parts.All(Digest))
                 throw new InvalidDataException("Invalid signed descriptor for "+f.Name);

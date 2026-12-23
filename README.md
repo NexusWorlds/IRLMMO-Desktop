@@ -1,5 +1,86 @@
 # IRLMMO Desktop
 
+## Save & Export / Windows 0.0.179
+
+Use Android Alpha 0.1.237 (770), Editor 0.95.1 and Release Manager 1.3.1. Enemy pack replacements may reach 48 MiB. Keep the signed Windows update and the matching Android release bundle. New-WindowsUpdate.ps1 archives the Windows inventory beside Client and Feed. The editor can recover a missing inventory from that versioned folder or the matching Android AAB. A local preview cannot substitute for a release.
+
+On the GameServer PC, extract Release Manager to a new folder, keep the existing feed settings and keys, and publish the Windows binary update before content for 0.0.179. Android needs the matching 770 build. Save & Export compares all 26 entries and produces a combined game content ZIP when needed. Publish that ZIP in Release Manager. If the transfer drive is unavailable, the editor shows a local copy and retries delivery on the next unchanged save. No API update or database migration is required. See PORT-PARITY.md for test coverage and open items.
+
+## Adventure zone events / Windows 0.0.178
+
+Reference Android Alpha 0.1.236 (769). Use Editor 0.94.0 and GameServer 772 over 771. Adventure enemies reflect the active class and authored difficulty. The map and existing selection prompt display server-assigned waves, optional objective art, phase progress and Assist. The Windows Release suite passed 1,702 tests and local pack preview. An existing guild timer fixture now starts with a fresh response. See PORT-PARITY.md for the fixture audit, known gaps and live two-room verification. Deployment and database checks remain on the GameServer PC.
+
+## Arena queues / Windows 0.0.177
+
+Restart Launch-Desktop.cmd for this local Release. Use Android Alpha 0.1.235 (768), Game Editor 0.93.0 and GameServer 771 over 770. This build reads the Arena service returned by an in-range NPC conversation. It preserves normal quests and shop options, carries the queue and placement to JoinQueue, and displays the modes offered by the server. Maps rotate on the server. Non-Frostlight queues are exhibitions without token awards.
+
+Before publishing a catalogue, update both clients and verify the NPC's host map and tilesets. The existing festival attachment works until the first catalogue publication. Check the custom NPC on a staff-only map, join the same mode on both clients, then verify a second match rotates to the next compatible arena. See PORT-PARITY.md for coverage and open checks. No public updater feed was changed.
+
+## Map Editor arenas / Windows 0.0.176
+
+Restart through Launch-Desktop.cmd to use this local Release. The reference client is Android Alpha 0.1.234 (767). Map Editor 0.91.0 adds Snowball Fight queue selection, configurable names, independent signs and arena dimensions of 12–64 tiles per side. Matchmaking and scoring remain server controlled. The lobby only offers enabled modes. Keyboard movement and pointer throws stay unchanged.
+
+Install Map Editor server 769 over Workspace 768 on the GameServer PC before publishing these changes. Use a village-compatible set of sheets and reattach the edited arena in Seasonal Events. Existing Snowgrounds works with the earlier rules. Live Android and Windows verification is pending.
+
+## Combat deaths / Windows 0.0.175
+
+Restart through Launch-Desktop.cmd for this Release. Defeated enemies finish their death animation and leave an RIP marker until they recover or leave the roster. The Bone Warden's grave slots retain their existing art. Android Alpha 0.1.233 (766) already has these markers.
+
+For the shared Yeti combat freeze, install Guild Raid 767 over 766 R3 on the separate GameServer PC. The API startup migration adds the missing Packing Snow ability and checks all five cast references. No event republish or client data reset is needed. After the previous timed-out encounter, use a new Ready check. Keep the guardian above 18% health through its sixth cast, verify subsequent attacks and test a return to the courtyard. See PORT-PARITY.md for offline coverage and remaining verification.
+
+## Guild raid recovery / Windows 0.0.174
+
+Install Guild Raid 766 on the GameServer PC over 765, then run Launch-Desktop.cmd. Android Alpha 0.1.233 (766) uses the same Raid tab. Failed Ready, Leave and Awaken requests keep the server explanation on the tab. A background refresh can finish before the requested action runs. Rejoin battle asks the server for the character's existing fight. An actual spectator sees Refresh group.
+
+The server fix moves the entire ready group from courtyard state into combat and checks each player's courtyard access on return. A rejected start releases its own reservation when there is no saved session. No database migration or seasonal publication is needed. See PORT-PARITY.md for test coverage and live checks.
+
+## Great Guild Snowman raid / Windows 0.0.173
+
+Use Launch-Desktop.cmd for this Release. Install Guild Raid 765 on the server PC over Courtyard 761 to fix Awaken and send the same ready deadline to each client. Android Alpha 0.1.232 (765) and Windows refresh the open Raid tab, keep the countdown running between polls and remove Awaken at expiry. Existing seconds-only responses still count down locally. The first ready member starts the window. Any ready member can awaken the Yeti before the timer reaches zero. Open the Raid tab near the completed Snowman to see the group count, join or leave.
+
+The blue courtyard marker was removed. The existing Snowman artwork now has a soft heart glow. No seasonal republish, artwork import or progress reset is required. See PORT-PARITY.md for coverage and open checks.
+
+## Indoor online status / Windows 0.0.172
+
+Run Launch-Desktop.cmd to use the local Release build. A character entering or resuming the Guild Hall, courtyard, home or tavern now connects to the server's online roster even while stationary. The presence connection only authenticates. Indoor movement stays on the room channel. A failed presence connection retries independently and closes on leaving the room or signing out.
+
+This Windows fix follows Android Alpha 0.1.231 (764) and uses the existing GameServer 761 endpoints. No editor change, event publication or server installation is needed. To check live, refresh Player activity while in the courtyard and again after returning outdoors. The selected character should appear once in both places and disappear from Online now after signing out.
+
+## Snowman component icons / Windows 0.0.171
+
+Launch the local build with Launch-Desktop.cmd. Android Alpha 0.1.231 (764) and Desktop use the same packed artwork for the item and its matching Snowman menu row. Includes Packed Snow, Reinforced Frame, Festive Scarf, Enchanted Top Hat and Frostlight Heart. Existing items retain their IDs, so no recrafting or event publication is required. Game Editor 0.89.3 reads these aliases from the Android project when the icon catalogue loads. GameServer 761 is unchanged.
+
+When revising one of these illustrations, keep the corresponding icon_material_frostlight_* resource identical to its Projects > Guild courtyard image. VisualPackTest checks all five. See PORT-PARITY.md for coverage.
+
+## Snowman workshop guide / Windows 0.0.170
+
+Run Launch-Desktop.cmd and open Hall > Courtyard star > Guide. Scroll for all five items, including ingredient counts per craft, where to gather or refine the materials, required tools and how to deliver finished parts. The frame uses both the forge and the anvil. For the scarf, keep four fiber aside before spinning thread. A tailor can supply cloth for the leatherworker's hat.
+
+Android Alpha 0.1.230 (763) uses the same Projects > Guild courtyard document in Game Editor 0.89.3. GameServer 761 does not send recipes in the courtyard response. If you tune a recipe, also update its guideCost and guideHow text rows before shipping client content. No server change or season republish accompanies this update. See PORT-PARITY.md for verification.
+
+## Great Guild Snowman menu / Windows 0.0.169
+
+Use Launch-Desktop.cmd to start the local Release build. With Edit Mode off, select the courtyard star or open Hall > Courtyard star. The menu uses the published guild project on GameServer 761. No additional server patch, placement or republish is needed. The same layout ships on Android Alpha 0.1.229 (762). Find it under Projects > Guild courtyard in Game Editor 0.89.2.
+
+- **Build** shows the current courtyard stage and total deliveries. A snowball counts as one unit, just like a frame, scarf, hat or heart. Lights turn on as the meter fills. The five rows show what is in your bag and how many units your guild has delivered. Pack snow at the star, then choose the row and confirm a quantity to donate. Packing alone leaves the snow in your bag.
+- **Raid** shows the guardian, level and group status. This tab opens automatically when construction finishes. Use Refresh group to check readiness before awakening the guardian.
+- **Trophies** displays your permanent collection. Managers can store or place eligible trophies. The archive remains available when the event is inactive.
+- **Guide** lists the five sources. You can trade or buy the crafted parts at auction.
+
+The header uses the Tree's animated winter scene with the courtyard stage renderer. Layout, selected tab colors, material illustrations and meter geometry are shared editor nodes. Gameplay actions and the animated scenery come from the clients. See PORT-PARITY.md for release evidence and open verification.
+
+## Guild Hall and automatic Snowman / Windows 0.0.168
+
+Run Launch-Desktop.cmd. Reference builds are Android Alpha 0.1.228 (761), Game Editor 0.89.1 and GameServer 761. The Hall menu uses server management permission for Edit Mode in an unlocked hall. Temporary courtyards stay read-only. A stale offline flag for the selected character displays as online. Other members and hidden states retain their server status.
+
+Server 761 includes 760 and applies on top of 759 or 760. When Frostlight is active for the account, the first mound appears on the courtyard star automatically. No placement, event republish or delivery is required. Turn editing off to interact. The first real delivery locks targets. See PORT-PARITY.md for the release checks and live test plan.
+
+## Guild courtyard and Boss Monsters 2 • Windows 0.0.167
+
+Reference Android Alpha 0.1.226 (759), Game Editor 0.88.0 and GameServer 759. The courtyard star opens the shared Guild project sheet. The server owns construction, inventory, roster, encounter scaling, credit, rewards and permanent trophy placement. Use Social > Guild Hall while the temporary courtyard is available. In the editor, sync the published season before adding the Guild project. No event was published by this build.
+
+The protected local Release passed 1,668 checks and rendered 612 captures. The enemy pack contains 903 entries including artwork for 15 additional animated bosses. This build accepts the larger pack. Keep it paired with updated clients. See PORT-PARITY.md for the Android audit, offline limitations, open failures, manual server handoff and cross-device verification plan.
+
 ## Frostlight invitation and private presents • Windows 0.0.166
 
 Built against Android Alpha 0.1.225 (758), Game Editor 0.87.0 and Festival API 758. The invitation follows seven states. Full Spirit before the scheduled celebration still shows the decorated tree without its star. A partial goal at celebration time lights the star and leaves the real percentage visible. Dates display in device time. The fixed countdown reference is server time when the invitation opened. Reopen after a boundary for updated offers and rewards.

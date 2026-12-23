@@ -158,6 +158,24 @@ internal sealed partial class CombatView : Canvas, IDisposable
     internal static bool UsesHumanoid(JsonNode p)=>CombatApi.IsCharacter(p);
     internal Point? ActorAnchor(string id)=>anchors.TryGetValue(id,out var point)?point:null;
     internal object? FirstActor=>actors.FirstOrDefault();
+    // The participant survives new snapshots and changes of row when reinforcements arrive.
+    readonly Dictionary<string,EnemyDeath> enemyDeaths=new(StringComparer.OrdinalIgnoreCase);
+    void SyncEnemyDeaths(){
+        bool changed=false;
+        foreach(var id in enemyDeaths.Keys.ToArray()){
+            if(ById(id) is not {} actor||actor.Str("state")!="incapacitated"||actor.Str("team")!="enemies")
+                changed|=enemyDeaths.Remove(id);
+        }
+        foreach(var p in snapshot.Rows("participants")){
+            if(p.Str("team")!="enemies"||p.Str("state")!="incapacitated")continue;
+            var id=p.Str("participantId");
+            if(enemyDeaths.ContainsKey(id))continue;
+            enemyDeaths[id]=new(Environment.TickCount64,Math.Max(350,sprites.BattleDuration(p.Str("visualAssetKey"),"dead"))+80);
+            changed=true;
+        }
+        // Health, selection and the sprite must switch together even before the next animation tick.
+        if(changed)foreach(var sprite in actors.OfType<CreatureBattleSprite>())sprite.InvalidateVisual();
+    }
     void BuildActors()
     {
         stage.Children.Clear();actors.Clear();actorChanges.Clear();anchors.Clear();auraBounds.Clear();
@@ -210,7 +228,9 @@ internal sealed partial class CombatView : Canvas, IDisposable
                     actorY+=actorH*(1-.35)/2;actorW*=.35;actorH*=.35;
                 }
                 Absolute(parts[prefix+"Actor"],foe?(rowWidth-actorW)/2:compact?-10:-12,foe?actorY:0,foe?actorW:aw,foe?actorH:height);
-                FrameworkElement sprite=Practice!=null&&foe?new TrainingDummy():UsesHumanoid(player)?new AnimatedAvatar(player.At("effectiveAppearance") is JsonObject a?a:player.Str("characterId")==owner?fallbackAppearance():new JsonObject(),compact?"combat-compact":"combat",facing:true,motion:()=>Pose(P())):new CreatureBattleSprite(sprites,()=>P(),!foe,()=>CreaturePose(P()),boss);
+                bool propBacked=foe&&authored.Any(s=>s.At("prop")!=null&&s.Str("participantId").Equals(id,StringComparison.OrdinalIgnoreCase));
+                FrameworkElement sprite=Practice!=null&&foe?new TrainingDummy():UsesHumanoid(player)?new AnimatedAvatar(player.At("effectiveAppearance") is JsonObject a?a:player.Str("characterId")==owner?fallbackAppearance():new JsonObject(),compact?"combat-compact":"combat",facing:true,motion:()=>Pose(P())):new CreatureBattleSprite(sprites,()=>P(),!foe,()=>CreaturePose(P()),boss,
+                    death:foe&&!propBacked?()=>enemyDeaths.GetValueOrDefault(id):null);
                 actors.Add(sprite);ui.Factories[prefix+"Actor"]=(w,h)=>sprite;
                 if(foe)BindEnemyName(ui,cardParts["enemyName"],P,dense);
                 else DynamicText(ui,"partyName",()=>NameOf(P()),actorChanges);
@@ -283,7 +303,6 @@ internal sealed partial class CombatView : Canvas, IDisposable
                     });
                     ui.Hidden.Remove("target");var target=parts["target"];target["when"]="Always";Absolute(target,dense?7:0,dense?0:height/2-15,30,30);ui.Factories["target"]=(w,h)=>new CombatReticle();}
                 var body=ui.Build(template,rowWidth,height);RememberPractice(ui);var border=new Border{Child=body,Background=Brushes.Transparent,CornerRadius=new CornerRadius(8),BorderBrush=Brushes.Transparent,BorderThickness=new Thickness(1)};
-                bool propBacked=foe&&authored.Any(s=>s.At("prop")!=null&&s.Str("participantId").Equals(id,StringComparison.OrdinalIgnoreCase));
                 border.MouseLeftButtonUp+=(_,e)=>{if(P() is {} p&&(!foe||CombatApi.Living(p)))select(p);e.Handled=true;};
                 actorChanges.Add(()=>{
                     bool living=P() is {} current&&CombatApi.Living(current);
@@ -292,7 +311,7 @@ internal sealed partial class CombatView : Canvas, IDisposable
                     bool selected=foe&&living&&CombatTiming.SelectedEnemy(snapshot,enemy).Str("participantId")==id;
                     if(ui.Elements.TryGetValue("target",out var marker))marker.Visibility=selected?Visibility.Visible:Visibility.Hidden;
                     bool targetable=!foe&&allyTargets.Contains(id);border.BorderBrush=targetable?Brushes.Gold:Brushes.Transparent;border.Cursor=foe||targetable?Cursors.Hand:Cursors.Arrow;
-                    body.Opacity=P().Num("currentHealth")<=0?.55:1;
+                    body.Opacity=!foe&&P().Num("currentHealth")<=0?.55:1;
                     double y=0;foreach(var key in new[]{"Name","Hp","Shield","Energy","Cast"}){
                         if(!ui.Elements.TryGetValue(prefix+key,out var el))continue;
                         bool show=key switch{"Shield"=>P().Num("currentShield")>0,"Energy"=>P().Num("maximumResource")>0,"Cast"=>ActorCast(id)!=null,_=>true};
@@ -473,7 +492,7 @@ internal sealed partial class CombatView : Canvas, IDisposable
     bool waitingForServer;
     public void Update(JsonNode s,string enemy,string ally,string message,bool connected,bool busy,bool stalled=false)
     {
-        waitingForServer=stalled;snapshot=s;Battlefield();this.enemy=enemy;this.ally=ally;this.message=message;this.connected=connected;this.busy=busy;
+        waitingForServer=stalled;snapshot=s;SyncEnemyDeaths();Battlefield();this.enemy=enemy;this.ally=ally;this.message=message;this.connected=connected;this.busy=busy;
         bool pending=CombatApi.PendingRelease(s,CombatApi.Player(s,owner));
         if(CombatApi.Terminal(s)||pending){
             CloseInspection();ClosePhrasebook();CloseBag();ClosePetCommands();
@@ -538,14 +557,46 @@ internal sealed partial class CombatView : Canvas, IDisposable
     }
     public void Dispose(){CloseStats();CloseInspection();ClosePetCommands();CloseBag();ClosePhrasebook();animation.Stop();feedback.Stop();sprites.Dispose();}
 }
-internal sealed class CreatureBattleSprite(CreatureSprites sprites,Func<JsonNode?> source,bool right,Func<string>? pose=null,bool fitBoss=false,bool fitPortrait=false):FrameworkElement
+internal sealed record EnemyDeath(long Started,long Delay)
+{
+    // Android EnemyCombatActorView uses a runtime GradientDrawable inside the enemy actor.
+    static readonly DrawingImage Marker=CreateMarker();
+    static DrawingImage CreateMarker(){
+        var group=new DrawingGroup();
+        using(var dc=group.Open()){
+            var shape=Geometry.Parse("M 1,19 Q 1,1 19,1 L 55,1 Q 73,1 73,19 L 73,87 Q 73,91 69,91 L 5,91 Q 1,91 1,87 Z");
+            dc.DrawGeometry(new SolidColorBrush(Color.FromRgb(91,96,100)),new Pen(new SolidColorBrush(Color.FromRgb(45,49,52)),2),shape);
+            var title=new FormattedText("RIP",System.Globalization.CultureInfo.InvariantCulture,FlowDirection.LeftToRight,
+                new Typeface(new FontFamily("Segoe UI"),FontStyles.Normal,FontWeights.Bold,FontStretches.Normal),12,Brushes.Black,1);
+            var origin=new Point(37-title.Width/2,46-title.Height/2);
+            dc.DrawText(title,origin+new Vector(0,1));
+            title.SetForegroundBrush(new SolidColorBrush(Color.FromRgb(225,225,215)));
+            dc.DrawText(title,origin);
+        }
+        var marker=new DrawingImage(group);marker.Freeze();return marker;
+    }
+    internal static void Draw(DrawingContext dc,double w,double h){
+        var scale=Math.Min(1,Math.Min(w/74,h/92));
+        dc.DrawImage(Marker,new Rect((w-74*scale)/2,Math.Max(0,h-92*scale-6),74*scale,92*scale));
+    }
+}
+internal sealed class CreatureBattleSprite(CreatureSprites sprites,Func<JsonNode?> source,bool right,Func<string>? pose=null,bool fitBoss=false,bool fitPortrait=false,Func<EnemyDeath?>? death=null):FrameworkElement
 {
     string lastPose="";long poseStart;
     internal bool HasFrame {get;private set;}
+    internal bool ShowingTombstone {get;private set;}
     protected override void OnRender(DrawingContext dc){
         var p=source();if(p==null||ActualWidth<=0||ActualHeight<=0)return;
         var name=pose?.Invoke()??"idle";if(name!=lastPose){lastPose=name;poseStart=Environment.TickCount64;}
-        HasFrame=sprites.DrawBattle(dc,p.Str("visualAssetKey"),new Rect(0,0,ActualWidth,ActualHeight),right,name,Environment.TickCount64-poseStart,fitBoss,fitPortrait);
+        var fallen=death?.Invoke();
+        long elapsed=Environment.TickCount64-(fallen?.Started??poseStart);
+        ShowingTombstone=fallen!=null&&elapsed>=fallen.Delay;
+        if(ShowingTombstone){
+            EnemyDeath.Draw(dc,ActualWidth,ActualHeight);
+            HasFrame=true;
+            return;
+        }
+        HasFrame=sprites.DrawBattle(dc,p.Str("visualAssetKey"),new Rect(0,0,ActualWidth,ActualHeight),right,name,elapsed,fitBoss,fitPortrait);
     }
 }
 internal sealed class CombatReticle:FrameworkElement

@@ -44,6 +44,7 @@ internal sealed class FestivalPicture:FrameworkElement
     readonly JsonNode book;
     readonly string mode;
     readonly Action<int>? reveal;
+    internal Action<DrawingContext,double,double>? Centre {get;init;}
     int count=-1;
     internal FestivalPicture(JsonNode book,string mode,Action<int>? reveal=null){
         this.book=book;this.mode=mode;this.reveal=reveal;
@@ -105,12 +106,16 @@ internal sealed class FestivalPicture:FrameworkElement
             dc.Pop();
             dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(194,229,231)),null,new(w/2,h*1.1),w*.6,h*.23);
             string key=Pick(f,"pictures",chapter,"tree");
-            if(key=="tree")ProjectArt.Tree(dc,(w-h*.765)/2,0,h*.765,stage,t,false);
+            if(Centre!=null){
+                Centre(dc,w,h);
+                foreach(double x in new[]{w/2-h*.66,w/2+h*.39})
+                    dc.DrawImage(ProjectArt.Sprite("gifts"),new(x,h*.68,h*.27,h*.27));
+            }else if(key=="tree")ProjectArt.Tree(dc,(w-h*.765)/2,0,h*.765,stage,t,false);
             else dc.DrawImage(ProjectArt.Sprite(key),new((w-h*.79)/2,h*.13,h*.79,h*.79));
         }
         foreach(double x in new[]{0,w*.69}){
             dc.DrawImage(ProjectArt.Sprite(trim),new(x,-h*.085,w*.31,Math.Min(w*.155,h*.42)));
-            if(chapter>=3)dc.DrawImage(ProjectArt.Sprite("lights"),new(x,h*.045,w*.31,h*.28));
+            if(Centre!=null||chapter>=3)dc.DrawImage(ProjectArt.Sprite("lights"),new(x,h*.045,w*.31,h*.28));
         }
         dc.PushOpacity(.75);
         for(int i=0;i<f.Int("snow",26);i++){

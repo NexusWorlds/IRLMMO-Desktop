@@ -53,6 +53,88 @@ public sealed partial class MainWindow
             book["guildTable"]!.AsArray().Add(new JsonObject{["name"]="Winterguard "+index,["tag"]="WG",["mine"]=index==1,["members"]=5,["points"]=820-index*12});
         }
         var screen=new ProjectSheet(this,book,posts.Add);
+        var guild=JsonNode.Parse("""
+        {"active":true,"title":"Great Guild Snowman","caption":"Packed base","near":true,"stage":2,"have":[24,0,1,0,0],"goal":[24,2,2,1,1],"bag":[0,2,0,1,0],"builders":2,"mine":8,
+         "guardian":"Frostlight Yeti","level":50,"ready":2,"joined":true,"seconds":24,"manage":true,"trophies":[{"title":"Frostlight Snowman","edition":"frostlight:guild_snowman:2026:live","spot":1}]}
+        """)!;
+        Check(GuildStar.Hits(new Rect(520,80,30,30),new Vector())&&!GuildStar.Hits(new Rect(410,510,50,50),new Vector()),"courtyard ring");
+        void GuildPage(int mode,string name){
+            ShowConstruction(guild,(_,_,_,_)=>{},mode,mode==1?1:0);
+            Capture("guild-"+name);CloseTradePrompt();
+        }
+        GuildPage(0,"build");GuildPage(1,"confirm");GuildPage(2,"trophies");
+        var commands=new List<(string Action,int Slot,int Amount,string Edition)>();
+        void OpenGuild()=>ShowConstruction(guild,(a,i,n,key)=>commands.Add((a,i,n,key)));
+        bool Reads(string text){LayoutMerc();return TutorialParts(tradePrompt!).OfType<TextBlock>().Any(x=>x.Text.Contains(text));}
+        guild["edition"]="winter";
+        OpenGuild();Check(Reads("25 / 30 delivered")&&Reads("83%")&&Reads("Complete")&&Find("part0")==null,"unit totals and completed slots");
+        Press("help");Capture("guild-guide");Check(Reads("Blacksmithing")&&Find("snow")==null,"guide sources");
+        Check(Reads("2 Packed Snow every 2 minutes")&&Reads("Pack two snowballs")&&Reads("2 \u00d7 Copper Ingot + 2 \u00d7 Iron Ore")&&Reads("4 Copper Ore"),"snow and forge");
+        Check(Reads("2 \u00d7 Linen Thread + 4 \u00d7 Wild Fiber")&&Reads("8 Wild Fiber")&&Reads("2 \u00d7 Rough Hide + 1 \u00d7 Linen Cloth")&&Reads("Tanning Rack"),"tailoring and leatherworking");
+        Check(Reads("2 \u00d7 Verdant Herbal Extract + 1 \u00d7 Creature Essence")&&Reads("Alchemy Kit")&&Reads("auction"),"heart and trading");
+        var workshop=TutorialParts(tradePrompt!).OfType<ScrollViewer>().First(s=>s.ScrollableHeight>0);
+        workshop.ScrollToEnd();LayoutMerc();
+        Check(workshop.VerticalOffset>0,"workshop scrolls to hand-in instructions");
+        Capture("guild-guide-end");workshop.ScrollToTop();LayoutMerc();
+        Press("raid");Check(!Reads("Blacksmith Forge"),"guide details scoped to Guide");Capture("guild-locked");Check(Find("begin")==null&&Find("ready")==null,"raid gated");
+        Press("prize");Check(Find("part1")?.IsEnabled==false,"occupied plinth");
+        Press("part3");Check(commands.Single()==("place",0,3,"frostlight:guild_snowman:2026:live"),"placement edition");
+        OpenGuild();Press("part2");Check(Find("part0")?.IsEnabled==false&&Find("part1")==null,"empty bag");
+        Press("close");Press("part1");Press("part1");Check(commands.Last()==("give",1,2,"winter"),"confirmed quantity");
+        guild["near"]=false;OpenGuild();Check(Find("snow")?.IsEnabled==false,"distant pack");
+        Press("part1");Check(Find("part0")?.IsEnabled==false,"distant give");CloseTradePrompt();
+        guild["near"]=true;guild["stage"]=0;guild["have"]=new JsonArray(0,0,0,0,0);
+        guild["goal"]=new JsonArray(32,2,2,2,2);guild["bag"]=new JsonArray(2,0,0,0,0);
+        guild["builders"]=0;guild["mine"]=0;guild["ready"]=0;guild["joined"]=false;
+        OpenGuild();Check(Reads("Snow mound")&&Reads("0 / 40 delivered"),"fresh mound");
+        Capture("guild-mound");Press("snow");Check(commands.Last().Action=="snow","packing");
+        guild["stage"]=6;guild["caption"]="Heart glowing";guild["ready"]=2;guild["joined"]=true;
+        guild["have"]=guild["goal"]!.DeepClone();guild["mine"]=12;guild["builders"]=3;
+        var a=JsonNode.Parse("""{"ready":2,"serverTimeMs":100000,"readyUntilMs":130000}""")!;
+        var b=JsonNode.Parse("""{"ready":2,"serverTimeMs":105000,"readyUntilMs":130000}""")!;
+        GuildStar.Stamp(a,500,700);GuildStar.Stamp(b,80000,80200);
+        Check(GuildStar.Remaining(a,5700)==25&&GuildStar.Remaining(b,80200)==25,"shared server deadline across local clocks");
+        Check(GuildStar.Remaining(a,30599)==1&&GuildStar.Remaining(a,30600)==0,"ready expires at zero");
+        // Simulate a fresh legacy response. Earlier guide captures stamped the reused fixture.
+        guild.AsObject().Remove("_readyEnd");
+        GuildPage(0,"ready");
+        OpenGuild();
+        string TimerLabel(string key)=>System.Windows.Automation.AutomationProperties.GetName(Find(key)!);
+        Check(TimerLabel("begin").Contains("24s"),"legacy timer");
+        void RefreshRaid(int count,bool joined,long remaining){
+            var fresh=guild.DeepClone();fresh["ready"]=count;fresh["joined"]=joined;
+            fresh["_readyEnd"]=Environment.TickCount64+remaining;
+            updateGuildSheet!(fresh);
+        }
+        RefreshRaid(3,true,12000);
+        Check(Reads("3 ready")&&TimerLabel("begin").Contains("12s"),"open raid sheet synchronizes group and countdown");
+        RefreshRaid(3,true,0);
+        Check(Find("begin")==null&&Reads("0 ready"),"expired countdown removes Awaken");
+        RefreshRaid(1,false,8000);
+        Check(TimerLabel("ready").Contains("8s")&&Find("begin")==null,"waiting member sees shared countdown");
+        RefreshRaid(2,true,24000);
+        Press("close");Check(updateGuildSheet==null,"closed sheet stops timer and polling callback");
+        OpenGuild();Press("build");Check(Reads("100%")&&Find("snow")==null,"completed build");
+        Press("raid");Press("begin");Check(commands.Last().Action=="begin","awaken");
+        OpenGuild();Press("ready");Check(commands.Last().Action=="leave","leave group");
+        guild["joined"]=false;OpenGuild();Check(Find("begin")==null,"join first");Press("ready");Check(commands.Last().Action=="ready","ready");
+        guild["_raidError"]="Start failed. Ready again at the star.";
+        OpenGuild();RefreshRaid(0,false,0);
+        Check(Reads("Start failed. Ready again at the star.")&&Find("ready")?.IsEnabled==true&&Find("begin")==null,"failed launch survives polling with immediate retry");
+        Press("ready");Check(commands.Last().Action=="ready","retry after failed launch");
+        guild.AsObject().Remove("_raidError");
+        guild["stage"]=7;guild["busy"]=true;
+        guild["fight"]=new JsonObject{["combatSessionId"]="existing"};
+        OpenGuild();Check(Reads("Rejoin battle")&&Find("ready")==null,"existing participant can rejoin");
+        Press("part0");Check(commands.Last().Action=="rejoin","rejoin requests a fresh server session");
+        guild.AsObject().Remove("fight");
+        OpenGuild();Capture("guild-battle");
+        Check(Find("begin")==null&&Find("ready")==null,"already fighting");Press("part0");Check(commands.Last().Action=="open","refresh group");
+        guild["active"]=false;
+        guild["trophies"]!.AsArray().Add(JsonNode.Parse("""{"title":"Test","edition":"winter:guild:2026:staff","spot":0}"""));
+        OpenGuild();Capture("guild-archive");Press("next");Check(Find("part0")==null&&Find("build")==null,"staff and inactive restrictions");Press("close");
+        guild["trophies"]=new JsonArray();OpenGuild();Capture("guild-empty");
+        Check(Reads("first trophy")&&Find("prize")==null&&Find("part0")==null,"trophy archive");Press("close");
         screen.Show();Capture("tree");Press("tab1");
         Check(Find("bag2")==null&&Find("action")?.IsEnabled==false,"empty");
         Press("bag1");Press("all");Press("less");Press("less");Press("bag0");Press("all");Capture("donate");Press("action");Capture("review");Press("action");

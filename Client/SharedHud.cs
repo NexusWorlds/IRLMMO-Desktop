@@ -52,7 +52,7 @@ public sealed partial class MainWindow
         };
         if(name=="system"&&procedural!=null)
             choices=[choices[0],..procedural.Menu(),..choices.Skip(1)];
-        if(name=="social"&&run==null&&indoor?.Hall!=true&&(preview||CanEnterHall(guildState,MyCharacterId)))
+        if(name=="social"&&run==null&&indoor?.Hall!=true&&(preview||CanEnterHall(guildState,MyCharacterId,SeasonLayer.GuildCourt)))
             choices=[..choices,("Guild Hall","guild_hall_castle_v1",()=>_=TravelRoom(true,hall:true))];
         if(name=="social"&&run==null&&indoor is not {Tavern:true}&&tavernUnlocked)
             choices=[..choices,("The Tavern","fantasy_building_tavern_red_01",()=>_=TravelRoom(true))];

@@ -137,6 +137,12 @@ public sealed partial class MainWindow
                     throw new InvalidOperationException("Guild member rows must show the Android class artwork.");
             }
             Capture("guild-"+tab);}
+        var localOwner=guildState.At("guild").Rows("members").First();
+        localOwner["connectionState"]="offline";
+        localOwner["characterId"]=MyCharacterId;
+        RenderGuild("Guild member",localOwner);Capture("guild-owner-hall");
+        if(!descendants(panelHosts["Guild"]).OfType<TextBlock>().Any(t=>t.Text.EndsWith("Online")))
+            throw new InvalidOperationException("Active owner shown offline in Guild member.");
         RenderGuild("Guild member",guildState.At("guild").Rows("members").Last());Capture("guild-member");
         ClosePanel("Guild");guildState=tetherState=null;socialState=oldSocial;dismissedNotices.Clear();
     }

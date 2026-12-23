@@ -16,6 +16,11 @@ public sealed partial class MainWindow
     private int guildRevision;
     private static string Enc(string id)=>Uri.EscapeDataString(id);
     private static string SocialTime(JsonNode? n,string key)=>Veilkeeper.Date(n,key)?.LocalDateTime.ToString("g")??"";
+    internal static string RosterPresence(JsonNode member,string local){
+        var state=member.Str("connectionState").ToLowerInvariant();
+        if(state=="offline"&&local.Length>0&&member.Str("characterId").Equals(local,StringComparison.OrdinalIgnoreCase))return "Online";
+        return state switch{"online"=>"Online","offline"=>"Offline",_=>"Live status hidden"};
+    }
     private void OpenGuild(){
         if(bank?.Busy==true)return;
         bank=null;
@@ -126,7 +131,7 @@ public sealed partial class MainWindow
         void Member(JsonNode m,string kind,string suffix){
             var prefix=kind=="profile"?"profile":"member";
             ui.Values[prefix+"Name0"+suffix]=(kind=="profile"?"":SafeName(m.Str("displayName"))+"   ·   ")+EquipmentRequirements.Humanize(m.Str("role"));
-            ui.Values[prefix+"Info0"+suffix]=ClassLevel(m)+"   ·   "+(m.Str("connectionState") switch{"online"=>"Online","offline"=>"Offline",_=>"Live status hidden"});
+            ui.Values[prefix+"Info0"+suffix]=ClassLevel(m)+"   ·   "+RosterPresence(m,MyCharacterId);
             if(kind=="profile")ui.Hidden.Add("profileArrow0");
             ui.Images[prefix+"Art0"+suffix]=ClassArt(GuildDoc,m);
         }

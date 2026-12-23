@@ -9,6 +9,7 @@ public sealed partial class MainWindow
     IndoorView? indoor;
     bool tavernUnlocked,changingRoom,changingFloor;
     HubConnection? homeHub;
+    Task indoorPresence = Task.CompletedTask;
     long lastStep,nextHeartbeat,nextJoin,roomDeadline;
     int movingInRoom;
     bool InRoom=>indoor!=null||changingRoom;
@@ -42,7 +43,7 @@ public sealed partial class MainWindow
     }
     void BuildRoom(JsonNode instance){
         var view=new IndoorView(instance,catalog,map!,run?.Map);
-        indoor=view;if(view.Cottage)WireDecoration(view);
+        indoor=view;view.StarOpen=()=>_=GuildCommand(view,"open");if(view.Cottage||view.Hall)WireDecoration(view);
         view.Notice=message=>ShowInteractionNotice(message);
         view.UseDoor=door=>_=UseRoomDoor(view,door);
         view.UseService=service=>OpenRoomService(view,service);
@@ -54,12 +55,19 @@ public sealed partial class MainWindow
         if(run!=null)run.Attach(view);
         else if(preview)LoadPreview(view);
         else{
-            _=JoinRoom(view,worldLifetime!.Token);
+            // One presence connection per room session, independent of JoinHome retries.
+            var ct=worldLifetime!.Token;
+            var session=api!;
+            indoorPresence=WorldConnection.KeepIndoorPresenceAsync(()=>WorldConnection.PresenceBuilder(session).Build(),ct);
+            _=JoinRoom(view,ct);
             mercs?.ChangeScene();
         }
         LayoutHud();RefreshStatus();chat?.Changed();
     }
     async Task StopRoom(){
+        // ExitWorldAsync has cancelled this room's lifetime. Drain before character or world changes.
+        var stoppingPresence=indoorPresence;
+        indoorPresence=Task.CompletedTask;
         if(indoor is {Lease:{} token} editing&&homeHub is {} active){
             try{using var timeout=new CancellationTokenSource(1500);await active.InvokeAsync("EndEdit",editing.Local.Id,token,timeout.Token);}catch{ /* The server also expires abandoned leases. */ }
         }
@@ -67,11 +75,13 @@ public sealed partial class MainWindow
         mercs?.ChangeScene();var old=homeHub;homeHub=null;changingFloor=changingRoom=false;movingInRoom=0;
         if(indoor!=null)root.Children.Remove(indoor);indoor=null;
         if(old!=null)try{await old.DisposeAsync();}catch{}
+        await stoppingPresence;
     }
     void ReconnectRoom(IndoorView view,HubConnection hub){
         if(indoor!=view||homeHub!=hub)return;
         if(bank!=null){CloseTradePrompt();ClosePanel("Guild");}
-        if(view.Cottage)ResetHousing();
+        if(view.Cottage||view.Hall)ResetHousing();
+        view.HallManager=false;view.AccessDue=view.StarNext=0;view.ProjectState=null;
         homeHub=null;changingFloor=false;view.Reset();movingInRoom=0;view.Status=view.Place+" reconnecting...";nextJoin=Environment.TickCount64+3500;
         _=hub.DisposeAsync();
     }
@@ -114,7 +124,7 @@ public sealed partial class MainWindow
         Listen("HomeOccupancyChanged",view.Occupants);
         Listen("OccupantMovementSnapshot",view.Movement);
         Listen("HomeOccupancyUnavailable",_=>ReconnectRoom(view,hub));
-        Listen("LayoutDelta",n=>{if(view.Cottage)RefreshFurniture(view);else ReconnectRoom(view,hub);});
+        Listen("LayoutDelta",n=>{if(view.Cottage||view.Hall)RefreshFurniture(view);else ReconnectRoom(view,hub);});
         Listen("FloorPlanActivated",n=>{if(view.Cottage){if(!changingRoom)_=EnterWorldAsync(false);}else ReconnectRoom(view,hub);});
         Listen("InstanceClosed",n=>{if(!changingRoom)_=EnterWorldAsync(false);});
         Listen("HomeOccupantEjected",n=>{if(!changingRoom&&n.Str("characterId",MyCharacterId)==MyCharacterId)_=EnterWorldAsync(false);});
@@ -132,6 +142,29 @@ public sealed partial class MainWindow
             }else ReconnectRoom(view,hub);
         }
     }
+    async Task RefreshHallPermissions(IndoorView view,HubConnection hub,CancellationToken ct){
+        view.AccessDue=long.MaxValue;
+        bool allowed=false,confirmed=false;
+        try{
+            var rights=await api!.GetAsync(HomeApi+"/guild/"+Enc(view.Local.Id)+"/access",ct);
+            allowed=rights.Bool("canManage")&&ValidRanks(rights.At("rules"));
+            confirmed=true;
+        }catch(OperationCanceledException) when(ct.IsCancellationRequested){return;}
+        catch(Exception){ /* Fail closed and retry without disrupting movement. */ }
+        if(ct.IsCancellationRequested||view!=indoor||homeHub!=hub)return;
+        view.AccessDue=Environment.TickCount64+(confirmed?30000:5000);
+        if(view.HallManager==allowed)return;
+        view.HallManager=allowed;
+        if(!allowed&&view.Editing){
+            ResetHousing();
+            ShowInteractionNotice("Hall editing stopped. Your guild access could not be confirmed.");
+            RefreshFurniture(view);
+        }
+        if(Equals(hudMenu?.Tag,"location")){
+            CloseHudMenu(false);
+            ActivateHudButton("location");
+        }
+    }
     async Task RoomCommand(IndoorView view,HubConnection hub,object? move,CancellationToken ct){
         try{
             ClientTraffic.Current.Mark(move==null?ClientTraffic.Item.HomeHeartbeat:ClientTraffic.Item.HomeMove);
@@ -145,19 +178,22 @@ public sealed partial class MainWindow
         finally{if(move!=null&&homeHub==hub)movingInRoom--;}
     }
     void IndoorTick(IndoorView view,Vector direction){
+        if(view.Hall && !preview && view.Ready && !view.Editing && view.Local.Zone=="front_yard" && !CombatOwnsInput && Environment.TickCount64>=view.StarNext)
+            _=GuildCommand(view,"view");
         if(run!=null){run.Tick(direction);return;}
         if(!housingBusy&&mailRefresh!=null&&Environment.TickCount64>=mailRefreshAt)mailRefresh();
         long now=Environment.TickCount64;
         RefreshStatus();
-        if(housingBusy||indoor?.Editing==true||changingRoom||worldLifetime==null){lastStep=now;return;}
+        if(changingRoom||worldLifetime==null){lastStep=now;return;}
         var ct=worldLifetime.Token;
         if(!preview){
             if(homeHub==null){lastStep=now;if(now>=nextJoin)_=JoinRoom(view,ct);return;}
             if(!view.Ready){lastStep=now;if(now>=roomDeadline)ReconnectRoom(view,homeHub);return;}
+            if(view.Hall&&now>=view.AccessDue)_=RefreshHallPermissions(view,homeHub,ct);
             if(view.Editing&&now>=renewEditAt)_=RenewDecoration(view,homeHub,ct);
             if(now>=nextHeartbeat){nextHeartbeat=now+12000;_=RoomCommand(view,homeHub,null,ct);}
         }
-        if(view.Scene==null||changingFloor){lastStep=now;return;}
+        if(view.Scene==null||changingFloor||housingBusy||view.Editing){lastStep=now;return;}
         if(view.Tavern)chat?.TavernTick(view,now);
         int elapsed=IndoorMovement.Sample(ref lastStep,now,movingInRoom>=3);
         if(elapsed>0){

@@ -74,6 +74,8 @@ $checks=Join-Path $PSScriptRoot 'ServerPatch/ManagerChecks/ManagerChecks.csproj'
 dotnet run --project $checks -c Release --no-restore -- --export $work $pinRecord
 if ($LASTEXITCODE) {throw 'Transfer checks failed. Do not distribute the staging folder.'}
 & "$PSScriptRoot/New-GameContent.ps1" -RecordBundle $target
+# Keep the pack inventory beside the verified release, outside Client and Feed.
+Copy-Item -LiteralPath "$PSScriptRoot/ReleaseTool/windows-$version-baseline.json" -Destination $work
 Move-Item -LiteralPath $work -Destination $root
 Write-Host "Release staged in $root. Transfer IRLMMO-ServerFeed-$version.zip to the server PC."
 Write-Host "Install windows-public.pem separately on first setup. IRLMMO-Desktop-$version.zip is the first client install."

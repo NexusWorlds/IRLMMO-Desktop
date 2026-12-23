@@ -109,6 +109,7 @@ internal sealed partial class IndoorView
     internal void ResetTrails(){trails.Clear();roomTracks.Clear();}
     internal void ApplyDungeon(JsonNode state,bool partyFromRun=true){
         var map=Scene!.Dungeon!;
+        map.ApplyEvents(state);
         if(state.At("adventureTags") is JsonObject tags){
             var levels=state.At("adventureLevels");
             foreach(var placement in map.Objects){

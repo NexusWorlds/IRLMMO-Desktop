@@ -1,3 +1,353 @@
+# Content feed compatibility / Windows 0.0.179 / Android 0.1.237 (770)
+
+## Android audit before Windows edits
+
+ContentLoginGate checks the build-specific signed PackRelease in ContentPacks.kt before entering play. The complete 13-file Android manifest includes the size of bundled files with no parts. A fetch uses 8 MiB maximum pieces, verifies the digests, then ContentRuntime validates the archive and activates the revision. Cancel, interruption or a bad signature retains working content. ActorPacks.java, ActorPack.java and Windows ActorArchive.cs cap complete actor archives at 48 MiB. The 42,233,226-byte enemy pack exceeded the manifest's 32 MiB check. WindowsCatalog handles overrides only. Release Manager links that class and separately parses the full Android manifest. Use 48 MiB for enemies in all four validators, retain the limits on other files, individual entries, transfer pieces and the aggregate. Cover the signed limits in ContentPacksTest, PackTests and ManagerChecks.
+
+The editor and Android Account.editor.json agree on Game content update panel account103, title account99, account100 account.contentDetails, account101 account.do.download and account102 account.do.later. Connecting uses account37 and note36Body account.progress. DesktopUpdater uses the existing shared account scenes and progress controls. No changes to UI, child IDs, renderer kinds, gameplay, native drawing, artwork, audio, timing or the UI contract. Check the update and connecting captures in the Release audit.
+
+## Patch report
+
+Windows 0.0.179 and Release Manager 1.3.1 accept the same 48 MiB enemy limit as Android 770. The editor 0.95.1 keeps the earlier client limits for old builds. A signed Windows release now archives the inventory separately from Client and Feed. Save & Export checks the version, complete set and loose pack hashes before restoring a lost Windows inventory. It can also restore the Android inventory and original documents from the matching app bundle. Existing originals are preserved. Repeated saves check the baseline identities and last ZIP. An unavailable transfer drive leaves a verified local ZIP for retry.
+
+Build-Desktop.ps1 -Test passed 1,706 checks on Release after Sync-Content. All 91 Release Manager checks passed, including both sides of the size boundary. The staged signed Windows binary passed readback, login probe, temporary publication and transfer verification. An isolated recovery test restored the Windows inventory byte for byte and rejected a modified archive. No live changes or API patch.
+
+Reviewed UI-AUDIT.html and four updater captures. All 634 captures passed their gates. Overall 3,122 of 5,575 nodes were observed, 36 lookup only and 2,417 unobserved. Check, verify and packs show account37, account35 and note36Body among six nodes. The prompt shows account103 and account99 through account102 among eight nodes. Each has two existing native images and three text blocks, with no generated IDs in these captures. No UI contract change.
+
+The build also checks the list of actor files. The two clients expect exactly 903 enemy and boss entries and the original IDs. Windows verifies dimensions too. Existing artwork can be replaced within limits. New image IDs require a client build. A future signed asset index with smaller, independently replaceable archives would let content grow without replacing the entire collection.
+
+The isolated Android release build passed lint after the report output moved to temporary storage. An earlier build attempt stalled during Kotlin compilation. Both APK and release AAB matched every hash in the restored 13-file baseline, and the debug APK signature matched 769. A test run without a WPF synchronization context exposed a cross-thread status update before signing. The editor now uses its dispatcher, and the rehearsal runs with the same context as the app.
+
+The final isolated Save & Export rehearsal produced no ZIP for a clean workspace and exactly one signed transfer for a temporary Projects label edit. A repeat save selected the same verified ZIP. Release Manager reviewed and applied the combined feed in a temporary publication folder. Android downloaded only documents.irlpak (0.21 MB), and the protected Windows release read back layouts.irlpak (0.33 MB) after one transfer request. Seven focused Android pack tests passed with the signed rehearsal ZIP, including the editor installation and restart check. The separate combat-only input fixture runs only with its own optional ZIP. Editor quick release, linked map and arena checks passed. No test content went live.
+
+## What remains
+
+**Unfinished and known issues.** Only Snowball Fight is available for arena queues. Sparse modes have empty slots and the lobby retains winter art. Earlier Android full-suite failures, inventory clipping and dungeon connection reports remain open. Room progress is in memory and ends on shutdown. New mechanics and art need corresponding gameplay and asset support.
+
+**Awaiting verification.** Full API and Admin builds, database settlement, Docker deployment and live staff tests require Geoff's GameServer PC. Compare Android and Windows on the same POI, including artwork, fog, mixed-level assist, expiry, room changes and acknowledgements. Also verify custom arena NPC services, mixed parties, seasonal closure, reconnect, Yeti combat, courtyard return, indoor dashboard and roster focus portraits.
+
+On the GameServer PC, update Release Manager and check the existing feed path and public keys. Publication and device checks on both client builds remain pending. Test mounted-drive delivery, cancel, interrupted download, relaunch and rollback under live conditions.
+
+## What's next
+
+Publish the Windows binary feed and distribute the matching Android build before publishing game content for these versions. Verify a single reversible screen edit on both clients after login, then reopen both and confirm there is no second download. Continue the two-room world event checks below, then work on connection recovery during map transfers and combat return.
+
+# Adventure zone world events / Windows 0.0.178 / Android 0.1.236 (769)
+
+Android audit before Windows edits. TestDungeonIndoorController applies snapshots to AuthoredDungeonActors, then refreshes radar. Actor state uses the current class, adventureTags locks, survey visibility, CreatureMapView, visualAssetKey, nameplate and scaled hit target. Tap uses AdventurePrompts.editor.json Prompt · Select, ui1313 with ui1309Body title, ui1310Body message, ui1311Body close and ui1312Body engage or assist. Reuse these on Windows with SharedUi. Combat uses the existing assigned run, source map music, encounter/session identity and server state on return. WorldEventPresentationController uses latitude and longitude for overworld overlays. Draw the indoor event area in the terrain projection before the exploration veil and remove actors when a wave ends. Reuse phase information in the authored selection message. Existing WorldEventRewardModal and acknowledgement remain authoritative for pending rewards on returning to outdoor polling. Objective props use WorldEventMarkerOverlayView's WorldEventPresentationCatalog.propDrawableFor, packed bitmaps and spent opacity. Windows resolves the catalogue art key with the same tile aspect and adds one reviewed DrawImage to DungeonMap.cs. The audit identified three new drawing calls in DungeonMap.cs. DrawEllipse, DrawRoundedRectangle and DrawText correspond to drawOval, drawRoundRect and drawText in AuthoredDungeonMap.drawEvents for the world-space footprint and marker, transformed with the same terrain camera. Recorded one call each and retained all previous checks. The new finder-event-wave capture requires the existing prompt frame and four shared children. Check AdventureEnemyTest, FinderTests and both engage/assist contracts. Keep PC pointer and WASD input.
+
+## Patch report
+
+Windows 0.0.178 and Android Alpha 0.1.236 (769) display active-class adventure enemies, shared encounter locks and server-provided event groups. The selection prompt shows the phase, groups cleared and time left. Returning outdoors uses the existing pending reward flow. Editor 0.94.0 provides a level preview, difficulty tuning, a persistent version label and walkable POIs with a default 20 by 20 footprint and 12 by 12 minimum. Server 772 supplies the natural catalogue, a common opportunity per site, independent room state and durable phase receipts. The staff dashboard obtains its build number from the running API.
+
+The Windows Release build and local pack preview passed all 1,702 tests. UI-AUDIT.html reports 634 captures, zero gate failures and 3,122 of 5,575 named nodes observed, with 36 lookup only and 2,417 unobserved. Reviewed finder-event-wave with the level 17 Sentinel, phase 2, one of three groups cleared, Close and Assist. Its 26 observed elements include the shared prompt. The 21 native records include existing buttons, images, labels and HUD children. No generated IDs on this capture. The first audit flagged the native map art described above. Two reruns exposed elapsed time leaking from guild guide captures into the legacy timer test. Discarding only the locally stamped deadline before opening a fresh legacy payload retains the exact 24s assertion. No live countdown behavior changed.
+
+All 11 focused Android checks passed and the debug signing certificate matches 768. Editor navigation, workspace, map, publication, linked-map and arena fixtures passed. The older export fixture now compares the expected active-class policy and placeholder level along with the remaining dungeon data. The isolated server harness passed 238 checks covering placement, an additional synthetic definition, timing, independent progress, shared reward identity and expiry. The dashboard harness compiled Razor and tested the build route and offline fallback. The installer preview verified all 18 files against the prepared source baseline.
+
+## What remains
+
+**Unfinished and known issues.** Only Snowball Fight is available for arena queues. Sparse modes have empty slots and the lobby retains winter art. Earlier Android full-suite failures, inventory clipping and dungeon connection reports remain open. Room progress is in memory and ends on shutdown. New mechanics and art need corresponding gameplay and asset support.
+
+**Awaiting verification.** Full API and Admin builds, database settlement, Docker deployment and live staff tests require Geoff's GameServer PC. Compare Android and Windows on the same POI, including artwork, fog, mixed-level assist, expiry, room changes and acknowledgements. Also verify custom arena NPC services, mixed parties, seasonal closure, reconnect, Yeti combat, courtyard return, indoor dashboard and roster focus portraits.
+
+## What's next
+
+Install Server 772 over 771, check the staff build label, sync Editor and publish one test-only POI set to Every opportunity. During an eligible window verify the same selection in two rooms, clear one first, then verify each qualified character receives just one phase credit even after switching. Next focus on connection recovery during transfers and combat return on both platforms.
+
+# Arena services / Windows 0.0.177 / Android 0.1.235 (768)
+
+Android audit before editing. TestDungeonIndoorController routes the assigned spawn through HomeActivity and NpcDialogueActivity. TestDungeonNpcConversation sends talk for each SnowgroundsGuide page, including closed, welcome, rules, points, modes and queue in fantasy/snowgrounds_guide.json. Preserve the existing dialogue speaker, body and choice templates, portrait, snowgrounds.open result, range errors, and SnowgroundsGuideTest coverage. Route the server offer to SnowArena using the same AdventurePrompts lobby, match and results bindings, terrain atlases, hits, pickup timing, sounds and controls described below. Windows keeps the draggable dialogue, pointer and WASD. Recheck the configured NPC, dialogue action and closed state in FinderTests and retain the original marshal captures.
+
+## Patch report
+
+Windows 0.0.177 and Android Alpha 0.1.235 (768) consume the arenaService on the current NPC interaction. The service name, available modes and queue identifier come from the server. Normal dialogue options remain. Arena entry carries the NPC placement and queue ID. A missing offer blocks a stale choice. Exhibition results have no token payout. Managed queues return to the host map. Editor 0.93.0 publishes these settings to Server 771 over 770.
+
+The first Windows assertion looked only at TextBlock content. The shared choice can render a Button. The fixture now checks the displayed label and primes the portrait before capture. Added finder-custom-marshal and finder-custom-queue to the contract because they use the same Npcs.editor.json choice0 and AdventurePrompts.editor.json arenaLobby subtrees as the existing marshal, with an alternate NPC ID and queue. The fixture checks service withdrawal and successful routing to the exact placement. No prior expectations were removed.
+
+Release Build-Desktop.ps1 -Test passed all 1,701 tests and the local pack preview. Reviewed the custom dialogue and lobby, legacy marshal, lobby, welcome, modes and closed screens. UI-AUDIT.html recorded 633 captures and zero gate failures. 3,122 of 5,575 named nodes were observed across the app. 36 were lookup only and 2,417 unobserved. The new captures include the existing native text, image and button children, scoped HUD and NPC labels and lobby text. No generated IDs appeared for these captures. Android passed the 19 focused arena, dialogue and media checks. The debug signing certificate matches 767. Offline arena simulation passed 50 checks, and editor fixtures exercised rotation, service assignment, sync, stale references and reopening.
+
+## What remains
+
+**Unfinished and known issues.** Only Snowball Fight is supported. Sparse lobby modes retain empty authored button slots. The lobby still uses winter artwork. Prior Android suite failures, inventory clipping and dungeon connection reports remain open.
+
+**Awaiting verification.** Server 771 build, integration tests and deployment run on Geoff's separate PC. Verify both clients side by side with a moving NPC, quest and shop coexistence, mixed parties, reconnect, seasonal closure, reward settlement and return to the right map. Earlier checks for the Yeti fight, courtyard return, indoor dashboard and roster focus portraits remain open.
+
+## What's next
+
+After Geoff installs 771, publish a staff-only queue with two compatible maps. Play two matches on Android and Windows, verify alternating maps, and verify a second queue stays separate. Then address connection recovery during dungeon and arena transfers, checking party re-entry, voice and HUD against Android.
+
+# Map Editor arenas / Windows 0.0.176 / Android Alpha 0.1.234 (767)
+
+Android audit before implementation. TestDungeonIndoorController.openRequestedArena checks admission and passes arenaModes to SnowArena. SnowArena.show binds AdventurePrompts.editor.json Snowgrounds Lobby, Match and Results through SheetSkin. Reuse the Phone arenaLobby, arenaPlay and arenaResults trees and existing ui.duel, teams, guild, solo, practice, blue, red, clock, ammo, tip, exit, again and back bindings. Only the phone mounts ui.stick. Windows retains keyboard input, pointer throws, phone pitch and fog. AuthoredDungeonMap.activity resolves the village atlases and drawTerrain sends the arenaRole, position and board footprint to SnowArena.Field. Both render team names, scores, or both over the authored 2-tile prop. Keep HUD data visible until both components are in sight. Use the server layout width for destructible cover, the StartRound rules for names, and existing solo and duel naming. Existing pickup, time, freeze, audio, reward and reconnect paths stay intact. Test against SnowArenaTest, arena-rules.test.json and SnowArenaTests including alternate lobby and sign states.
+
+## Patch report
+
+Windows 0.0.176, Android Alpha 0.1.234 (767), Game Editor 0.91.0, server package 769 over 768. Authored dimensions now control layout, collision indexing and destructible cover. A complete team board, or both a name and score in full view, hides that side's HUD readout. Partial signs keep the readout available. Windows keeps the full viewport with keyboard and pointer control. Both clients use the server arena title in the existing Lobby title node and replace the 1v1 hint on queues without duels. Lobby, waiting, gameplay, results and errors reuse AdventurePrompts.editor.json. No new UI assets or sound were required.
+
+The new arenaRestricted contract covers shared title, help, teams, solo, queue status and back. An intermediate test required arena_duel when the fixture was changed to offer Teams and Free-for-all. Review of smoke-arenaRestricted.png and the recorded nodes confirmed that only arena_teams and arena_solo were rendered as queue choices. The new fixture now requires both and explicitly rejects duel and guild actions and the practice element. The regular lobby keeps all five. The new arenaSplit fixture exercises a custom team label and an incomplete sign in the original arenaPlay tree. The red readout remains on screen. The clock is covered by the visible timer. Existing contracts remain in place.
+
+Build-Desktop.ps1 -Test passed 1,699 tests on the final Release with zero build warnings or errors. Pack preview passed without publication. Reviewed the 10 arena captures and UI-AUDIT.html. Of 25 Snowgrounds nodes, 24 were observed. The only omission is Android's joystick, replaced by keyboard movement. The restricted lobby and split board have the same native shell as the ordinary lobby and signs (five TextBlocks, four Buttons and one Image). There are no generated arena IDs. The larger audit still has 16 generated occurrences, 36 lookup-only and 2,417 unobserved nodes across the client.
+
+The Android debug build passed 11 arena and 4 pack tests. The APK signature matches 766. Local server rules and simulation passed 50 checks, including a wide field, spawn and barricade coordinates and mode rejection. The extracted installer accepted the four expected source hashes, identified an already updated tree and refused modified input. The installer builds and tests on the GameServer PC. There was no live server change or publication. Editor fixtures checked a 37 × 26 round trip, type changes, limits, linked travel, history and six clean catalogue maps.
+
+## What remains
+
+**Unfinished features and known issues.** Event membership and menu entry still use the existing Frostlight flow. One arena is attached per season. Multi-map queues and NPC arena services are pending. Sparse queue lists retain the authored button positions with empty spaces. The prior Android suite, inventory clipping and dungeon connection issues remain open.
+
+**Awaiting verification.** Check both clients together for arena access, collisions, HUD, reconnect, round results and return to the village after deployment. Earlier live checks for the Yeti fight and courtyard return, indoor dashboard, focus portraits on roster changes and reconnect remain open. No device or live account was used.
+
+## What's next
+
+Install 769 on the separate GameServer PC. Use an alternate-size arena with only Teams and Free-for-all, a timer, split signs and custom names. Verify the same available queues on Android and Windows, play across a barricade, check visibility of a partly visible score, then finish and return. Repeat on stock Snowgrounds. Next implement seasonal map membership and a selectable entry point in Pass 3, followed by queue definitions and NPC services. Frozen Toy Factory remains the next major seasonal content feature.
+
+# Combat deaths / Windows 0.0.175
+
+## Android audit before editing
+
+Reviewed Android Alpha 0.1.233 (766) CombatEnemyBattlefieldController.syncEnemyActors and its three and four slot renderers, EnemyCombatActorView.bind and CombatActorLayoutV5, the death finality, extraction and Bone Rising presentation tests, plus Desktop CombatApi, CombatView, CreatureSprites, BoneBattle and BoneTests. Both platforms bind the same Combat.layout.json stage and enemy subtree (identical file digest eee21ddfc02f69 prefix). The enemyActor image uses enemy.visual. enemyCard, enemyName, enemyHp, enemyCast, enemyBuff, focus and target keep their existing bindings. Android draws RIP at runtime, with no separate artwork, sound or input action.
+
+An incapacitated snapshot immediately disables selection, aggro and reactions. Play the imported dead animation once, minimum 350 ms or 900 ms fallback, then wait 80 ms. Android places a 74 by 92 grey marker with rounded shoulders, 12 sp text and a 42 dp bottom margin in the enemy row. A slot with a prop keeps its own grave instead. A new living snapshot cancels the transition. Realtime and HTTP updates share this state. Desktop should keep time across roster rebuilds, draw within the existing enemyActor factory scaled for compact rows, and preserve the normal health and name card. No gameplay mutation, extra widget, player or pet change. Extend the existing guardians and ward fixtures for death, persistence, recovery and prop suppression.
+
+## Runtime drawing review
+
+The source audit flagged two additional DrawText calls in CombatView.cs (the RIP shadow and face) and one DrawImage call (the reusable frozen marker). Reviewed the three calls against Android's native marker above. UiContract records exactly these additions. The original cooldown text draw remains. The new bone-tombstone, bone-reinforced and bone-revived captures retain the shared enemy, enemyCard, enemyName, enemyHp and action nodes and the enemyActor, enemyBuff, enemyCast and target factories. No extra button, layer of editor JSON or standalone native panel.
+
+## Patch report
+
+Windows 0.0.175 uses the imported death duration plus Android's hold time. One clock per enemy survives repeated snapshots and new rows. Only a server-reported incapacitation can create the marker. A returning or removed participant clears the clock. Player and pet artwork, target permissions, cast timing and server actions are unchanged. The first offline run caught a stale image on a revived minion until the next animation tick. The renderer now refreshes on the state change. Reviewed the guardian pair, ordinary marker, new reinforcement, revived target and Bone Warden grave captures. The marker stays with its row, the reticle switches to a living enemy and the existing grave has no RIP overlay. The focus portrait can still appear blank in captures immediately after rebuilding rows while the avatar loads.
+
+Build-Desktop.ps1 -Test passed all 1,697 checks on the actual 0.0.175 Release with no final build warnings or errors. Reviewed UI-AUDIT.html and the new captures. The 629 captures have zero gate failures, 3,122 observed nodes, 36 lookup only and 2,417 unobserved. All 16 generated IDs belong to NPCs, Inventory and Social. The marker adds no native child type over the guardians scene. Combat.layout.json has 68 of 184 observed. The existing enemyNumber remains inside a factory and enemyShield and enemyEnergy are lookup only. The repeated enemy actor, card, name, HP, cast, effects and target were observed. The Release pack preview passed, with no production publication.
+
+The shared Yeti freeze was a combat_actions_ability_id_fkey error (PostgreSQL 23503). Kragthorn used enemy_frostlight_bloom for healing events. The guardian writes a committed action for Packing Snow on move six, but Frostlight 732 omitted the ability definition. Server 767 adds the missing row on startup after Frostlight and checks all five guardian references. Existing definitions, foreign keys, event settings, rewards and encounter progress are preserved. The separate installer over 766 R3 needs no client data update. The local .NET 9 combat probe with mock dependencies resolved all six actions. Replaying their IDs against a SQLite foreign key using the original ability inserts reproduced the sixth-action failure. Repeating the new insert twice left one row and all 15 replayed rotations succeeded. Windows PowerShell 5.1 and PowerShell 7 verified the extracted installer on scratch trees, including a later registration, repeated application, conflicting source refusal, byte-exact rollback and simulated external command sequence.
+
+## What remains
+
+**Known issues.** The earlier Android suite failures, inventory clipping and dungeon connection items remain open. Check focus portrait loading on a live roster change.
+
+**Awaiting verification.** Geoff's GameServer PC runs the full .NET 10 build, server tests, Docker deployment and PostgreSQL startup migration. The two-client fight, courtyard return, Android side-by-side comparison, earlier indoor dashboard check and live reconnect remain outstanding. No live server or account was used here.
+
+## What's next
+
+Install server 767 on the GameServer PC. Start a new ready check and keep the Yeti above 18% health through Packing Snow. Check both clients receive the next Snowball Barrage, that the minion marker and selection agree, and that victory or retreat returns both characters to the courtyard. Repeat with the other client leading. Frozen Toy Factory remains the next major seasonal feature.
+
+# Guild raid recovery / Windows 0.0.174
+
+## Android audit before editing
+
+Reviewed Android Alpha 0.1.232 (765) GuildConstruction.send, poll, commit and sheet, HomeActivity resume and pause, GameplayApiExtensions error decoding, GuildStarTest, the shared Projects.editor.json / Guild courtyard page and Desktop ProjectTests. Android dismissed the sheet on submission, reported failure only through a short GameToast and ignored repeat combat session IDs. Windows GuildCommand closed the sheet and used a transient interaction notice. Both could drop a click overlapping the two-second view poll. The current dialog uses guildProject_notice (ui.notice), guildProject_ready (ui.ready), guildProject_begin (ui.begin) and guildProject_part0 (ui.part0 with option0) in Raid. Keep SheetSkin and SheetPopup on Android and SharedUi on Windows. Preserve the Yeti combat extras, normal room checks, movement, timer, heart drawing, audio and touch or mouse controls. No new layout or node is required. Verify a rejected launch through a subsequent refresh, a new ready attempt, an authorized resume and spectator state.
+
+## Patch report
+
+Windows 0.0.174 and Android Alpha 0.1.233 (766) retain raid submission errors in the open Raid notice through background refresh. Ready, Leave and Awaken can wait for an in-flight view poll. When the selected character has a fight, the existing refresh row can request re-entry using fresh server authorization. The manual Guild Raid 766 patch over 765 corrects the home-state database constraint failure reported by PostgreSQL. It records the original courtyard on the combat session, removes both home fields during the initiator and roster transition, protects a fight during room reconnect and validates occupancy and membership before returning. Failed starts clear only their own empty reservation. The database constraint, season, permanent progress, boss mechanics, other boss profiles and rewards remain unchanged.
+
+Build-Desktop.ps1 -Test passed all 1,694 Release checks. The project fixture now covers a persistent rejection after polling, immediate ready retry, rejoin and ordinary spectators. Inspected the ready, locked and active screens and UI-AUDIT.html. The 626 captures had zero gate failures, 3,122 observed nodes, 36 lookup only, 2,417 unobserved and 16 existing generated occurrences. No new native controls or editor contract changes. All 26 targeted Android checks passed and the signed APK matches the previous signer. The Android build used a temporary copy. Local server fixtures verified the state transitions, wrong court rejection, immediate retry after simulated startup failure, Yeti mechanics, first win, leader mail and repeat settlement. Installer preflight, repeat application and rollback after an intentional build failure passed on scratch copies.
+
+## What remains
+
+**Existing issues.** The outstanding Android suite, inventory clipping and dungeon connection items in prior reports remain open. No new failure was found in the tested client paths.
+
+**Awaiting verification.** The actual .NET 10 server build, PostgreSQL checks and deployment run on the separate GameServer PC. The local harness used mock database and combat dependencies. Live two-player re-entry, full victory and return, the Android device comparison and prior indoor dashboard check remain open.
+
+## What's next
+
+Install server 766 over 765. Ready Android and Windows together and have one awaken the guardian. Verify both appear in the same fight, finish or retreat, then check courtyard movement and a second ready attempt. Repeat with the other client leading. Frozen Toy Factory remains the next major seasonal feature.
+
+# Snowman ready check / Desktop 0.0.173
+
+## Android audit before editing
+
+Android Alpha 0.1.231 (764) GuildConstruction.send posts to /api/game/guild/project. View polls at eight seconds idle and two while ready or fighting. It updates the yard but the open sheet only reads seconds on creation. HomeActivity resumes and pauses polling. SheetSkin, SheetPopup and SheetContent render the Projects.editor.json / Guild courtyard subtree. Reuse guildProject_caption, guildProject_notice, guildProject_ready and guildProject_begin (ui.caption, ui.notice, ui.ready and ui.begin), Raid, Refresh group, Close and existing SharedUi button actions. The deadline is a window for any ready member to awaken the Yeti immediately. Start stays server-authorized. Respect proximity, leaving, expiry, active combat, closed events, edition changes and zero progress. Retain the original encounter extras, combat music and controls. GuildStarTest and ProjectTests cover existing materials, raid, completion, trophy and action states.
+
+Android drawFigure reuses a Paint carrying the blue yard oval's alpha into bitmap rendering. IndoorView.DrawStar draws an equivalent hard ellipse. Both platforms draw a solid circle underneath the heart. Reuse the original Snowman art, stage settings, heart path, touch bounds and tap/click actions. Restore bitmap opacity and soften the heart light using native radial gradients. No new art, scene, audio, layout or control is required.
+
+## Patch report
+
+Windows 0.0.173 and Android Alpha 0.1.232 (765) consume the shared server deadline. Each client estimates the remaining duration at receipt, uses a monotonic clock to advance it locally and corrects it with courtyard snapshots every two seconds while open. Members see remaining time on Ready or Awaken. Expiry clears the displayed group and removes Awaken. The view response updates raid fields without replacing the inventory with its empty preview quantities. Closing, leaving for combat or switching tabs releases the timer. The completed heart uses a feathered radial light. The blue ground oval has been removed.
+
+Server 765 is a manual API patch over Courtyard 761. The supplied log identifies a query translation failure during the combat eligibility check. GuildRaidQueries.Fighting binds roster IDs and status codes as plain arrays and uses explicit Enumerable.Contains. The installer generates SQL with the actual PostgreSQL provider as a required predeployment test. An in-memory server fixture exercised the ready deadline, empty group, conflict on live combat, withdrawn and retreated players, solo launch, victory, mail and repeat settlement. Installer dry run, idempotence and rollback after an intentionally failed build were checked on scratch copies. No live server changes, season publication, layout changes, migration or balance changes were made.
+
+Release Build-Desktop.ps1 -Test passed all 1,694 checks including the expanded project fixture for two clocks, live membership, fallback seconds, expiration, leaving, joining and closing. Reviewed the ready and battle sheets, stage 6 and 7 courtyard captures and UI-AUDIT.html. 626 captures, zero gate failures, 3,122 observed nodes, 36 lookup only, 2,417 unobserved and 16 existing generated occurrences. The original shared editor nodes remain observed. No new native controls, IDs or baseline changes. All 25 targeted Android unit tests passed. Gradle required a writable temporary project copy using the installed JetBrains JDK. The signed debug APK matches the previous signer.
+
+## What remains
+
+**Known limitations.** Network latency and the polling interval can briefly affect the time or ready count. Older servers only send whole seconds and still have the failed launch query. Existing unrelated inventory label, Android suite and dungeon connection follow-ups remain as recorded below.
+
+**Awaiting verification.** The full server checkout and production PostgreSQL provider are on Geoff's server PC. Provider translation and the live two-player encounter have not been verified locally. Physical side-by-side Android and Windows checks and the prior indoor dashboard check remain open.
+
+## What's next
+
+Install Guild Raid 765 on the server PC. With both updated clients open at the star, join at different times, leave and rejoin, allow one window to expire, then awaken in a fresh window. Confirm a single Yeti fight contains both characters and both return safely. Frozen Toy Factory remains the next major seasonal feature.
+
+# Indoor online status / Windows 0.0.172
+
+## Android audit before Windows changes
+
+Android Alpha 0.1.231 (764) uses WorldPresenceController.connectPresenceBlocking for authenticated /realtime/presence. WorldHomeStateController.enterHomeFoundationMode clears pending updates and stops location tracking. WorldPresenceController suppresses queued movement and anchor heartbeats with an active home instance. WorldForegroundRuntimeController pauses location on pause and stops the presence hub on destroy. WorldGameplayController also releases the hub on character change. HomeActivity and HomeRealtimeClient use a separate /realtime/home channel for JoinHome, occupancy, movement and heartbeats. The existing presence connection can survive a hall visit. The server's PresenceHub.OnConnectedAsync registers the server-selected character and platform before any movement. The admin CharacterRosterEndpoint reads that registry.
+
+Windows EnterWorldAsync releases the outdoor WorldConnection before either joining or resuming a room. BuildRoom starts the home channel alone. Keep an authenticated presence connection for the lifetime of a live home session, with no public coordinates, cell requests or joystick transition. Keep room movement on its original channel. Reuse GameApi.ConfigureHub and the existing platform and session headers. A room reconnect or floor change must not start a second presence loop.
+
+Reviewed GuildHallTest, CheckHallContracts, CheckInstanceContracts and the guild-roster fixture. No screen or input changes. Guild.editor.json / guildWindow / guildRoster retains memberRow0, memberName0, memberArt0 and memberInfo0. GuildHallScene, native IndoorView, the existing HUD, assets, audio and UiContract.json stay unchanged. The admin dashboard is server-rendered. Test the transport independently of the existing local self-row display rule.
+
+## Patch report
+
+Windows 0.0.172 opens an authenticated presence connection when entering or resuming a live Guild Hall, courtyard, home or tavern. It retries independently after a failed start or disconnect. ExitWorldAsync cancels the room and waits for disposal before the next session. No changes to Android 0.1.231 (764), Game Editor 0.89.3, GameServer 761, the published event or the production update baseline. No server installation required.
+
+Build-Desktop.ps1 -Test passed all 1,694 protected Release checks. Five new checks use the SignalR client with in-memory HTTP to cover Windows authentication, startup failure, a dropped connection, a single active connection, cancellation, disposal and absence of world method calls. A separate local run against the available admin roster and registry snapshot passed 52 assertions, including a Windows reconnect alongside an Android character. The mock database harness had one unused parameter warning. Desktop compiled with no warnings.
+
+Reviewed courtyard, hall interior, guild roster and tavern captures and UI-AUDIT.html. All 626 captures passed the audit with 3,122 observed nodes, 36 lookup only, 2,417 unobserved and 16 existing generated occurrences. The guild roster still uses the shared member template. No new native controls, generated IDs or baseline changes.
+
+## What remains
+
+**Known issues and unfinished work.** The separate dungeon session lifecycle is outside this fix. A network interruption may temporarily remove a character from the list while the hub reconnects. Previous inventory label clipping, Android suite failures, manual raid refresh and authored guide costs remain open as recorded below.
+
+**Awaiting live verification.** The local fixture checks do not establish live dashboard timing. Existing Snowman icon, guild and raid checks below remain open. No live accounts or server operations were used.
+
+## What's next
+
+Launch 0.0.172 locally, check Player activity with Windows and Android together in the courtyard, return outdoors and sign out. Expect one row per connected character and removal of the signed-out character. Also check a direct login into the hall. Frozen Toy Factory remains the next major seasonal feature.
+
+# Guild material artwork / Windows 0.0.171
+
+## Android audit before Windows changes
+
+Verified the five synced item IDs and icon keys, ProjectWorkshop and GuildProjectRules. For frostlight_packed_snow, frostlight_frame, frostlight_scarf, frostlight_hat and frostlight_heart the inventory.frostlight suffixes are snow, frame, scarf, hat and heart. Android GuildConstruction renders Projects.editor.json / Guild courtyard / guildProject_part0..4 / guildProject_icon0..4 (ui.icon0..4) in Build and Guide. SheetSkin loads the five courtyard_* images. InventoryModal, HomeCraftingModal.craftingItemIcon and craftingDrawable, AuctionHouseActivity, TradeModal and HomeMailboxModal use InventoryIconResolver on those server keys. The furnishing override does not apply to these stackable materials. InventoryIconStandard draws the usual item tile. Crafting uses the same output for the list, batch and receipt. No input, audio, quantity, cooldown, network, event or reward behavior changes. VisualPackTest checks each resolver ID, packed marker and original PNG. The five illustrations now share inventory entries between the menu and inventory. Validate the existing 484 and five additions, with the same pending catalogue exclusion.
+
+On Windows Sync-Content reads the Android aliases into art-index.json. UiCatalog.Art and Graphic resolve them for ItemArt, the inventory grid's itemArt (inventory.cell.icon) and CraftBrowser's recipeIcon0, outputArt and productArt0 in Crafting.editor.json. Continue using the existing scoped SharedUi templates, drag and mouse input. Add fixtures for all five bag icons and a real recipe selection. Keep existing Tree decoration, build, guide and inventory checks. The change from 484 to 489 reflects five distinct new item entries. The prior images are preserved and the five corresponding raw UI copies are removed from the media pack by the existing exact-match packing pass.
+
+## Patch report
+
+Android Alpha 0.1.231 (764) and Desktop 0.0.171 use the five original Snowman illustrations for both the courtyard and inventory items. No item IDs, recipes, editor layouts, game rules, live publication or updater baseline changed. The existing Game Editor 0.89.3 catalogue reads these mappings at startup. The editor test resolves every thumbnail and compares the source bytes with the appropriate courtyard image. No new server installation is needed on GameServer 761.
+
+The protected Release Build-Desktop.ps1 -Test after Sync-Content.ps1 passed 1689 tests. The suite checks decoded image equality for each of the five keys. Added the snowman-inventory, home-snowman-recipes and home-snowman-batch scenes to UiContract.json to cover the real inventory and crafting templates while keeping the existing Tree and bag fixtures. Reviewed the inventory, recipe list and batch screenshots and UI-AUDIT.html. No new native controls, generated item IDs or UI audit failures in 626 captures. Across all screens 3122 nodes were observed, 36 lookup only and 2417 unobserved. The 16 existing generated occurrences belong to NPC, social and inventory. NU1900 reflected the unavailable offline vulnerability feed.
+
+All 58 targeted Android tests passed. The inventory archive matches between the signed APK and Desktop. Verified the 484 original image payloads are unchanged. Only the five courtyard icons moved from media to inventory. The menu references those same entries. The APK signature matches 763.
+
+## What remains
+
+**Known issues.** The existing inventory tile truncates long labels. Earlier full-suite Android failures, manual raid refresh, authored guide costs and other port issues remain as described below. No open icon mismatch was found in the tested screens.
+
+**Awaiting live verification.** No live character, physical Android comparison, auction, trade or mailbox transaction was used. The existing server and guild checks remain open.
+
+## What's next
+
+Open an existing Snowman part in the bag and compare the crafting output with the same Build row on both clients. No recrafting or server-side migration is necessary. Frozen Toy Factory remains the next major seasonal feature.
+
+# Snowman workshop guide / Windows 0.0.170
+
+## Android audit before the Windows changes
+
+Traced GuildConstruction.kt mode 3, GuildStarTest, SheetSkin, SheetPopup, SheetContent and the existing ProjectTests.cs tab flow. Projects.editor.json > Guild courtyard keeps the guildProject_help action, title, illustration, meters, notice, tabs, part0..4, icon0..4 and option0..4. Each material header is followed in the shared stack by guildProject_guideCost0..4 and guildProject_guideHow0..4, then guideFinish and guideDelivery. Each has the corresponding ui.<role> binding. Only Guide shows these rows. Both clients measure the text at the available width, allowing vertical scrolling by touch or mouse wheel. The original icons, winter animation, header, group timing and project API remain unchanged. No additional request, gameplay action, sound or native drawing. Empty bags and finished projects can still open the guide while the event is active.
+
+Checked server 761 GuildSite, GuildProjectRules, ProjectWorkshop and the local synced editor recipe snapshot. One pack grants two snow every two minutes. The four active recipes match the defaults and each yields one part with level 1 profession, tier 1 tool and station. Verified intermediate costs for ingots, thread, cloth and extract, and resource names against inventory and gathering data. Server 761 sends bag counts and targets without the recipe catalog. Instructions use authored text in the shared document. If recipe tuning changes, review that text when shipping client content. Additive contract checks should cover all costs, instructions and the bottom of the scroll, with the previous Guide assertions intact.
+
+## Patch report
+
+Desktop 0.0.170, Android Alpha 0.1.230 (763) and installed Editor 0.89.3 share the expanded Snowman workshop. The twelve new editor rows give the packing yield and cooldown, the ingredients for one craft, intermediate recipes, sources, tools, workstations, trade, auction and delivery. The first delivery locks the target. No changes to the six Tree scenes, gameplay, server, editor drafts or event publication.
+
+Build-Desktop.ps1 -Test ran against synced, protected Release files. 1681 tests passed. Reviewed the top and end of the guide and verified that switching to Raid hides the guide. UI-AUDIT.html reports zero failures in 623 captures, with all 72 courtyard nodes observed. The 12 new rows use shared text. There are no new native controls or generated IDs on the guide. Across the application 3122 nodes were observed, 36 were lookup only, 2417 were unobserved and 16 generated occurrences remain in NPC, inventory and social screens. Offline NuGet audit warning NU1900 remains. No production bundle or service was updated.
+
+Android passed 45 targeted tests, including the recipe text, order, placement and existing screen-band checks. APK signing matches 762. Editor validation checked the ingredient lines against the four GuildProjectRules definitions. The installed document was verified against both client sources.
+
+## What remains
+
+**Known limitations.** Guide text ships with the clients. Recipe changes require a matching content update. No other new issue is known in the tested guide states. Prior Android full-suite failures, manual raid refresh and earlier port issues remain as recorded below.
+
+**Awaiting live verification.** No physical Android, live station, guild bag, raid, or rewards test was performed. All previous mixed-client checks remain open.
+
+## What's next
+
+Compare Guide on a phone and Desktop against the same active server 761 workshop. Try one scarf from eight Wild Fiber, confirm the amount on Build and verify the second client sees the delivery after reopening. No new server installation is required. Frozen Toy Factory remains the next major seasonal feature.
+
+# Frostlight guild project / Windows 0.0.169
+
+## Android audit before the Windows changes
+
+Traced GuildConstruction.kt, GuildStarTest, CommunityProject.kt and CommunityProjectTest, FestivalInvitation.kt, InventoryIconResolver, SheetSkin, SheetPopup, HudPart and SheetContent. Projects.editor.json > Guild courtyard is a scrollable stack. The guildProject frame (ui.frame) owns guildProject_<role> with ui.<role>. Title, caption, notice, close, snow, ready, begin, help and prize retain their IDs. Tabs group build, raid, prize and help. Each part0 through part4 is now an actionable panel with its own icon, material, amount, bag, rail/progress or option child. Checked the inventory.frostlight aliases in the first preview. The packed snow alias showed a ring, and the hat alias showed a hide. Android now reads five dedicated courtyard_snow, courtyard_frame, courtyard_scarf, courtyard_hat and courtyard_heart images from the shared document using SheetSkin. Keep them in the guide and build rows on Windows with the same Image nodes. The inventory itself is untouched. Score is capped delivered units divided by required units, stats show builders, personal units and wins. Never derive an unlocked raid from the percentage.
+
+Hero and strand use FestivalInvitation's pine, garland, lights, gifts, star, falling snow and the same stage drawing as the courtyard, including furniture overrides and trophy art. Android Canvas and bitmap emblems correspond to FestivalPicture with DrawingContext, the window timer and mouse buttons. The media use the existing fantasy/project pack. No audio changes. Input stays in the scrollable phone prompt. Tab changes are local. POST /api/game/guild/project remains authoritative for open, snow, give, ready, leave, begin and place with the current edition or trophy edition, instance and nonce. View polling at 8s or 2s during readiness or combat carries no bag inventory. Preserve server errors, invitation and combat handoff. Exercise distance, no inventory, permanent quantity confirmation, targets, active/closed, busy, manager, staff trophy, storage, selection and ready group states. Extend UiContract additively with the new children and hero/strand factories on top of the prior four guild fixtures.
+
+Reviewed the five intentional Text to Panel signatures for guildProject_part0 through part4. Each keeps the old binding and shared renderer and contains separate material, quantity, inventory image and meter nodes or the alternate action label. The two FestivalPicture factories draw the header and strand. The extra DrawImage calls paint the star and gifts. One StackPanel and TextBlock compose the same icon above each editor tab as the Tree menu, matching Android compound drawables. No new standalone native actions. The old scene assertions remain in place.
+
+## Patch report
+
+Windows 0.0.169, Android Alpha 0.1.229 (762) and installed Game Editor 0.89.2 share Projects > Guild courtyard. The menu displays the actual Snowman stage, animated snowfall, lights and gifts. Build shows total units and per-material meters with five illustrated icons. Raid opens automatically on completion. The Guide explains sources, trading and target locking. Eligible trophies can still be placed, stored and browsed outside the event. The editor now accepts the actual Tree scene names, retains the older names for file loading and exposes the courtyard in the same list. The six original Tree scene definitions were verified unchanged. Existing drafts and publication were untouched. GameServer 761 is unchanged.
+
+After Sync-Content.ps1, the protected Build-Desktop.ps1 -Test Release run passed 1680 tests. Offline fixtures exercise full, partial and empty quantities, tab navigation, packing, confirmation, distance, raid lock, ready, leave, awaken, refresh, battle, storage, placement, inactive archive, staff restrictions and the empty collection. Inspected the actual Desktop screenshots. UI-AUDIT.html reports zero contract failures in 622 captures, with all 60 guildProject nodes observed. The only guild factories are the winter illustration and strand. The shared buttons contain the expected native label and emblem. No generated guild IDs. Project-wide, 3110 nodes were observed, 36 were lookup only and 2417 remain unobserved. The 16 generated occurrences are in NPC, inventory and social documents. NU1900 was the unavailable offline vulnerability feed. Production baseline unchanged.
+
+The editor layout loader, export and guild settings checks passed. Android passed 44 targeted tests including compact, phone, landscape and tablet layout geometry. The APK signer matches build 761. The Android media index adds exactly the five illustrated icons to the original 833 entries. An earlier staging failure writing an existing APK was resolved by building in a fresh output directory.
+
+## What remains
+
+**Unfinished and known issues.** No known open menu regression in the tested states. Raid group refresh remains manual in the sheet. Earlier Android full-suite failures, remote presence in private instances, companion crowding, Christine's speech and event-specific providers remain open as listed below.
+
+**Awaiting live verification.** No live account, physical Android comparison, mixed-client raid or real reward was exercised. The GameServer, hall leases, portal and previous live checks from 0.0.168 remain outstanding.
+
+## What's next
+
+With GameServer 761 available on Geoff's server PC, open the same active star from Android and Desktop. Pack and deliver two snowballs, reopen the other client's Build tab and compare the counts, bag, character contributions and stage. Ready the guild, awaken the Yeti and check the permanent trophy after victory. No new server install or event publish is required by this patch. Frozen Toy Factory remains the next major seasonal feature.
+
+# Guild Hall access and automatic construction / Windows 0.0.168
+
+## Android audit before Windows changes
+
+HomeActivity.canDecorate and toggleEditMode use GuildHallController.refresh and GuildHallAccess.canManage from GET /api/game/home/guild/{instanceId}/access. Owner and officer management requires the unlocked hall. Temporary access and ordinary members can view only. HomeNavigationDialogs uses WorldHud.editor.json hud_location, hud_location_icon and hud_location_label with hud_gui_home for Edit Mode or View Furnishings. While editing, selection and Finish Editing replace travel. HomeDecorationEditor and HomeDecorationPlacementPolicy use the server edit lease, furniture snapshot, placement revision and protected centre circle. Desktop adapts drag, wheel and keyboard through the existing housing controls, including Housing.editor.json and Inventory.layout.json. No new scenes, music, sounds or art.
+
+GuildCenterModal.memberInfo and GuildModels use /api/game/guild. Guild.editor.json uses Guild roster memberRow0, memberArt0, memberInfo0 (guild.memberInfo.0) and Guild member profileInfo0 and profileArt0. Preserve the class artwork, scoped repeats, hidden statuses and Tell permissions. Only the authenticated character can correct its own stale offline presence. GuildStarTest, GuildHallTest, Phase44DGuildPresenceUxTest and HomeDecorationPlacementPolicyTest cover the Android rules.
+
+GuildConstruction polls the front yard on resume and every eight seconds, two seconds during readiness or combat. Projects.editor.json Guild courtyard keeps the sheet and its part, ready, begin, prize and close bindings. Canvas and DrawingContext project the same protected centre with built-in snow or a furniture override. Active zero deliveries use the first visible mound without granting a delivery. Inactive state retains the painted star. The controller clears editing on access loss or reconnect.
+
+## Patch report
+
+Desktop 0.0.168 was built with Build-Desktop.ps1 -Test against synced Android Alpha 0.1.228 (761) assets. Game Editor 0.89.1 is installed locally. The cumulative server 761 package accepts 759 or 760. Install on the GameServer PC and reopen the hall. Existing enabled Frostlight archives automatically receive the guild site on restore. No event was published and the updater baseline is unchanged.
+
+Desktop now reads canManage for guild decoration independently of private home ownership. It rechecks access during a visit, drops stale edit state on reconnect or revocation, handles layout changes without disconnecting and runs renewal and heartbeat before the movement pause. Managers can select the existing Edit Mode and Finish Editing actions. A stale offline entry for the selected character resolves to Online in the roster and member card on both clients. Other character states still come from the server. Phase one uses the existing Snow mound art on the protected star. No item, reward, lock or map marker is created at zero deliveries.
+
+The final protected Release run passed 1,674 tests. Reviewed the manager menu, grid around the star, mound at zero deliveries and owner profile. UI-AUDIT.html reports zero contract failures in 616 captures. UiContract.json adds hall-manager, hall-edit, hall-snow-0 and guild-owner-hall to exercise shared HUD and member nodes. The owner's card omits self-directed actions. The native action popup uses the existing WPF buttons and icons. Targets hud_location, memberInfo0, profileInfo0 and guildProject_part0 were observed as shared. Of 5,518 named nodes, 2,417 remain unobserved across the project and 36 have lookup-only coverage. The 16 generated occurrences belong to NPC, inventory and social documents. NU1900 reports that the offline NuGet vulnerability feed was unavailable.
+
+All 30 targeted Android tests passed. The debug APK has the previous signer. Editor checks passed on the old enabled archive, explicit artwork, upload and settings actions, main sync and local draft preservation. Isolated server fixtures checked an old enabled archive, schedules and audience, a fresh stage with zero items and unlocked targets, normal deliveries, combat and payout. Installer preflight and forced build failure rollback passed on local 759 and 760 fixtures.
+
+## What remains
+
+**Open defects and unfinished work.** The selected character correction does not establish how other clients see a player inside a private instance. Earlier Android full-suite failures, companion crowding, Christine's speech, raid ready refresh and event-specific providers remain as recorded below. This patch reran targeted Android tests only.
+
+**Awaiting live verification.** Full GameServer compilation and PostgreSQL, portal refresh, cross-device comparison, manager lease renewal, other guilds, temporary access, mixed-platform combat, rewards and the other live checks listed in 0.0.167 remain open.
+
+## What's next
+
+After Geoff installs server 761, test an existing active publication with no new delivery. Confirm the mound appears and opens for a member and an owner. Check a manager can edit outside the circle longer than one renewal interval while a member cannot. Compare the two roster views, then test the existing Yeti and trophy flow. Frozen Toy Factory remains the next major seasonal port.
+
+# Desktop 0.0.167 • Guild construction and LayerLab Boss Monsters 2
+
+## UI contract changes
+
+Six hall-snow captures exercise the Android stage thresholds, active heart and trophy in the courtyard with the shared HUD, in addition to the existing unoccupied hall. Four new sheet capture contracts record the actual shared controls. Android visual review found straight cuts through the scarf and hat. The revised GuildConstruction.kt builds shaded snowballs and branch arms before revealing the scarf. Desktop follows that art using ten ellipse sites for snow, shadow, buttons and light, two branch stroke sites, one heart path, three shared furniture image sites and one plinth. These correspond to Android canvas drawOval, drawCircle, drawLine, drawPath, drawBitmap and drawRoundRect. No menu or dialogue is drawn on that layer.
+
+## Android audit before Windows changes
+
+Android Alpha 0.1.226 (759) uses CreatureVisualCatalog and SpriteSheetCreatureActorView with PackedActors and ContentRuntime. The two boss sets use the five original 12 fps animations, 256px frames, shared foot/top anchors, scale 1.2 and boss category. ActorPacks.java produces 903 unique enemy sheets including the festival bell. The enemy archive now needs a 48 MiB bound. The new visuals have no automatic world spawns or inherited encounter profiles.
+
+HomeActivity resumes and pauses GuildConstruction. HomeSceneView draws at (0,85) cm in guild front_yard, excluding the star from the 50 cm grid and reserving a 535 cm radius in HomeDecorationPlacementPolicy, including offsets. SeasonOffer and SeasonRuntime use the authenticated lease for temporary access. GuildHallScene and FurnitureArt supply shell and front snowman art. Android projection and tap handling are native. Windows uses IndoorView projection and mouse input. Other room UI is unchanged.
+
+Projects.editor.json / Guild courtyard uses ui.frame and ui.title, caption, notice, snow, part0 through part4, ready, begin, help, prize and close. Android SheetSkin and SheetPopup choose the visible rows for construction, confirmation, ready, battle and trophies. Windows imports the same template via Sync-Content and SharedUi. The guild project POST carries instance, edition and action nonce. Polls are scoped to the courtyard, a fresh session launches CombatEncounterActivity using the same encounter and spawn IDs as TestDungeonIndoorController. Desktop uses DungeonRun.Resolve and OpenCombatAsync. Existing encounter and room audio apply. Test fixtures cover stage progress, bag quantities, readiness and trophy management. Android furnished(key) resolves each optional stage override and the stored trophy artwork with front-facing FurnitureArt. The Windows renderer preserves the same aspect-fit rectangle and defaults, including the uncovered face and eye highlights before the hat arrives. The hall-snow-2 fixture substitutes a sapling, proving an alternate stage can use that path. Staff trophies do not expose placement actions. UiContract additions cover only new captures and drawing calls.
+
+## Verification for 0.0.167
+
+The protected Windows Release passed 1,668 checks with 612 offline captures. Sync-Content imported the Android document. Projects.editor.json matched the editor, Android and Windows copies byte for byte. UI-AUDIT.html shows all 15 Guild courtyard IDs observed, no generated replacements and shared rendering of the visible rows. Dynamic buttons bind to the template. The four sheet fixtures use a sample indoor backdrop. Separate full-room fixtures show a mound, alternate sapling, branch arms, face without hat, finished heart and awakened heart on the actual courtyard star. Review caught the stale delivery prompt and cropped hat and arms. Android and Desktop now use rounded snow layers and a separate face stage. The optional art preview was tested with the sapling. Desktop has a NuGet vulnerability feed warning NU1900 while offline. The production updater baseline is unchanged.
+
+Game Editor 0.88.0 is installed locally. A WPF check opens the new tab with an offline snapshot, checks the nine art menus, selects the first pack Yeti by default and exports the rules. All fifteen new bosses have five artist-supplied animation grids each, checked across 1,920 frames. Android Alpha 0.1.226 (759) assembled and apksigner verified the debug signature against the earlier certificate. The targeting run passed 141 tests. The final full run passed 3,550 of 3,562 with 12 failures and zero skipped. A clean source comparison at Android 2cdaf1e reproduced every remaining failing test among 18 failures in 3,561 tests.
+
+GameServer 759 is a manual incremental patch over 0daee0b including Festival 758. See IRLMMO.GameEditor/Guild759/README.md. No deployment or publication was made. Isolated tests with substitute services verified receipt replay, target locking, out-of-order parts, foreign courtyard rejection, recipe seeding, solo launch, guardian rotation, single payout and leader mail. Package checks verified source fingerprints, refusal of local edits, simulated rollback and repeat preview. The API reserves the star permanently, even while the project is disabled. Existing furnishings are retained. Live trophies have four display slots. A low-level leader gets a letter and the guild owns the entitlement.
+
+## What remains
+
+**Unfinished features and known issues.** The delivery resources, built-in stages, combat script and wallet still use Frostlight content. Another festival can reuse the site, stage and trophy art selectors, configuration, edition records and placement, with content integration still needed. Readiness is local to the courtyard. Refresh the open sheet for the latest group and timer. The open Android failures cover architecture and extraction limits, image inventory and fingerprints, house drawing and geometry, walking, character reset and reward presentation assertions. Earlier open reports include companion crowding and Christine's speech. Frozen Toy Factory, other seasonal providers and dynamic NPC news remain on the roadmap.
+
+**Awaiting verification.** The complete server checkout, PostgreSQL, physical Android input, mixed-platform combat and live reward paths were unavailable here. Check status after death, retreat, reconnection, multi-guild isolation, guest access expiry, XP, trade, auction, and end-of-season placement. Live side-by-side parity and balance are unconfirmed. Earlier checks for Tree gifts and settlement, journal, inventory overflow, station minigames, Say, patrols, Snowgrounds, followers and staff portal remain open.
+
+## What's next
+
+Geoff installs the 759 package on the GameServer PC. Verify API readiness, then sync the season and enable the Guild project in an isolated staff run. Test two different-level guildmates on Android and Windows, then a second guild, a solo guest guild and a group larger than five. Check a contested final delivery, a wipe, return to the same courtyard, one trophy and a later daily win. Close the event and recheck access, trophy persistence and the current Tree. Frozen Toy Factory is the next major seasonal port after that verification.
+
 # Desktop 0.0.166 • Festival invitation • Android audit before Windows changes
 
 Android Alpha 0.1.225 (758) opens CommunityProject.ProjectSheet in TestDungeonIndoorController. Projects.editor.json renders Project Tree (heading, hero, headline, story, notice, score, rail/progress, strand, next, bar0/tab0 tab1 tab3, guide, paper/date0–3 countdown and close), Project Donate and Review (same gated ProjectCart bin and confirmation), Project Standings (players and guildTable each own a Line template with Rank, Icon, Name, Sub and Points plus pinned myRank and myGuild), Project Guide (pages[0] details), and Project Present (unbox, tag, note, notice and prizes from a completed claim). Guide returns to the invitation. The former Gifts, Guild and Journal navigation is retired. Progress.editor.json Character progress/empty opens Event Journal with back, noEvents and memory (seal, edition, honor, deeds and places). Android ProgressRows filters event.* from ordinary statistics. Retain staff and live editions separately.

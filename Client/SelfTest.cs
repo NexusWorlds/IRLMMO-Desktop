@@ -34,6 +34,7 @@ internal static class SelfTest
         var tests = new List<string>();
         ClientData.Test(Check);
         await SeasonTests.Run(Check);
+        await IndoorPresenceTests.Run(Check);
         var decor=JsonNode.Parse(MediaArchive.Read("furniture/catalog.json")).Rows("entries").ToArray();
         Check(decor.Length>=38&&decor.All(row=>FurnitureArt.Image(row.Str("id")) is { IsFrozen:true }),"permanent furniture art pages decode");
         Check(FurnitureArt.Find("item.home.furniture.woven_rug")==null&&FurnitureArt.Find("item.home.fixture.mailbox")==null,"original rug and fixture art preserved");
