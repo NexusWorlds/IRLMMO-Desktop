@@ -12,7 +12,7 @@ public sealed partial class MainWindow
         const string Doc="Finder.editor.json", Prompts="AdventurePrompts.editor.json";
         const string Endpoint="/api/game/dungeon-finder", Bosses="/api/game/world-bosses";
         bool Current=>host.finder==this&&!token.IsCancellationRequested&&host.MyCharacterId==owner;
-        bool Active=>Current&&!host.InProcedural&&!host.CombatOwnsInput&&!host.changingRoom&&!host.changingFloor&&host.run==null&&host.indoor?.Scene?.Dungeon==null;
+        bool Active=>Current&&!host.InProcedural&&!host.CombatOwnsInput&&!host.changingRoom&&!host.changingFloor&&(host.run?.FinderActive==true||host.run==null&&host.indoor?.Scene?.Dungeon==null);
         bool Open=>window!=null&&host.tradePrompt==window;
         FrameworkElement? window;
         ScrollViewer? scroll;
@@ -23,7 +23,7 @@ public sealed partial class MainWindow
         int revision;
         long next,second;
         internal Task Pending {get;private set;}=Task.CompletedTask;
-        bool CanFestival=>Active&&!AtBoss&&!changing&&!travelling&&queue==null;
+        bool CanFestival=>host.run==null&&Active&&!AtBoss&&!changing&&!travelling&&queue==null;
         internal Task FestivalLookup{get;private set;}=Task.CompletedTask;
         internal void CheckFestival(Func<bool> open,Action show){
             if(CanFestival)FestivalLookup=LookupFestival(open,show);
@@ -53,7 +53,7 @@ public sealed partial class MainWindow
             if(panel!=null)panel.Visibility=Active&&!AtBoss?Visibility.Visible:Visibility.Collapsed;
             if(!Active||travelling||!host.IsActive&&!host.preview)return;
             if(host.indoor==null)BossTick(now);
-            else if(now>=nextIndoorNotice&&noticeRequest.IsCompleted&&boss=="")Notice();
+            else if(host.run==null&&now>=nextIndoorNotice&&noticeRequest.IsCompleted&&boss=="")Notice();
             if(AtBoss)return;
             if(now>=second){second=now+1000;ShowQueue();UpdateTimer();}
             if(boss!=""&&Open&&!dialog&&!lobbyBusy&&now>=nextBoss)RequestLobby();
@@ -66,10 +66,15 @@ public sealed partial class MainWindow
         void Change(string action,string? ticket=null,string? selected=null){
             if(!Active||AtBoss||changing||travelling||(action is "queue" or "role")&&role=="")return;
             if(ticket!=null&&(ticket!=Check?.Str("id")||action=="declineReady"&&Check.Bool("leader")))return;
+            bool service=catalogue.At("spawn")!=null && action is ("queue" or "role");
             if(Open)host.CloseTradePrompt();
             var body=new JsonObject{["action"]=action,["role"]=action switch{"festival" or "leave" or "declineReady"=>null,"ready"=>selected,_=>role},
                 ["dungeonId"]=action=="queue"?dungeon:null,["dungeonType"]=action=="queue"?dungeonType:null,
                 ["offerId"]=action is "accept" or "decline"?queue.At("offer").Str("offerId"):null};
+            if(service){
+                body["action"]=action=="role"?"serviceRole":"serviceQueue";
+                body["dungeonId"]=dungeon;
+            }
             if(ticket!=null)body["readyCheckId"]=ticket;
             Pending=Status(body);
         }
@@ -91,7 +96,7 @@ public sealed partial class MainWindow
                     UpdateConfirmation(previous);
                     if(changed&&Open&&reviewing==null&&catalogue!=null&&!dialog&&scene is "ui337" or "ui348" or "ui355")DrawBoard();
                 }
-                if(!string.IsNullOrWhiteSpace(id)&&!travelling&&host.CanEnterRun){
+                if(!string.IsNullOrWhiteSpace(id)&&!travelling&&host.run==null&&host.CanEnterRun){
                     travelling=true;
                     if(Open)host.CloseTradePrompt();
                     await host.EnterRun(client,id,token);
@@ -142,10 +147,23 @@ public sealed partial class MainWindow
                 rows.Add(new(i==0?"role":"roleAlt",Choice(selected==key,RoleName(key)),()=>select(key)));
             }
         }
+        internal void Service(JsonNode offer){
+            if(!Active||host.run==null||changing||travelling)return;
+            if(Check!=null){Review();return;}
+            var options=offer.Rows("dungeons").ToArray();
+            if(options.Length!=1||options[0].Str("id")=="")return;
+            catalogue=offer;
+            dungeon=options[0].Str("id");
+            dungeonType=null;
+            var roles=Strings(offer,"roles");
+            role=roles.Contains(offer.Str("preferredRole"))?offer.Str("preferredRole"):roles.FirstOrDefault()??"";
+            DrawBoard();
+        }
         void DrawBoard(){
             var data=catalogue!;
-            var rows=new List<Row>{new("bossBoard","World bosses",()=>Pending=LoadBoard(true))};
-            if(data.Rows("rituals").Any())rows.Add(new("rituals","World Boss Ritual Recipes",Recipes));
+            bool service=data.At("spawn")!=null;
+            var rows=service?new List<Row>():new List<Row>{new("bossBoard","World bosses",()=>Pending=LoadBoard(true))};
+            if(!service&&data.Rows("rituals").Any())rows.Add(new("rituals","World Boss Ritual Recipes",Recipes));
             var options=data.Rows("dungeons").Where(d=>d.Str("id")!="").ToArray();
             bool leader=data.Bool("canQueue");
             if(queue!=null||options.Length==0){
@@ -158,12 +176,12 @@ public sealed partial class MainWindow
             Roles(rows,Strings(data,"roles"),role,key=>{role=key;DrawBoard();});
             if(leader){
                 var types=options.Select(d=>d.Str("dungeonType")).Where(x=>x!="").Distinct().ToArray();
-                if(types.Length>0)rows.Add(new("type","Type • "+(dungeonType??"Any")+"  ›",()=>{
+                if(!service&&types.Length>0)rows.Add(new("type","Type • "+(dungeonType??"Any")+"  ›",()=>{
                     dungeonType=types.ElementAtOrDefault(Array.IndexOf(types,dungeonType)+1);
                     dungeon=null;DrawBoard();
                 }));
                 rows.Add(new("dungeonTitle","Dungeon"));
-                rows.Add(new("random",Choice(dungeon==null,"Random Dungeon"),()=>{dungeon=null;DrawBoard();}));
+                if(!service)rows.Add(new("random",Choice(dungeon==null,"Random Dungeon"),()=>{dungeon=null;DrawBoard();}));
                 foreach(var d in options.Where(d=>dungeonType==null||d.Str("dungeonType")==dungeonType)){
                     int minutes=d.Int("targetMinutes");
                     string prefix=d.Str("stage") is "Test" or "Pre-Release" ? $"[{d.Str("stage")}] " : "";

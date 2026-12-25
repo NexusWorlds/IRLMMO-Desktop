@@ -18,7 +18,7 @@
     "Moderation.editor.json": "Staff controls are excluded from the Windows action bar. Moderation layouts lack a direct reference.",
     "Notices.editor.json": "Covered social, party, guild, safety and system notices, including single, dual and dismissal-only actions. Existing boss, ready check, revival and level-up checks retained. Slime Bloom transitions cover animated12 with accent, event, phase and phase number. Bone Rising uses animated17 with the three phase text factories and shared accent.",
     "Npcs.editor.json": "Merrick shares the published tavern look with the dialogue portrait. Dialogue including assigned dungeon quests, shops, trainer, changed prices, reduced sale quantity, lost reply and refresh failure exercised. Check live confirmations and generated offers.",
-    "Progress.editor.json": "All eight Android Progress scenes. Scoped statistic, hidden, completed and partial achievement rows, empty tabs, loading, error, offline, refresh and About. Compare server data and scrolling on both clients. Event Journal opens from character achievements with scoped memories and an empty state.",
+    "Progress.editor.json": "Character, Account and Adventure Journal tabs, ordered discovered pages, Event Journal archive, empty, loading, errors and retry. Scoped statistic, hidden, completed and partial achievement rows, empty tabs, loading, error, offline, refresh and About. Compare server data and scrolling on both clients. Event Journal opens from character achievements with scoped memories and an empty state.",
     "Quests.editor.json": "Editor list and detail cover assigned dungeon objectives alongside world quests. Tracker belongs to WorldHud.",
     "RadialMenu.editor.json": "ActorRadialMenu reads geometry, theme and actions directly. The visual-tree trace cannot prove individual action use. Self and Admin use the Android theme and buff star fallback.",
     "ServicePrompts.editor.json": "Mail quantity covered. Dedicated prompts for deleting mail, housing upgrades, occupants, furnishing list and crafting require more interaction tests.",
@@ -67,7 +67,7 @@
     "DungeonParty.cs / .DrawText(": 1,
     "DungeonMap.cs / .DrawImage(": 2,
     "DungeonMap.cs / .DrawEllipse(": 1,
-    "DungeonMap.cs / .DrawRoundedRectangle(": 1,
+    "DungeonMap.cs / .DrawRoundedRectangle(": 2,
     "DungeonMap.cs / .DrawText(": 1,
     "DungeonFog.cs / .DrawImage(": 1,
     "DungeonParty.cs / .DrawImage(": 1,
@@ -167,6 +167,7 @@
     "FantasyMap.cs / .DrawImage(": 1,
     "GameplayPanels.cs / new Button": 1,
     "GhostRecoveryHud.cs / new Button": 1,
+    "NpcMoney.cs / new Image": 1,
     "GoldHud.cs / new StackPanel": 1,
     "GoldHud.cs / new TextBlock": 1,
     "GoldHud.cs / new Image": 1,
@@ -453,7 +454,8 @@
     "GuildConstruction.cs / .Factories[\"ui.hero\"]": 1,
     "GuildConstruction.cs / .Factories[\"ui.strand\"]": 1,
     "GuildConstruction.cs / new StackPanel": 1,
-    "GuildConstruction.cs / new TextBlock": 1
+    "GuildConstruction.cs / new TextBlock": 1,
+    "DungeonStory.cs / .Factories[\"ui.actor\"]": 1
   },
   "scenes": {
     "studio-pet": [
@@ -5621,6 +5623,40 @@
     "home-after-edit": [
       "WorldHud.editor.json/hud_bar factory"
     ],
+    "finder-guide": [
+      "Npcs.editor.json/choice0 shared",
+      "Npcs.editor.json/close shared",
+      "Npcs.editor.json/dialogue collection",
+      "Npcs.editor.json/greeting shared",
+      "Npcs.editor.json/greetingBody shared",
+      "Npcs.editor.json/npcFrame shared",
+      "Npcs.editor.json/npcName shared",
+      "Npcs.editor.json/npcRole shared",
+      "Npcs.editor.json/portrait factory",
+      "Npcs.editor.json/serviceTitle shared"
+    ],
+    "finder-guide-story": [
+      "Npcs.editor.json/choice0 shared",
+      "Npcs.editor.json/close shared",
+      "Npcs.editor.json/dialogue collection",
+      "Npcs.editor.json/dialogueReturn shared",
+      "Npcs.editor.json/npcFrame shared",
+      "Npcs.editor.json/npcName shared",
+      "Npcs.editor.json/npcRole shared",
+      "Npcs.editor.json/speechBody shared"
+    ],
+    "finder-guide-board": [
+      "Finder.editor.json/ui327Body shared",
+      "Finder.editor.json/ui328Body shared",
+      "Finder.editor.json/ui329Body shared",
+      "Finder.editor.json/ui330Body shared",
+      "Finder.editor.json/ui332Body shared",
+      "Finder.editor.json/ui333Body shared",
+      "Finder.editor.json/ui334Body shared",
+      "Finder.editor.json/ui335Body shared",
+      "Finder.editor.json/ui336 collection",
+      "Finder.editor.json/ui337 shared"
+    ],
     "finder-board": [
       "Finder.editor.json/ui325Body shared",
       "Finder.editor.json/ui326Body shared",
@@ -6049,6 +6085,34 @@
       "AdventurePrompts.editor.json/arena_practice shared",
       "AdventurePrompts.editor.json/arena_line shared",
       "AdventurePrompts.editor.json/arena_back shared"
+    ],
+    "finder-market-quests": [
+      "Npcs.editor.json/dialogue collection",
+      "Npcs.editor.json/quest0 shared",
+      "Npcs.editor.json/serviceTitle shared",
+      "Npcs.editor.json/visitShop shared"
+    ],
+    "finder-marker-available": [
+      "WorldHud.editor.json/hud_bar factory",
+      "WorldHud.editor.json/hud_location shared"
+    ],
+    "finder-quest-combined": [
+      "Npcs.editor.json/dialogue collection",
+      "Npcs.editor.json/greeting shared",
+      "Npcs.editor.json/questsTitle shared",
+      "Npcs.editor.json/quest0 shared",
+      "Npcs.editor.json/activeTitle shared",
+      "Npcs.editor.json/active0 shared"
+    ],
+    "finder-quest-handoff": [
+      "Npcs.editor.json/progressTrack factory",
+      "Npcs.editor.json/progressFill shared",
+      "Npcs.editor.json/objective shared",
+      "Npcs.editor.json/progressBody shared",
+      "Npcs.editor.json/dialogue collection",
+      "Npcs.editor.json/speechBody shared",
+      "Npcs.editor.json/choice0 shared",
+      "Npcs.editor.json/dialogueReturn shared"
     ],
     "finder-npc": [
       "Npcs.editor.json/close shared",
@@ -9627,7 +9691,8 @@
       "Progress.editor.json/ui35Body shared",
       "Progress.editor.json/ui23AwardIcon shared",
       "Progress.editor.json/ui29AwardIcon shared",
-      "Progress.editor.json/ui40_events shared"
+      "Progress.editor.json/ui40_events shared",
+      "Progress.editor.json/ui40_adventures shared"
     ],
     "progress-account": [
       "Progress.editor.json/ui80 shared",
@@ -9671,7 +9736,8 @@
       "Progress.editor.json/ui70Body shared",
       "Progress.editor.json/ui71Body shared",
       "Progress.editor.json/ui63AwardIcon shared",
-      "Progress.editor.json/ui69AwardIcon shared"
+      "Progress.editor.json/ui69AwardIcon shared",
+      "Progress.editor.json/ui80_adventures shared"
     ],
     "progress-empty": [
       "Progress.editor.json/ui101 shared",
@@ -9694,7 +9760,8 @@
       "Progress.editor.json/ui95Body shared",
       "Progress.editor.json/ui96Body shared",
       "Progress.editor.json/ui94Body shared",
-      "Progress.editor.json/ui101_events shared"
+      "Progress.editor.json/ui101_events shared",
+      "Progress.editor.json/ui101_adventures shared"
     ],
     "progress-account-empty": [
       "Progress.editor.json/ui122 shared",
@@ -9716,7 +9783,8 @@
       "Progress.editor.json/ui118 shared",
       "Progress.editor.json/ui116Body shared",
       "Progress.editor.json/ui117Body shared",
-      "Progress.editor.json/ui115Body shared"
+      "Progress.editor.json/ui115Body shared",
+      "Progress.editor.json/ui122_adventures shared"
     ],
     "progress-loading": [
       "Progress.editor.json/ui130 shared",
@@ -10260,6 +10328,12 @@
       "WorldHud.editor.json/hud_art_4 shared",
       "WorldHud.editor.json/hud_title_4 shared"
     ],
+    "boss-wallet": [
+      "WorldHud.editor.json/hud_gold control"
+    ],
+    "boss-wallet-gold": [
+      "WorldHud.editor.json/hud_gold control"
+    ],
     "finder-market": [
       "Npcs.editor.json/balance shared",
       "Npcs.editor.json/buy shared",
@@ -10275,6 +10349,30 @@
       "Npcs.editor.json/sell control",
       "Npcs.editor.json/shopReturn shared",
       "Npcs.editor.json/stock0 shared"
+    ],
+    "finder-market-gold": [
+      "Npcs.editor.json/amount shared",
+      "Npcs.editor.json/cancel shared",
+      "Npcs.editor.json/close shared",
+      "Npcs.editor.json/confirm shared",
+      "Npcs.editor.json/descriptionBody shared",
+      "Npcs.editor.json/five shared",
+      "Npcs.editor.json/limit shared",
+      "Npcs.editor.json/max shared",
+      "Npcs.editor.json/minus shared",
+      "Npcs.editor.json/npcFrame shared",
+      "Npcs.editor.json/npcName shared",
+      "Npcs.editor.json/npcRole shared",
+      "Npcs.editor.json/plus shared",
+      "Npcs.editor.json/product shared",
+      "Npcs.editor.json/productArt shared",
+      "Npcs.editor.json/productName shared",
+      "Npcs.editor.json/remaining shared",
+      "Npcs.editor.json/termsBody shared",
+      "Npcs.editor.json/total shared",
+      "Npcs.editor.json/tradeControls shared",
+      "Npcs.editor.json/tradeInfo shared",
+      "Npcs.editor.json/unit shared"
     ],
     "finder-market-review": [
       "Npcs.editor.json/amount shared",
@@ -11493,6 +11591,183 @@
       "Crafting.editor.json/five shared",
       "Crafting.editor.json/max shared",
       "Crafting.editor.json/craftButton shared"
+    ],
+    "adventure-journal-empty": [
+      "Progress.editor.json/adventure shared",
+      "Progress.editor.json/adventure_heading shared",
+      "Progress.editor.json/adventure_close shared",
+      "Progress.editor.json/adventure_list collection",
+      "Progress.editor.json/adventure_scope shared",
+      "Progress.editor.json/adventure_characterStats shared",
+      "Progress.editor.json/adventure_accountStats shared",
+      "Progress.editor.json/adventure_adventures shared",
+      "Progress.editor.json/adventure_noStories shared",
+      "Progress.editor.json/adventure_refresh shared"
+    ],
+    "finder-factory-letter": [
+      "Progress.editor.json/adventure shared",
+      "Progress.editor.json/adventure_heading shared",
+      "Progress.editor.json/adventure_close shared",
+      "Progress.editor.json/adventure_list collection",
+      "Progress.editor.json/adventure_scope shared",
+      "Progress.editor.json/adventure_characterStats shared",
+      "Progress.editor.json/adventure_accountStats shared",
+      "Progress.editor.json/adventure_adventures shared",
+      "Progress.editor.json/adventure_volume shared",
+      "Progress.editor.json/adventure_book shared",
+      "Progress.editor.json/adventure_page shared",
+      "Progress.editor.json/adventure_chapter shared",
+      "Progress.editor.json/adventure_source shared",
+      "Progress.editor.json/adventure_passage shared",
+      "Progress.editor.json/adventure_refresh shared"
+    ],
+    "adventure-journal": [
+      "Progress.editor.json/adventure shared",
+      "Progress.editor.json/adventure_heading shared",
+      "Progress.editor.json/adventure_close shared",
+      "Progress.editor.json/adventure_list collection",
+      "Progress.editor.json/adventure_scope shared",
+      "Progress.editor.json/adventure_characterStats shared",
+      "Progress.editor.json/adventure_accountStats shared",
+      "Progress.editor.json/adventure_adventures shared",
+      "Progress.editor.json/adventure_volume shared",
+      "Progress.editor.json/adventure_book shared",
+      "Progress.editor.json/adventure_page shared",
+      "Progress.editor.json/adventure_chapter shared",
+      "Progress.editor.json/adventure_source shared",
+      "Progress.editor.json/adventure_passage shared",
+      "Progress.editor.json/adventure_refresh shared"
+    ],
+    "finder-story-countdown": [
+      "Progress.editor.json/guideStory shared",
+      "Progress.editor.json/guide_book shared",
+      "Progress.editor.json/guide_count shared",
+      "Progress.editor.json/guide_actor factory",
+      "Progress.editor.json/guide_speaker shared",
+      "Progress.editor.json/guide_title shared",
+      "Progress.editor.json/guide_speech shared",
+      "Progress.editor.json/guide_skip shared",
+      "Progress.editor.json/guide_next shared"
+    ],
+    "finder-story": [
+      "Progress.editor.json/guideStory shared",
+      "Progress.editor.json/guide_book shared",
+      "Progress.editor.json/guide_count shared",
+      "Progress.editor.json/guide_actor factory",
+      "Progress.editor.json/guide_speaker shared",
+      "Progress.editor.json/guide_title shared",
+      "Progress.editor.json/guide_speech shared",
+      "Progress.editor.json/guide_skip shared",
+      "Progress.editor.json/guide_next shared"
+    ],
+    "finder-dungeon-rewards": [
+      "Progress.editor.json/dungeonRewards shared",
+      "Progress.editor.json/reward_book shared",
+      "Progress.editor.json/reward_count shared",
+      "Progress.editor.json/reward_actor factory",
+      "Progress.editor.json/reward_speaker shared",
+      "Progress.editor.json/reward_title shared",
+      "Progress.editor.json/reward_speech shared",
+      "Progress.editor.json/reward_next shared"
+    ],
+    "finder-other-rewards": [
+      "Progress.editor.json/dungeonRewards shared",
+      "Progress.editor.json/reward_book shared",
+      "Progress.editor.json/reward_count shared",
+      "Progress.editor.json/reward_actor shared",
+      "Progress.editor.json/reward_speaker shared",
+      "Progress.editor.json/reward_title shared",
+      "Progress.editor.json/reward_speech shared",
+      "Progress.editor.json/reward_next shared"
+    ],
+    "finder-other-story": [
+      "Progress.editor.json/guideStory shared",
+      "Progress.editor.json/guide_book shared",
+      "Progress.editor.json/guide_count shared",
+      "Progress.editor.json/guide_actor shared",
+      "Progress.editor.json/guide_speaker shared",
+      "Progress.editor.json/guide_title shared",
+      "Progress.editor.json/guide_speech shared",
+      "Progress.editor.json/guide_skip shared",
+      "Progress.editor.json/guide_next shared"
+    ],
+    "finder-clear-receipt": [
+      "Progress.editor.json/guideStory shared",
+      "Progress.editor.json/guide_book shared",
+      "Progress.editor.json/guide_count shared",
+      "Progress.editor.json/guide_actor factory",
+      "Progress.editor.json/guide_speaker shared",
+      "Progress.editor.json/guide_title shared",
+      "Progress.editor.json/guide_speech shared",
+      "Progress.editor.json/guide_next shared"
+    ],
+    "finder-story-task": [
+      "Progress.editor.json/guideTask shared",
+      "Progress.editor.json/guide_small factory",
+      "Progress.editor.json/guide_direction shared",
+      "Progress.editor.json/guide_task shared"
+    ],
+    "finder-public-intro-782": [
+      "Progress.editor.json/guideStory shared",
+      "Progress.editor.json/guide_book shared",
+      "Progress.editor.json/guide_count shared",
+      "Progress.editor.json/guide_actor factory",
+      "Progress.editor.json/guide_speaker shared",
+      "Progress.editor.json/guide_title shared",
+      "Progress.editor.json/guide_speech shared",
+      "Progress.editor.json/guide_skip shared",
+      "Progress.editor.json/guide_next shared"
+    ],
+    "finder-public-guide-782": [
+      "Progress.editor.json/guideTask shared",
+      "Progress.editor.json/guide_small factory",
+      "Progress.editor.json/guide_direction shared",
+      "Progress.editor.json/guide_task shared"
+    ],
+    "finder-public-intro-786": [
+      "Progress.editor.json/guideStory shared",
+      "Progress.editor.json/guide_book shared",
+      "Progress.editor.json/guide_count shared",
+      "Progress.editor.json/guide_actor factory",
+      "Progress.editor.json/guide_speaker shared",
+      "Progress.editor.json/guide_title shared",
+      "Progress.editor.json/guide_speech shared",
+      "Progress.editor.json/guide_skip shared",
+      "Progress.editor.json/guide_next shared"
+    ],
+    "finder-public-guide-786": [
+      "Progress.editor.json/guideTask shared",
+      "Progress.editor.json/guide_small factory",
+      "Progress.editor.json/guide_direction shared",
+      "Progress.editor.json/guide_task shared"
+    ],
+    "finder-escort-stop": [
+      "Progress.editor.json/guideStory shared",
+      "Progress.editor.json/guide_book shared",
+      "Progress.editor.json/guide_count shared",
+      "Progress.editor.json/guide_actor factory",
+      "Progress.editor.json/guide_speaker shared",
+      "Progress.editor.json/guide_title shared",
+      "Progress.editor.json/guide_speech shared",
+      "Progress.editor.json/guide_skip shared",
+      "Progress.editor.json/guide_next shared"
+    ],
+    "finder-public-intro-783": [
+      "Progress.editor.json/guideStory shared",
+      "Progress.editor.json/guide_book shared",
+      "Progress.editor.json/guide_count shared",
+      "Progress.editor.json/guide_actor factory",
+      "Progress.editor.json/guide_speaker shared",
+      "Progress.editor.json/guide_title shared",
+      "Progress.editor.json/guide_speech shared",
+      "Progress.editor.json/guide_skip shared",
+      "Progress.editor.json/guide_next shared"
+    ],
+    "finder-public-guide-783": [
+      "Progress.editor.json/guideTask shared",
+      "Progress.editor.json/guide_small factory",
+      "Progress.editor.json/guide_direction shared",
+      "Progress.editor.json/guide_task shared"
     ]
   },
   "bindings": {
@@ -11519,6 +11794,7 @@
     "Windows.editor.json/styleRoom_remote": "styleRoom Text ui.remote",
     "WorldHud.editor.json/hud_radar": "hud_radar Panel hud.radar",
     "WorldHud.editor.json/hud_resource": "hud_resource Panel hud.resource",
+    "WorldHud.editor.json/hud_gold": "hud_gold Panel hud.gold",
     "WorldHud.editor.json/hud_party": "hud_party Panel hud.party",
     "Notices.editor.json/animated7": "animated7 Panel ui.frame",
     "Notices.editor.json/animated5": "animated7 Text ui.headline",
@@ -13534,6 +13810,12 @@
     "AdventurePrompts.editor.json/ui1329Body": "ui1332 Text ui.message",
     "AdventurePrompts.editor.json/ui1330Body": "ui1332 Text ui.negative",
     "AdventurePrompts.editor.json/ui1331Body": "ui1332 Text ui.positive",
+    "Npcs.editor.json/progressTrack": "npcFrame Panel npc.track",
+    "Npcs.editor.json/progressFill": "npcFrame Panel npc.fill",
+    "Npcs.editor.json/activeTitle": "npcFrame Text npc.activeTitle",
+    "Npcs.editor.json/active0": "npcFrame Text npc.active.0",
+    "Npcs.editor.json/objective": "npcFrame Text npc.objective",
+    "Npcs.editor.json/progressBody": "npcFrame Text npc.progress",
     "Npcs.editor.json/quest0": "npcFrame Text npc.quest.0",
     "Social.editor.json/shortcut5": "socialMenu Panel social.shortcut.5",
     "Social.editor.json/shortcutArt5": "socialMenu Image social.shortcutArt.5",
@@ -14670,6 +14952,47 @@
     "Projects.editor.json/guildProject_guideCost4": "guildProject Text ui.guideCost4",
     "Projects.editor.json/guildProject_guideHow4": "guildProject Text ui.guideHow4",
     "Projects.editor.json/guildProject_guideFinish": "guildProject Text ui.guideFinish",
-    "Projects.editor.json/guildProject_guideDelivery": "guildProject Text ui.guideDelivery"
+    "Projects.editor.json/guildProject_guideDelivery": "guildProject Text ui.guideDelivery",
+    "Progress.editor.json/ui40_adventures": "ui40 Text ui.adventures",
+    "Progress.editor.json/ui80_adventures": "ui80 Text ui.adventures",
+    "Progress.editor.json/ui101_adventures": "ui101 Text ui.adventures",
+    "Progress.editor.json/ui122_adventures": "ui122 Text ui.adventures",
+    "Progress.editor.json/adventure": "adventure Panel ui.frame",
+    "Progress.editor.json/adventure_heading": "adventure Text ui.heading",
+    "Progress.editor.json/adventure_close": "adventure Text ui.close",
+    "Progress.editor.json/adventure_list": "adventure Panel ui.list",
+    "Progress.editor.json/adventure_scope": "adventure Panel ui.scope",
+    "Progress.editor.json/adventure_characterStats": "adventure Text ui.characterStats",
+    "Progress.editor.json/adventure_accountStats": "adventure Text ui.accountStats",
+    "Progress.editor.json/adventure_adventures": "adventure Text ui.adventures",
+    "Progress.editor.json/adventure_noStories": "adventure Text ui.noStories",
+    "Progress.editor.json/adventure_refresh": "adventure Text ui.refresh",
+    "Progress.editor.json/adventure_volume": "adventure Panel ui.volume",
+    "Progress.editor.json/adventure_book": "adventure Text ui.book",
+    "Progress.editor.json/adventure_page": "adventure Panel ui.page",
+    "Progress.editor.json/adventure_chapter": "adventure Text ui.chapter",
+    "Progress.editor.json/adventure_source": "adventure Text ui.source",
+    "Progress.editor.json/adventure_passage": "adventure Text ui.passage",
+    "Progress.editor.json/dungeonRewards": "dungeonRewards Panel ui.frame",
+    "Progress.editor.json/reward_book": "dungeonRewards Text ui.book",
+    "Progress.editor.json/reward_count": "dungeonRewards Text ui.count",
+    "Progress.editor.json/reward_actor": "dungeonRewards Image ui.actor",
+    "Progress.editor.json/reward_speaker": "dungeonRewards Text ui.speaker",
+    "Progress.editor.json/reward_title": "dungeonRewards Text ui.title",
+    "Progress.editor.json/reward_speech": "dungeonRewards Text ui.speech",
+    "Progress.editor.json/reward_next": "dungeonRewards Text ui.next",
+    "Progress.editor.json/guideStory": "guideStory Panel ui.frame",
+    "Progress.editor.json/guide_book": "guideStory Text ui.book",
+    "Progress.editor.json/guide_count": "guideStory Text ui.count",
+    "Progress.editor.json/guide_actor": "guideStory Image ui.actor",
+    "Progress.editor.json/guide_speaker": "guideStory Text ui.speaker",
+    "Progress.editor.json/guide_title": "guideStory Text ui.title",
+    "Progress.editor.json/guide_speech": "guideStory Text ui.speech",
+    "Progress.editor.json/guide_skip": "guideStory Text ui.skip",
+    "Progress.editor.json/guide_next": "guideStory Text ui.next",
+    "Progress.editor.json/guideTask": "guideTask Panel ui.frame",
+    "Progress.editor.json/guide_small": "guideTask Panel ui.actor",
+    "Progress.editor.json/guide_direction": "guideTask Text ui.direction",
+    "Progress.editor.json/guide_task": "guideTask Text ui.task"
   }
 }

@@ -99,6 +99,14 @@ public sealed partial class MainWindow
         api=client;
         var session=finder=new(this,client,MyCharacterId,worldLifetime!.Token);
         void Capture(string name)=>render("smoke-boss-"+name+".png",1440,900);
+        frostlightBalance=35;ApplyGold(37337);Capture("wallet");
+        var wide=walletCard!.Width;
+        var right=Canvas.GetLeft(walletCard)+wide;
+        Check(wide>120&&walletSnow!.Visibility==Visibility.Visible&&goldBalanceText!.FontSize==14&&
+            walletCard.Child is StackPanel row && row.DesiredSize.Width<=wide-18,"dual wallet fits without scaling");
+        frostlightBalance=null;ApplyGold(1240);Capture("wallet-gold");
+        Check(walletCard.Width<wide && Math.Abs(Canvas.GetLeft(walletCard)+walletCard.Width-right)<1 &&
+            walletSnow!.Visibility==Visibility.Collapsed,"gold-only wallet shrinks at the same anchor");
         Button? Find(string binding,int index=0){
             LayoutMerc();
             return MercButtons(tradePrompt??root).Where(b=>Equals(b.Tag,binding)).Skip(index).FirstOrDefault();

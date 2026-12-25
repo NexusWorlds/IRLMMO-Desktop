@@ -440,6 +440,7 @@ public sealed partial class MainWindow : Window
                 double scale=Math.Clamp((bottom-r.Y)/r.Height,0,1);
                 r.Height*=scale;r.Width*=scale;
             }
+            if(pair.Value=="hud_gold")r=WalletBounds(r);
             pair.Key.Width = r.Width; pair.Key.Height = pair.Value == "hud_tracker" && trackerCollapsed ? Math.Min(r.Height, catalog.Node("WorldHud.editor.json", "hud_tracking").Num("h", 36) + 4) : r.Height; Canvas.SetLeft(pair.Key, r.X); Canvas.SetTop(pair.Key, r.Y);
         }
         PlacePetCard();

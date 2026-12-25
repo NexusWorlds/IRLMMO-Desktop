@@ -35,16 +35,23 @@ internal static class LifetimeProgress
 public sealed partial class MainWindow
 {
     const string ProgressDoc="Progress.editor.json";
-    bool accountProgress;
+    bool accountProgress,readingJournal;
     int progressRequest;
-    async Task LoadProgress(bool first=false){
+    string? journalPage;
+    void OpenDungeonJournal(string? page=null){
+        if(panels.TryGetValue("Progress",out var panel)){
+            BringFront(panel);
+            _=LoadProgress(true,true,page);
+        }else OpenPanel("Progress",journal:true,focusPage:page);
+    }
+    async Task LoadProgress(bool first=false,bool journal=false,string? pageKey=null){
         if(!panels.TryGetValue("Progress",out var panel)||worldLifetime==null)return;
-        if(first)accountProgress=false;
+        if(first){accountProgress=false;readingJournal=journal;journalPage=pageKey;}
         int request=++progressRequest;
         bool Current()=>request==progressRequest&&panels.GetValueOrDefault("Progress")==panel;
         DrawProgress(null,"Loading progress");
         try{
-            var data=preview?new JsonObject():await api!.GetAsync(LifetimeProgress.Path,worldLifetime.Token);
+            var data=preview?new JsonObject():await api!.GetAsync(LifetimeProgress.Path+"?journal=true",worldLifetime.Token);
             if(!Current())return;
             if(!ProgressOwner(data))throw new InvalidOperationException("The selected adventurer has changed.");
             DrawProgress(data);
@@ -56,15 +63,17 @@ public sealed partial class MainWindow
     void DrawProgress(JsonNode? data,string? state=null,string error=""){
         var prefix=accountProgress?"account":"character";var title=accountProgress?"Account":"Character";
         var stats=LifetimeProgress.Rows(data,prefix+"Statistics");var awards=LifetimeProgress.Rows(data,prefix+"Achievements");
+        if(state==null && readingJournal)state="Adventure Journal";
         string scene=state??(title+(stats.Length+awards.Length==0?" empty":" progress"));
         JsonNode List(string key)=>catalog.Document(ProgressDoc).Rows("nodes").Single(x=>x.Str("when")==key);
         var rootNode=List(scene);
         var list=rootNode.Rows("children").Single(n=>n.Str("binding")=="ui.list");
         var templates=list.Rows("children").ToDictionary(n=>n.Str("binding")[3..]);
         var ui=PanelUi("Progress",scene);
-        void Tab(bool account){if(accountProgress==account)return;accountProgress=account;DrawProgress(data);}
+        void Tab(bool account){if(accountProgress==account&&!readingJournal)return;readingJournal=false;journalPage=null;accountProgress=account;DrawProgress(data);}
         ui.Actions["ui.close"]=()=>ClosePanel("Progress");
         ui.Actions["ui.characterStats"]=()=>Tab(false);ui.Actions["ui.accountStats"]=()=>Tab(true);
+        ui.Actions["ui.adventures"]=()=>{readingJournal=true;DrawProgress(data);};
         ui.Actions["ui.events"]=()=>DrawProgress(data,"Event Journal");
         ui.Actions["ui.about"]=()=>DrawProgress(data,"About progress");
         ui.Actions["ui.back"]=()=>DrawProgress(data);
@@ -74,7 +83,7 @@ public sealed partial class MainWindow
         ui.Values["ui.timeNote"]="Time Played counts while you're signed in with a selected character and the game is visible. Idle lock-screen/background messaging time is excluded.";
         ui.Values["ui.awardsNote"]="Some achievements are recognition-only and do not mint Gold, XP, or items. Others send rewards to Mail. Account rewards go to the adventurer who unlocks them.";
         var rows=new List<JsonNode>();
-        if(data!=null&&(state==null||state=="Event Journal")){
+        if(data!=null&&(state is null or "Event Journal" or "Adventure Journal")){
             var visible=awards.Count(n=>!LifetimeProgress.Hidden(n));var earned=awards.Count(n=>n.Bool("isCompleted"));
             ui.Values["ui.owner"]=accountProgress?"Account":LifetimeProgress.FieldText(data,"characterName","Adventurer");
             ui.Values["ui.total"]=$"{earned} of {visible} achievements completed";
@@ -101,7 +110,21 @@ public sealed partial class MainWindow
                 MeasureProgressRow(row,scope,list);
                 rows.Add(row);
             }
-            if(scene=="Event Journal"){
+            if(scene=="Adventure Journal"){
+                Add("scope");
+                var books=data.Rows("adventureJournal")
+                    .Where(x=>journalPage==null||x.Str("id").StartsWith(journalPage,StringComparison.Ordinal))
+                    .Where(x=>!string.IsNullOrWhiteSpace(x.Str("id"))&&!string.IsNullOrWhiteSpace(x.Str("passage")))
+                    .DistinctBy(x=>x.Str("id")).GroupBy(x=>x.Str("book")).ToArray();
+                if(books.Length==0)Add("noStories");
+                foreach(var book in books){
+                    Add("volume",null,("book",book.Key));
+                    foreach(var page in book.OrderBy(x=>x.Int("order")))
+                        Add("page",null,("chapter",page.Int("order")+"  ·  "+page.Str("title")),
+                            ("source",page.Str("source")),("passage",page.Str("passage")));
+                }
+                Add("refresh");
+            }else if(scene=="Event Journal"){
                 Add("back");
                 var entries=stats.Where(s=>s.Str("key").StartsWith("event.")).GroupBy(s=>s.Str("key")[..s.Str("key").LastIndexOf('.')]).ToArray();
                 if(entries.Length==0)Add("noEvents");

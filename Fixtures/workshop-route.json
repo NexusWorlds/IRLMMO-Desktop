@@ -1,0 +1,416 @@
+{
+  "stories": [
+    {
+      "id": "workshop_1",
+      "book": "Frozen Toy Factory",
+      "order": 1,
+      "title": "The mountain road",
+      "source": "Frostpeak Approach · Trail marker",
+      "passage": "Last stop for the mail sleigh. Beyond this post, every wish travels on foot.\n\nSomeone has knitted a little red sock for each of the marker’s four feet.",
+      "cue": "The mail sleigh stops here. Tiny tracks climb the pass.",
+      "trigger": "arrival",
+      "target": "",
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": "workshop_2",
+      "book": "Frozen Toy Factory",
+      "order": 2,
+      "title": "The undelivered letter",
+      "source": "Frostpeak Approach · Snowbound envelope",
+      "passage": "Dear Buttons,\nI’ve outgrown my red train. Could you give it to someone who hasn’t got one? Leave the dent in the roof. That’s where it went to the moon.\n\nLove, Pip",
+      "cue": "A letter in the snow is addressed to a toy named Buttons.",
+      "trigger": "area",
+      "target": "",
+      "x": 44,
+      "y": 153,
+      "width": 4,
+      "height": 3
+    },
+    {
+      "id": "workshop_3",
+      "book": "Frozen Toy Factory",
+      "order": 3,
+      "title": "Why so high?",
+      "source": "Frostpeak Approach · Gate inscription",
+      "passage": "We built the workshop here to catch the first light of winter. One drop gives a toy the courage to leave home. Ring the bell at dawn so the little ones know when to go. — The makers",
+      "cue": "The first stars touch this ridge long before the village.",
+      "trigger": "open",
+      "target": "part_1",
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": "workshop_4",
+      "book": "Frozen Toy Factory",
+      "order": 4,
+      "title": "A familiar dent",
+      "source": "Toy Assembly Hall · Dispatch desk",
+      "passage": "I watched a train roll past with a crescent knocked into its roof. Then another. Then twelve more. Each label bore the same careful handwriting. To someone who hasn’t got one.",
+      "cue": "Every red train has the same dent in its roof.",
+      "trigger": "area",
+      "target": "",
+      "x": 48,
+      "y": 121,
+      "width": 11,
+      "height": 3
+    },
+    {
+      "id": "workshop_5",
+      "book": "Frozen Toy Factory",
+      "order": 5,
+      "title": "The inspector",
+      "source": "Toy Assembly Hall · A pencilled note",
+      "passage": "My job is to listen for the wish inside a toy. This morning every train said the same thing. Keep me. Keep me. Keep me.\n\nI pulled the stop lever. It started another belt. — Buttons",
+      "cue": "Buttons has crossed out the word ‘perfect’ on every ticket.",
+      "trigger": "activated",
+      "target": "part_44",
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": "workshop_6",
+      "book": "Frozen Toy Factory",
+      "order": 6,
+      "title": "Return to sender",
+      "source": "Toy Assembly Hall · Sorting chute",
+      "passage": "Behind the gate the brass letters still spell VILLAGE. Underneath, a fresh groove turns every parcel towards the lower works. A trail of red thread follows it.",
+      "cue": "The outgoing chute bends back into the mountain.",
+      "trigger": "open",
+      "target": "part_27",
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": "workshop_7",
+      "book": "Frozen Toy Factory",
+      "order": 7,
+      "title": "The night shift",
+      "source": "Abandoned Production Floor · Time clock",
+      "passage": "All the makers clocked out at midnight. One card keeps going through, once for every turn of the great wheel. The name on it is my own.",
+      "cue": "The clock is punching cards for an empty room.",
+      "trigger": "area",
+      "target": "",
+      "x": 48,
+      "y": 81,
+      "width": 11,
+      "height": 3
+    },
+    {
+      "id": "workshop_8",
+      "book": "Frozen Toy Factory",
+      "order": 8,
+      "title": "A wish in the gears",
+      "source": "Abandoned Production Floor · Maintenance ledger",
+      "passage": "Somebody fed a letter straight into the heart engine. Seven words in a child’s hand. I wish nobody ever had to leave.\n\nThe boiler went cold. Every lock turned at once.",
+      "cue": "Violet ice has grown round a single folded wish.",
+      "trigger": "area",
+      "target": "",
+      "x": 37,
+      "y": 63,
+      "width": 5,
+      "height": 16
+    },
+    {
+      "id": "workshop_9",
+      "book": "Frozen Toy Factory",
+      "order": 9,
+      "title": "A small repair",
+      "source": "Abandoned Production Floor · Loose thread",
+      "passage": "A tiny paw has stitched the clapper back into the bell. There’s just enough thread left to pull it once. From the other side of the gate comes a very small sneeze.",
+      "cue": "A red thread holds the emergency bell together.",
+      "trigger": "open",
+      "target": "part_60",
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": "workshop_10",
+      "book": "Frozen Toy Factory",
+      "order": 10,
+      "title": "The last inspector",
+      "source": "Frozen Heart · Behind the steam pipes",
+      "passage": "Buttons is sitting on a spool, one paw pressed to a loose seam. “I wrote it,” he says. “Every winter I make a hundred friends and then I put them in boxes.”",
+      "cue": "“Mind the ice,” whispers Buttons. “It remembers your footsteps.”",
+      "trigger": "area",
+      "target": "",
+      "x": 18,
+      "y": 34,
+      "width": 11,
+      "height": 3
+    },
+    {
+      "id": "workshop_11",
+      "book": "Frozen Toy Factory",
+      "order": 11,
+      "title": "The first delivery",
+      "source": "Frozen Heart · Inside the bell",
+      "passage": "I tell him about a train that once went to the moon. Buttons turns it over. Beneath the wheels are dozens of names, scratched in by dozens of small hands. He traces every one.",
+      "cue": "Buttons asks what happens to a toy after it leaves.",
+      "trigger": "open",
+      "target": "part_88",
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 1
+    },
+    {
+      "id": "workshop_12",
+      "book": "Frozen Toy Factory",
+      "order": 12,
+      "title": "Room in the sleigh",
+      "source": "Frozen Heart · At the open door",
+      "passage": "The bell rings once. Far down the mountain a red train whistles back. Buttons has made one change to the dispatch ledger. Beside his own name, in very small letters, he’s written ‘Out for delivery’.",
+      "cue": "A little paw slips into your hand. “Can I come too?”",
+      "trigger": "complete",
+      "target": "",
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 1
+    }
+  ],
+  "exit": {
+    "x": 23,
+    "y": 0
+  },
+  "objects": [
+    {
+      "id": "part_23",
+      "kind": 3,
+      "cell": {
+        "x": 46,
+        "y": 144
+      }
+    },
+    {
+      "id": "part_24",
+      "kind": 3,
+      "cell": {
+        "x": 60,
+        "y": 149
+      }
+    },
+    {
+      "id": "part_44",
+      "kind": 3,
+      "cell": {
+        "x": 45,
+        "y": 107
+      }
+    },
+    {
+      "id": "part_45",
+      "kind": 3,
+      "cell": {
+        "x": 61,
+        "y": 107
+      }
+    },
+    {
+      "id": "part_68",
+      "kind": 3,
+      "cell": {
+        "x": 17,
+        "y": 58
+      }
+    },
+    {
+      "id": "part_77",
+      "kind": 3,
+      "cell": {
+        "x": 59,
+        "y": 68
+      }
+    },
+    {
+      "id": "part_100",
+      "kind": 3,
+      "cell": {
+        "x": 8,
+        "y": 10
+      }
+    },
+    {
+      "id": "part_101",
+      "kind": 3,
+      "cell": {
+        "x": 38,
+        "y": 24
+      }
+    },
+    {
+      "id": "scouts_112",
+      "kind": 0,
+      "cell": {
+        "x": 52,
+        "y": 153
+      },
+      "encounterId": "scouts"
+    },
+    {
+      "id": "scouts_113",
+      "kind": 0,
+      "cell": {
+        "x": 55,
+        "y": 152
+      },
+      "encounterId": "scouts"
+    },
+    {
+      "id": "winders_114",
+      "kind": 0,
+      "cell": {
+        "x": 47,
+        "y": 109
+      },
+      "encounterId": "winders"
+    },
+    {
+      "id": "winders_115",
+      "kind": 0,
+      "cell": {
+        "x": 49,
+        "y": 109
+      },
+      "encounterId": "winders"
+    },
+    {
+      "id": "inspection_116",
+      "kind": 0,
+      "cell": {
+        "x": 58,
+        "y": 106
+      },
+      "encounterId": "inspection"
+    },
+    {
+      "id": "inspection_117",
+      "kind": 0,
+      "cell": {
+        "x": 57,
+        "y": 104
+      },
+      "encounterId": "inspection"
+    },
+    {
+      "id": "boss_1_118",
+      "kind": 0,
+      "cell": {
+        "x": 53,
+        "y": 99
+      },
+      "encounterId": "boss_1"
+    },
+    {
+      "id": "sorters_119",
+      "kind": 0,
+      "cell": {
+        "x": 56,
+        "y": 65
+      },
+      "encounterId": "sorters"
+    },
+    {
+      "id": "sorters_120",
+      "kind": 0,
+      "cell": {
+        "x": 53,
+        "y": 65
+      },
+      "encounterId": "sorters"
+    },
+    {
+      "id": "nightshift_121",
+      "kind": 0,
+      "cell": {
+        "x": 40,
+        "y": 68
+      },
+      "encounterId": "nightshift"
+    },
+    {
+      "id": "nightshift_122",
+      "kind": 0,
+      "cell": {
+        "x": 38,
+        "y": 69
+      },
+      "encounterId": "nightshift"
+    },
+    {
+      "id": "nightshift_123",
+      "kind": 0,
+      "cell": {
+        "x": 40,
+        "y": 71
+      },
+      "encounterId": "nightshift"
+    },
+    {
+      "id": "boss_2_124",
+      "kind": 0,
+      "cell": {
+        "x": 23,
+        "y": 55
+      },
+      "encounterId": "boss_2"
+    },
+    {
+      "id": "threads_125",
+      "kind": 0,
+      "cell": {
+        "x": 35,
+        "y": 22
+      },
+      "encounterId": "threads"
+    },
+    {
+      "id": "threads_126",
+      "kind": 0,
+      "cell": {
+        "x": 33,
+        "y": 20
+      },
+      "encounterId": "threads"
+    },
+    {
+      "id": "echoes_127",
+      "kind": 0,
+      "cell": {
+        "x": 12,
+        "y": 12
+      },
+      "encounterId": "echoes"
+    },
+    {
+      "id": "echoes_128",
+      "kind": 0,
+      "cell": {
+        "x": 14,
+        "y": 14
+      },
+      "encounterId": "echoes"
+    },
+    {
+      "id": "boss_3_129",
+      "kind": 0,
+      "cell": {
+        "x": 23,
+        "y": 12
+      },
+      "encounterId": "boss_3"
+    }
+  ]
+}

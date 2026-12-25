@@ -18,6 +18,24 @@ internal sealed partial class DungeonMap
     internal readonly int Tile;
     internal readonly int Columns,RowsCount;
     internal JsonNode[] Objects;
+    internal readonly JsonNode StoryMap;
+    internal Point? StoryGoal;
+    JsonNode? objectiveStyle;
+    internal DungeonInteractions Interactions {get; private set;}
+    // 782 omitted presentation data. Keep the original fingerprint for movement and actions.
+    internal void RestoreStoryPresentation(UiCatalog catalog){
+        objectiveStyle=catalog.Node("Progress.editor.json","dungeonObjective");
+        if(StoryMap.At("stories")!=null)return;
+        var legacy=catalog.Node("Progress.editor.json","guideStory").Rows("guides")
+            .Select(p=>p.At("legacy")).FirstOrDefault(p=>p.Str("layoutSha256").Equals(Hash,StringComparison.OrdinalIgnoreCase));
+        if(legacy==null)return;
+        StoryMap["id"]=legacy.Str("id");
+        StoryMap["stories"]=legacy.At("stories")?.DeepClone();
+        foreach(var spawn in Objects)
+            if(spawn.Int("kind")==0 && legacy.At("encounters").At(spawn.Str("id")) is {} group)
+                spawn["encounterId"]=group.DeepClone();
+        Interactions=new(StoryMap,Objects);
+    }
     readonly JsonNode[] permanent;
     JsonNode[] events=[];
     internal void ApplyEvents(JsonNode state){
@@ -152,6 +170,8 @@ internal sealed partial class DungeonMap
             if(!group.Any(n=>n.Int("layer") is >=1 and <=3&&Blocks(n)))floor.Add(group.Key);
         }
         Objects=permanent=map.Rows("objects").ToArray();
+        StoryMap=map;
+        Interactions=new(map,Objects);
         foreach(var route in Objects.Where(m=>m.Int("kind")==7 && !m.At("passage").Bool("automatic") &&
                 !string.IsNullOrWhiteSpace(m.At("passage").Str("toMap"))))
             routes.Add(route.Str("id"));
@@ -182,6 +202,20 @@ internal sealed partial class DungeonMap
         Project.World(dc,origin,size);
         veil.Draw(dc,origin,size,camera.Width,camera.Height);
         DrawMarkers(dc,origin,size,catalog);
+        if(StoryGoal is {} goal&&Seen((int)goal.X,(int)goal.Y)){
+            var n=objectiveStyle;
+            Rect? marker=n==null?new Rect(-22,-22,144,144):UiCatalog.Frame(n,100,100,"Tablet");
+            if(marker is {} b){
+                double unit=size/100.0,pulse=1+.11111*Math.Sin(Environment.TickCount64/210.0);
+                double x=origin.X+goal.X*size+(b.X+b.Width/2)*unit,y=origin.Y+goal.Y*size+(b.Y+b.Height/2)*unit;
+                double r=n.Num("radius",80)*unit,stroke=n.Num("line",6.5)*unit;
+                dc.PushOpacity(n.Num("opacity",1));
+                dc.PushTransform(new ScaleTransform(pulse,pulse,x,y));
+                dc.DrawRoundedRectangle(UiCatalog.Brush(n,"fill","#00000000"),stroke>0?new Pen(UiCatalog.Brush(n,"stroke","#FFCD63"),stroke):null,
+                    new Rect(origin.X+goal.X*size+b.X*unit,origin.Y+goal.Y*size+b.Y*unit,b.Width*unit,b.Height*unit),r,r);
+                dc.Pop();dc.Pop();
+            }
+        }
     }
     internal void DrawTerrain(DrawingContext dc,Point origin,double size,double width,double height,double pixelsPerUnit,int[]? hp=null){
         long elapsed=Environment.TickCount64-start;

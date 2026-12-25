@@ -37,12 +37,16 @@ internal sealed partial class IndoorView
     readonly Dictionary<string,Track> tracks=new();
     readonly FollowerGroups roomGroups=new();
     (string Zone,string Floor) petRoom;
+    internal PetVisual? StoryGuide;
+    internal NpcPatrol? StoryEscort;
+    internal bool GuideDrawn {get;private set;}
     internal int DrawnPets {get;private set;}
 
     IEnumerable<(Guest Owner,PetVisual Pet)> RoomPets(){
         if(!Editing){
             if(labels.ActiveCompanion is {} cosmetic)yield return (player,cosmetic);
             if(labels.ActiveClassPet is {} combat)yield return (player,combat);
+            if(StoryGuide is {} guide)yield return (player,guide);
         }
         foreach(var guest in guests.Values){
             if(guest.Cosmetic is {} companion)yield return (guest,companion);
@@ -56,10 +60,21 @@ internal sealed partial class IndoorView
     internal readonly List<Point> PetFeet=[];
     void DrawPets(DrawingContext dc,IndoorScene room,IndoorScene.Projection camera,long now,FollowerSpace space){
         PetFeet.Clear();PetPoint=null;
-        DrawnPets=0;
+        DrawnPets=0;GuideDrawn=false;
         if(petRoom!=(Local.Zone,Local.Floor)){tracks.Clear();petRoom=(Local.Zone,Local.Floor);}
         var present=new HashSet<string>();
         foreach(var (owner,pet) in RoomPets()){
+            if(ReferenceEquals(pet,StoryGuide)&&StoryEscort is {} escort&&room.Dungeon is {} map){
+                if(escort.Position(now) is not {} at||!map.Seen((int)(at.X+.5),(int)(at.Y+.5)))continue;
+                var guideFeet=new Point((at.X+.5)*map.Tile,-(at.Y+.5)*map.Tile);
+                PetFeet.Add(guideFeet);
+                space.Reserve(room.Logical(guideFeet),44,62);
+                var guide=new WorldActor(pet.Name,default,"companion",owner.Id+":pet:"+pet.Id,null,
+                    escort.Right,pet.AssetKey,escort.Moving(now));
+                GuideDrawn=labels.DrawIndoorPet(dc,guide,camera.Screen(guideFeet),VisualTreeHelper.GetDpi(this).PixelsPerDip,room.WorldZoom);
+                if(GuideDrawn)DrawnPets++;
+                continue;
+            }
             var anchor=owner.At(now);
             var screen=camera.Screen(anchor);
             if(screen.X< -140||screen.X>ActualWidth+140||screen.Y< -100||screen.Y>ActualHeight+150)continue;
@@ -83,7 +98,10 @@ internal sealed partial class IndoorView
             if(owner==player&&pet.ClassPet){
                 PetPoint=room.ToDisplay(camera.Screen(foot)-new Vector(0,22));actor=labels.PresentPet(actor,true);
             }
-            if(labels.DrawIndoorPet(dc,actor,camera.Screen(foot),VisualTreeHelper.GetDpi(this).PixelsPerDip,room.WorldZoom))DrawnPets++;
+            if(labels.DrawIndoorPet(dc,actor,camera.Screen(foot),VisualTreeHelper.GetDpi(this).PixelsPerDip,room.WorldZoom)){
+                DrawnPets++;
+                if(ReferenceEquals(pet,StoryGuide))GuideDrawn=true;
+            }
         }
         foreach(var key in tracks.Keys.Where(k=>!present.Contains(k)).ToArray())tracks.Remove(key);
     }

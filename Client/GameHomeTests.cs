@@ -30,7 +30,25 @@ public sealed partial class MainWindow
             account["currentSessionMfaSatisfied"]=true;
             ShowGameHome(account,roster);Capture("staff-home");
             Check(!Action("staff").IsEnabled&&Action("enter").IsEnabled,"no staff capability from layout");
-            Press("account.do.notes");Capture("desktop-notes");Press("ui.close");
+            Press("account.do.notes");Capture("desktop-notes");
+            var history=descendants(root).OfType<ScrollViewer>().Single(v=>v.Content is StackPanel);
+            var body=(StackPanel)history.Content;
+            var texts=body.Children.OfType<TextBlock>().Select(t=>t.Text).ToArray();
+            var releases=texts.Where(s=>s.StartsWith("Desktop 0.")).Select(s=>Version.Parse(s[8..])).ToArray();
+            Check(releases[0]==UpdateCheck.Current && releases.Zip(releases.Skip(1)).All(p=>p.First>p.Second),"installed version first, no duplicates");
+            Check(Enumerable.Range(48,145).All(n=>releases.Contains(new Version(0,0,n))),"retained Windows release history");
+            var form=new WindowForm(catalog,"ui266");
+            var installed=form.Part("status").Str("text");
+            Check(texts[1]==installed&&texts.Count(t=>t==installed)==1&&
+                texts[2]==(WindowsPacks.Active is {} packs?$"Pack revision {packs.Revision}":"Bundled game packs"),"only installed release shows pack information");
+            string Note(string version)=>texts[Array.IndexOf(texts,"Desktop "+version)+(version==UpdateCheck.Current.ToString()?3:1)];
+            Check(Note("0.0.191").Contains("wallet")&&Note("0.0.118").Contains("Wanted Board")&&Note("0.0.77").Contains("launcher"),"correct historical summaries");
+            history.ScrollToEnd();history.UpdateLayout();
+            Check(history.VerticalOffset>0&&texts[^2]=="Desktop 0.0.48","scroll to earliest note");
+            ((Button)body.Children[body.Children.Count-1]).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Check(Action("enter").IsEnabled,"notes footer returns home");
+            Press("account.do.notes");Press("ui.close");
+            Check(Action("enter").IsEnabled,"notes title close returns home");
             Press("account.do.gallery");
             var actor=descendants(root).OfType<GalleryActor>().Single();
             await actor.Prime();Capture("gallery-enemy");

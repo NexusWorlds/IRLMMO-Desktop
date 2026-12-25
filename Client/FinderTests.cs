@@ -144,6 +144,11 @@ public sealed partial class MainWindow
         var layout=ClientData.Text("test_dungeon/dungeon.json").Replace("\r\n","\n");
         var villageLayout=JsonNode.Parse(layout)!;
         villageLayout["dungeon"]!["id"]="frostlight_bellrunner";
+        var authored=villageLayout["dungeon"]!;
+        authored["stories"]=JsonNode.Parse("""[{"trigger":"area","id":"letter","x":49,"y":37,"width":3,"height":1}]""");
+        authored["rules"]=JsonNode.Parse("""[{"trigger":0,"action":0,"targetId":"gate","sourceId":"lever","requiredSwitchId":"second"}]""");
+        foreach(var item in JsonNode.Parse("""[{"id":"lever","kind":3,"cell":{"x":50,"y":37}},{"id":"second","kind":3,"cell":{"x":50,"y":36}},{"id":"book","kind":5,"cell":{"x":49,"y":37}}]""")!.AsArray())
+            authored["objects"]!.AsArray().Add(item!.DeepClone());
         layout=villageLayout.ToJsonString();
         var assets=new JsonObject();
         foreach(var path in MediaArchive.Keys.Where(key=>key.StartsWith("test_dungeon/assets/")))
@@ -546,6 +551,156 @@ public sealed partial class MainWindow
             room.RoomClick(routeClick);await run.Pending;
             Check(posts.Last().Str("targetId")=="forest"&&posts.Last().Str("action")=="use","click visible route label to travel");
             contacts.Last()!["use"]=false;
+            survey["markers"]=JsonNode.Parse("""[{"kind":3,"id":"lever","name":"Power lever","cell":{"x":50,"y":37},"use":false},{"kind":4,"id":"gate","name":"Entrance","cell":{"x":52,"y":36},"spriteTiles":[{"offset":{"x":1,"y":0},"index":0}],"blocked":true}]""");
+            void TapFactory(int x,int y){
+                room.InvalidateVisual();LayoutMerc();room.UpdateLayout();
+                var camera=room.Scene!.WorldCamera(room.Local.DisplayLocation,room.ActualWidth,room.ActualHeight);
+                room.RoomClick(room.Scene.ToDisplay(camera.Screen(new Point((x+.5)*run.Map.Tile,-(y+.5)*run.Map.Tile))));
+            }
+            run.Command("state");await run.Pending;
+            TapFactory(50,37);
+            Check(interactionNotice=="Move closer to interact.","distant switch does not activate");
+            survey["markers"]![0]!["use"]=true;
+            run.Command("state");await run.Pending;
+            TapFactory(50,37);await run.Pending;
+            Check(posts.Last().Str("action")=="use"&&posts.Last().Str("targetId")=="lever","click switch sends use");
+            survey["markers"]![0]!["opening"]=true;
+            run.Command("state");await run.Pending;
+            Check(interactionNotice=="Entrance · Switches 1/2","switch feedback after server update");
+            interactionNotice=null;
+            TapFactory(53,36);
+            Check(interactionNotice=="Entrance · Switches 1/2","gate footprint reports progress");
+            ActivateHudButton("location");LocationClick("Adventure Journal");
+            Check(panels.ContainsKey("Progress")&&readingJournal&&journalPage==null,"journal shortcut inside dungeon");
+            ClosePanel("Progress");
+            TapFactory(49,37);
+            Check(readingJournal&&journalPage=="frostlight_bellrunner:letter:"&&panels.ContainsKey("Progress"),"area prop opens a credited page");
+            DrawProgress(JsonNode.Parse("""{"adventureJournal":[{"id":"frostlight_bellrunner:letter:staff","book":"Frozen Toy Factory","order":2,"title":"The undelivered letter","source":"Snowbound envelope","passage":"Dear Buttons, I’ve outgrown my red train. Could you give it to someone who hasn’t got one?"},{"id":"elsewhere:other:live","book":"Elsewhere","passage":"Unrelated story"}]}"""));
+            Capture("factory-letter");
+            Check(!TutorialParts(panelHosts["Progress"]).OfType<TextBlock>().Any(t=>t.Text=="Unrelated story"),"letter isolates the selected page");
+            ClosePanel("Progress");
+            var route=JsonNode.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory,"workshop-route.json")))!;
+            int exits=0;
+            Point? goal=null;
+            using(var story=DungeonStory.Create(this,route,p=>goal=p,()=>exits++)!){
+                var progress=JsonNode.Parse("""{"exploration":{"here":{"x":53,"y":158},"markers":[{"kind":3,"id":"part_44","cell":{"x":45,"y":107}}]},"open":[],"defeated":[]}""")!;
+                void PressGuide(string id)=>((Button)story.Screen!.Elements[id]).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                story.Update(progress);
+                await story.Ready;
+                await Task.Delay(480);
+                Capture("story");
+                Check(story.Animated&&story.Title=="The mountain road"&&story.Screen!.Values["ui.speaker"]=="Buttons","animated guide on entry without storyNotice");
+                story.Elapse(4000);
+                story.Update(progress);
+                Check((string)((Button)story.Screen!.Elements["guide_next"]).Content=="Continue (1s)","countdown survives map snapshots");
+                Capture("story-countdown");
+                story.Elapse(1000);
+                Check(story.Screen.Values["ui.next"]=="Continue (5s)","automatic advance starts a new five seconds");
+                string currentLine=story.Screen!.Values["ui.speech"];
+                Check(currentLine.Contains("last toy inspector"),"second intro panel");
+                progress["encounterInProgress"]=true;
+                story.Update(progress);
+                story.Elapse(6000);
+                Check(!story.Showing,"combat interrupts guide");
+                progress["encounterInProgress"]=false;
+                story.Update(progress);
+                Check(story.Showing&&story.Screen!.Values["ui.speech"]==currentLine,"resume the interrupted line");
+                PressGuide("guide_skip");
+                story.Update(progress);
+                Check(!story.Showing&&goal==new Point(46,154),"skip leaves letter guidance");
+                PressGuide("guideTask");
+                Check(story.Showing&&story.Title=="The mountain road"&&story.Screen!.Values["ui.next"]=="Continue (5s)","replay latest chapter with fresh timer");
+                PressGuide("guide_skip");
+                var hiddenIds=new JsonArray();
+                foreach(var enemy in route.Rows("objects").Where(o=>o.Str("encounterId")=="scouts"))hiddenIds.Add(enemy.Str("id"));
+                progress["defeated"]=hiddenIds;
+                foreach(var page in route.Rows("stories").Skip(1)){
+                    switch(page.Str("trigger")){
+                        case "open":progress["open"]!.AsArray().Add(page.Str("target"));break;
+                        case "activated":progress["exploration"]!["markers"]![0]!["opening"]=true;break;
+                        case "area":progress["exploration"]!["here"]=page.DeepClone();break;
+                        case "complete":progress["completed"]=true;break;
+                    }
+                    story.Update(progress);
+                    Check(story.Showing&&story.Title==page.Str("title")&&exits==0,"chapter "+page.Str("title"));
+                    Check(story.Screen!.Values["ui.speech"]==page.Str("cue"),"authored scene cue");
+                    PressGuide("guide_next");
+                    if(page.Int("order")==5)Check(story.Screen!.Values["ui.speech"].Contains("wish inside"),"inspector passage");
+                    while(story.Showing){
+                        if(story.Screen!.Values["ui.next"]=="Leave"){
+                            story.Elapse(6000);
+                            Check(story.Showing&&exits==0,"auto advance cannot exit dungeon");
+                        }
+                        PressGuide("guide_next");
+                    }
+                    if(page.Int("order")==4){
+                        Check(goal==new Point(45,107)&&story.Screen!.Values["ui.task"].Contains("left lever"),"assembly guidance");
+                        await Task.Delay(400);
+                        Capture("story-task");
+                    }
+                    if(page.Int("order")==5){
+                        Check(story.Screen!.Values["ui.task"].Contains("wind-up"),"first wave");
+                        var id=route.Rows("objects").First(o=>o.Str("encounterId")=="winders").Str("id");
+                        progress["npcClocks"]=JsonNode.Parse("""[{"pursuit":[{"x":45.7,"y":104}]}]""");
+                        progress["npcClocks"]![0]!["id"]=id;
+                        story.Update(progress);
+                        Check(goal==new Point(46,104),"guide follows the approaching wave");
+                        progress["npcClocks"]![0]!["approaching"]=true;
+                        story.Update(progress);
+                        Check(story.Screen!.Elements["guideTask"].IsVisible==false,"incoming wave leaves the map clear");
+                        progress["npcClocks"]![0]!["approaching"]=false;
+                        story.Update(progress);
+                    }
+                    if(page.Int("order")==11){
+                        progress["clearNotice"]="+100 gold · +20 Frostlight tokens · First clear: 1 x Buttons' Present (bag). Open it to welcome your pet.";
+                        progress["encounterInProgress"]=true;
+                        story.Update(progress);
+                        Check(!story.Showing,"receipt waits for combat");
+                        progress["encounterInProgress"]=false;
+                        story.Update(progress);
+                        await Task.Delay(450);
+                        Capture("dungeon-rewards");story.Elapse(6000);
+                        story.Screen!.Actions["ui.skip"]();
+                        Check(story.Showing&&!story.Acknowledged&&story.Screen.Values["ui.next"]=="Got it","clear receipt requires acknowledgement");
+                        Check(story.Title=="Clear rewards"&&story.Screen!.Values["ui.speech"].Contains("Buttons"),"payout before exit");
+                        PressGuide("reward_next");
+                        story.Update(progress);
+                        Check(!story.Showing&&exits==0,"receipt once with exit still optional");
+                    }
+                }
+                Check(exits==1,"finish once after epilogue");
+                var nodes=catalog.Document(ProgressDoc).At("nodes")!.AsArray();
+                var payout=catalog.Node(ProgressDoc,"dungeonRewards")!;
+                int slot=nodes.IndexOf(payout);
+                nodes.RemoveAt(slot);
+                try{
+                    using var legacy=DungeonStory.Create(this,route,_=>{},()=>{})!;
+                    legacy.Update(JsonNode.Parse("""{"reviewClear":true,"clearNotice":"+10 gold"}""")!);
+                    await legacy.Ready;await Task.Delay(430);Capture("clear-receipt");legacy.Elapse(6000);
+                    Check(legacy.Showing&&legacy.Screen!.Values["ui.speech"]=="+10 gold","old layout receipt");
+                }finally{nodes.Insert(slot,payout);}
+                using(var plain=DungeonStory.Create(this,JsonNode.Parse("""{"stories":[{"id":"a","order":1,"trigger":"arrival","book":"Caves","title":"Darkness","source":"Scout","cue":"Follow me"}]}""")!,_=>{},()=>{})!){
+                    plain.Update(new JsonObject());await Task.Delay(440);
+                    Capture("other-story");
+                    Check(plain.Showing&&plain.Follower==null&&plain.Screen!.Values["ui.book"]=="CAVES"&&plain.Screen.Values["ui.speaker"]=="Scout","map narrative without event guide");
+                    plain.Screen!.Actions["ui.skip"]();
+                    Check(!plain.Showing,"dismiss generic story");
+                }
+                int returns=0;
+                using(var review=DungeonStory.Receipt(this,()=>returns++)){
+                    review.Update(JsonNode.Parse("""{"reviewClear":true,"clearNotice":"+100 gold. Present delivered (mail)"}""")!);
+                    Check(review.Showing&&review.Screen!.Values["ui.next"]=="Leave","review before travel without a guide");
+                    await Task.Delay(440);Capture("other-rewards");review.Elapse(6000);
+                    review.Screen!.Actions["ui.next"]();
+                    Check(review.Acknowledged&&returns==1,"return after acknowledgement");
+                }
+                using var fresh=DungeonStory.Create(this,route,_=>{},()=>{})!;
+                fresh.Update(JsonNode.Parse("""{"open":["part_1"]}""")!);
+                Check(fresh.Showing&&fresh.Title=="The mountain road","repeat visit");
+                fresh.Screen!.Actions["ui.skip"]();
+                Check(fresh.Title=="The undelivered letter","late party catch-up");
+                await fresh.Ready;
+            }
             survey["markers"]=JsonNode.Parse("""[{"kind":9,"id":"cache","name":"Chest","cell":{"x":52,"y":37},"use":true},{"kind":10,"id":"fern","name":"Fern","cell":{"x":50,"y":37},"use":true},{"kind":11,"id":"captive","name":"Scout","cell":{"x":51,"y":38},"use":true}]""");
             survey["reward"]=JsonNode.Parse("""{"done":1,"total":3}""");
             run.Command("state");await run.Pending;
@@ -652,8 +807,19 @@ public sealed partial class MainWindow
             var npc=run.Map.Objects.Single(n=>n.Int("kind")==1);
             var previousName=npc.Str("name");
             npc["name"]="Merry";
+            var otherTasks=new JsonArray();
+            foreach(var title in new[]{"Forest Forager (Daily)","Trim the Tree (Daily)","Snow Day (Daily)","Overtime (Weekly)","Snow Crew (Weekly)","Winter Trails (Weekly)"})
+                otherTasks.Add(new JsonObject{["id"]="festival."+otherTasks.Count, ["name"]=title, ["description"]="Help Merry.",
+                    ["offerNpcId"]=npc.Str("contentId"),["required"]=1,["progress"]=0,["accepted"]=false});
+            runState["npcQuests"]=otherTasks;
+            run.Command("state");await run.Pending;
+            Check(room.DungeonQuestIndicator(npc.Str("contentId"))=="quest","adventure NPC receives gold offer marker");
+            room.InvalidateVisual();Capture("marker-available");
             runState["market"]=JsonNode.Parse("""{"canTrade":true,"text":"Choose a Frostlight decoration."}""");
             room.SelectDungeon!(npc);await run.Pending;
+            LayoutMerc();foreach(var face in avatars(panelHosts["NPC"]))await face.PrimeAsync();
+            Capture("market-quests");
+            runState.AsObject().Remove("npcQuests");
             Button ShopControl(string tag){
                 LayoutMerc();
                 var buttons=descendants(panelHosts["NPC"]).OfType<Button>().ToList();
@@ -667,10 +833,28 @@ public sealed partial class MainWindow
             }
             var shop=JsonNode.Parse("""{"tokenBalance":20,"canSell":false,"notice":"","offers":[{"itemDefinitionId":"item.home.furniture.frostlight_gifts","displayName":"Wrapped Gifts","description":"Decorate your home.","currencyType":"Tokens","rarity":"common","unitPrice":10,"offerVersionToken":"winter:order:gifts:17:token","maximumPurchaseQuantity":1,"grantedQuantity":1},{"itemDefinitionId":"item.home.furniture.frostlight_tree","displayName":"Frostlight Tree","currencyType":"Tokens","unitPrice":40,"offerVersionToken":"winter:order:tree:17:token","maximumPurchaseQuantity":1}]}""")!;
             shop["npcDefinitionId"]=npc.Str("contentId");
+            shop["characterGold"]=90;
+            var goldPack=shop["offers"]![0]!.DeepClone();
+            goldPack["displayName"]="Gold pack";goldPack["unitPrice"]=30;goldPack["currencyType"]="Gold";
+            goldPack["grantedQuantity"]=2;goldPack["maximumPurchaseQuantity"]=6;
+            goldPack["offerVersionToken"]="winter:order:pack:1:gold";
+            shop["offers"]!.AsArray().Add(goldPack);
+            var large=goldPack.DeepClone();
+            large["displayName"]="Large gold order";large["unitPrice"]=100000;large["currencyType"]="gold";
+            shop["offers"]!.AsArray().Add(large);
             runState["market"]!["catalogue"]=shop;
             ShopPress("npc.shop");await run.Pending;
             Check(posts.Last().Str("marketChoice")=="winter:shop","normal NPC service opens seasonal catalogue");
+            Check(posts.Last().Bool("marketCurrencies"),"market requests row currency support");
             Capture("market");
+            string Spoken(DependencyObject control)=>System.Windows.Automation.AutomationProperties.GetName(control);
+            var prices=descendants(panelHosts["NPC"]).OfType<TextBlock>().ToList();
+            Check(prices.Any(t=>Spoken(t)=="10 Tokens"&&t.Inlines.OfType<System.Windows.Documents.InlineUIContainer>().Any(i=>Spoken(i.Child)=="Frostlight Tokens")),"token row uses snowflake");
+            Check(prices.Any(t=>Spoken(t)==$"{100000:N0} gold"&&t.TextTrimming==TextTrimming.None&&
+                t.Inlines.OfType<System.Windows.Documents.InlineUIContainer>().Any(i=>i.Child is Image {Source:not null})),"six digit gold price with coin");
+            ShopPress("npc.row.0.runtime.2");ShopPress("npc.max");
+            Check(ShopControl("npc.confirm").IsEnabled&&descendants(panelHosts["NPC"]).OfType<TextBlock>().Any(t=>Spoken(t).Contains("90 Gold")),"gold packs use Gold wallet and quantity cap");
+            Capture("market-gold");ShopPress("npc.back");
             ShopPress("npc.row.0.runtime.1");
             Check(!ShopControl("npc.confirm").IsEnabled,"unaffordable token order blocked");
             ShopPress("npc.back");
@@ -678,7 +862,7 @@ public sealed partial class MainWindow
             shop["tokenBalance"]=10;shop["notice"]="Enjoy your Wrapped Gifts!";
             ShopPress("npc.confirm");await run.Pending;
             Check(posts.Last().Str("marketChoice")=="winter:order:gifts:17:token"&&posts.Last().Str("action")=="talk","seasonal trade uses quoted order in current instance");
-            Check(descendants(panelHosts["NPC"]).OfType<TextBlock>().Any(t=>t.Text.Contains("10 Frostlight Tokens")),"refreshed token balance");
+            Check(descendants(panelHosts["NPC"]).OfType<TextBlock>().Any(t=>Spoken(t).Contains("10 Frostlight Tokens")),"refreshed token balance");
             ClosePanel("NPC");runState.AsObject().Remove("market");
             var originalNpc=npc.Str("contentId");
             npc["name"]="Nell Snowcap";npc["contentId"]=DungeonRun.MarshalId;
@@ -732,6 +916,28 @@ public sealed partial class MainWindow
             Check(arena?.QueueId=="ice"&&arena.Spawn==npc.Str("id"),"routed to configured queue and placement");
             Capture("custom-queue");arena!.Close();
             foreach(var key in new[]{"arenaService","arenaTitle","arenaCatalogue"})runState.AsObject().Remove(key);
+            session=finder=new(this,client,MyCharacterId,worldLifetime!.Token);
+            npc["name"]="Santa";
+            marshalRecord["role"]="Keeper of the Frostlight";
+            marshalRecord["appearance"]=JsonNode.Parse("""{"schemaVersion":2,"hairStyle":2,"beardStyle":2,"eyesStyle":4,"browStyle":5,"mouthStyle":6,"eyewearStyle":-1,"topStyle":1000,"bottomStyle":1002,"glovesStyle":1000,"bootsStyle":1000,"helmetStyle":1000,"backStyle":-1,"gearRightStyle":-1,"gearLeftStyle":-1,"skinColor":"#F9C191","hairColor":"#FFF5E6","beardColor":"#FFFBF4","browColor":"#FFFBF4"}""");
+            marshalRecord["greeting"]="Ho ho ho! I need your help in my workshop on Frostpeak. I can also make you one Frostlight Idol a day with light from the forest.";
+            var serviceOffer=JsonNode.Parse("""{"npc":"fixture.ice","title":"Frozen Toy Factory","introduction":"The dawn bell never rang, but I can still hear the machines running high in the mountains. Follow the tiny tracks from the last mail post on Frostpeak. Take friends. It's a long way up.","roles":["damage","support"],"canQueue":true,"dungeons":[{"id":"factory","name":"Frozen Toy Factory","minimumRecommendedLevel":1,"maximumRecommendedLevel":50,"targetMinutes":30}]}""")!;
+            serviceOffer["spawn"]=npc.Str("id");
+            runState["finderService"]=serviceOffer;
+            room.SelectDungeon!(npc);await run.Pending;LayoutMerc();
+            foreach(var face in avatars(panelHosts["NPC"]))await face.PrimeAsync();
+            Capture("guide");
+            await MarshalChoice(0);LayoutMerc();Capture("guide-story");
+            await MarshalChoice(0);
+            Check(Find("random")==null&&Find("bossBoard")==null&&Find("type")==null&&Find("dungeon")!=null,"guide scoped dungeon");
+            Capture("guide-board");
+            await Press("roleAlt");await Press("queue");
+            Check(posts.Last().Str("action")=="serviceQueue"&&posts.Last().Str("role")=="support"&&posts.Last().Str("dungeonId")=="factory","specific service queue");
+            serviceOffer["reason"]="The dungeon is closed.";
+            room.SelectDungeon!(npc);await run.Pending;await MarshalChoice(0);LayoutMerc();
+            Check(!descendants(panelHosts["NPC"]).OfType<Button>().Any(b=>Equals(b.Tag,"npc.choice.0")),"closed service must not queue");
+            ClosePanel("NPC");
+            runState.AsObject().Remove("finderService");
             run.Map.Content.Remove("fixture.ice");api=oldApi;
             npc["name"]=previousName;npc["contentId"]=originalNpc;
             run.Map.Content.Remove(DungeonRun.MarshalId);runState.AsObject().Remove("arenaAvailable");
@@ -739,6 +945,25 @@ public sealed partial class MainWindow
             room.SelectDungeon!(npc);await run.Pending;
             LayoutMerc();foreach(var face in avatars(panelHosts["NPC"]))await face.PrimeAsync();
             Capture("npc");
+            ClosePanel("NPC");
+            var invitation=JsonNode.Parse("""{"id":"bramble.frostlight.invitation","name":"A Call to Frostlight","offerNpcId":"phil_hartman","description":"Report to Santa. Reward 50 Frostlight tokens.","progress":1,"required":1,"accepted":true}""")!;
+            runState["npcQuests"]=new JsonArray(invitation);
+            room.SelectDungeon!(npc);await run.Pending;LayoutMerc();
+            foreach(var face in avatars(panelHosts["NPC"]))await face.PrimeAsync();
+            Check(room.DungeonQuestIndicator("phil_hartman")=="quest_complete","ready hand-in takes precedence over available daily");
+            Capture("quest-combined");
+            runState["selectedQuest"]=invitation.DeepClone();
+            await RequestNpcAsync(null,null,false,invitation.Str("id"));await run.Pending;LayoutMerc();
+            Check(posts.Last().Str("objectiveKey")==invitation.Str("id")&&npcObjective==invitation.Str("id"),"request selected world quest from adventure NPC");
+            Capture("quest-handoff");
+            runState["selectedQuest"]!["turnedIn"]=true;
+            runState["selectedQuest"]!["receipt"]="Received 50 Frostlight tokens.";
+            runState["npcQuests"]=new JsonArray();
+            await RequestNpcAsync(null,"dungeon_turn_in_quest",false,invitation.Str("id"));await run.Pending;
+            Check(posts.Last().Str("action")=="turnInQuest"&&posts.Last().Str("objectiveKey")==invitation.Str("id")&&room.DungeonQuestIndicator("phil_hartman")=="quest","explicit hand-in leaves daily available");
+            runState.AsObject().Remove("selectedQuest");
+            runState.AsObject().Remove("npcQuests");
+            ClosePanel("NPC");room.SelectDungeon!(npc);await run.Pending;
             await RequestNpcAsync(null,null,false,"hunt");await run.Pending;Capture("quest");
             runState["questAccepted"]=true;
             await RequestNpcAsync("hunt","dungeon_accept_quest",false,"hunt");await run.Pending;
@@ -910,6 +1135,77 @@ public sealed partial class MainWindow
             runState["completed"]=true;
             await FinishCombatAsync();await returning.Pending;await returning.Pending;
             Check(run==null&&indoor==null&&posts.Last().Str("action")=="leave"&&posts.Count(p=>p.At("offerId")!=null)==answers,"automatic completion leaves once without resubmitting");
+            // Exercise public packages through the regular room lifecycle. The old isolated
+            // story test never covered the projection that actually arrives from the API.
+            using(var bundle=System.IO.Compression.ZipFile.OpenRead(System.IO.Path.Combine(AppContext.BaseDirectory,"workshop-public.zip"))){
+                byte[] ReadPart(string name){
+                    using var input=bundle.GetEntry(name)!.Open();
+                    using var bytes=new System.IO.MemoryStream();
+                    input.CopyTo(bytes);return bytes.ToArray();
+                }
+                string ReadText(string file)=>System.Text.Encoding.UTF8.GetString(ReadPart(file));
+                foreach(int build in new[]{782,783,786}){
+                    string wire=ReadText("Factory"+Math.Min(build,783)+".json");
+                    var projected=JsonNode.Parse(wire)!;
+                    Check(projected.At("dungeon").Rows("stories").Count()==(build==782?0:12),"server projection");
+                    if(build==786){
+                        projected["dungeon"]!["escort"]=JsonNode.Parse("""{"id":"guide_buttons","group":"Frozen Toy Factory","walkPath":[{"x":54,"y":158},{"x":54,"y":157},{"x":54,"y":156}],"walkTimes":[500,500,500]}""");
+                        wire=projected.ToJsonString();
+                    }
+                    var files=new JsonObject();
+                    foreach(var atlas in projected.Rows("assets")){
+                        var key=atlas.Str("file");
+                        files[key]=Convert.ToBase64String(ReadPart("assets/"+key));
+                    }
+                    var fingerprint=Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(wire)));
+                    var entry=JsonSerializer.SerializeToNode(new {
+                        runId="workshop-"+build,positionXCm=10700,positionYCm=-32100,facingDegrees=90,movementSequence=1,
+                        layoutSha256=fingerprint,package=new {dungeonJson=wire,linkedContentJson=ReadText("FactoryLinked.json"),assets=files},
+                        open=Array.Empty<string>(),defeated=Array.Empty<string>(),exploration=new{here=new{x=53,y=160},markers=Array.Empty<string>()}
+                    })!;
+                    if(build==786)entry["npcClocks"]=JsonNode.Parse("""[{"id":"guide_buttons","paused":true,"elapsed":0,"stopAt":0}]""");
+                    var visit=new DungeonRun(this,client,entry,MyCharacterId);
+                    await EnterWorldAsync(true,dungeon:visit);movementTimer.Stop();
+                    var mounted=visit.StoryPlayback!;
+                    Check(mounted?.Showing==true&&mounted.Title=="The mountain road"&&visit.Map.Hash==fingerprint,"entry must mount conversation with the public package");
+                    var actual=indoor!;
+                    map!.ActiveCompanion=new PetVisual("existing","Pug","pet.pug",false,false);
+                    await mounted!.Ready;
+                    await actual.PrimeAsync();
+                    await Task.Delay(500);
+                    actual.InvalidateVisual();Capture("public-intro-"+build);
+                    Check(mounted.Animated&&actual.GuideDrawn&&actual.DrawnPets>=2,"guide and active pet rendered together");
+                    mounted.Screen!.Actions["ui.skip"]();
+                    actual.InvalidateVisual();Capture("public-guide-"+build);
+                    var taskTop=mounted.Screen!.Elements["guideTask"].Margin.Top;
+                    Check(actual.ProjectPlayer(0).Y+60<taskTop,"guide must clear the adventurer");
+                    var sceneForGuide=actual.Scene!;
+                    var guideCamera=sceneForGuide.WorldCamera(actual.Local.DisplayLocation,actual.ActualWidth,actual.ActualHeight);
+                    Check(actual.PetFeet.Count>=2&&actual.PetFeet.All(p=>sceneForGuide.ToDisplay(guideCamera.Screen(p)).Y<taskTop),
+                        "both pet feet clear the guide and action bar");
+                    Check(actual.StoryGuide?.Name=="Buttons"&&visit.Map.StoryGoal==new Point(46,154),"bear stays after reading");
+                    mounted.Screen!.Actions["ui.frame"]();
+                    Check(mounted.Showing,"live guide replay");
+                    if(build==786){
+                        Check(actual.PetFeet.Count(p=>p==new Point(10900,-31700))==1&&actual.DrawnPets==2,"one routed guide plus active pet");
+                        mounted.Screen!.Actions["ui.skip"]();
+                        var stopState=JsonNode.Parse("""{"npcClocks":[{"id":"guide_buttons","elapsed":1000,"stopAt":1000,"paused":true,"point":2,"escortLine":"Hear that tick? The winders used to put a heartbeat in every toy."}]}""")!;
+                        mounted.Update(stopState);
+                        Check(mounted.Showing&&mounted.Screen!.Values["ui.speaker"]=="Buttons"&&mounted.Screen.Values["ui.speech"].StartsWith("Hear that"),"arrival dialogue");
+                        await Task.Delay(460);actual.InvalidateVisual();Capture("escort-stop");
+                        Check(actual.PetFeet.Contains(new Point(10900,-31300))&&actual.StoryEscort?.Moving(Environment.TickCount64)==false,"stop at route destination");
+                        mounted.Screen!.Actions["ui.next"]();mounted.Update(stopState);
+                        Check(!mounted.Showing,"no duplicate stop line");
+                        mounted.Screen!.Actions["ui.frame"]();
+                        Check(mounted.Showing&&mounted.Screen.Values["ui.speech"].StartsWith("Hear that"),"replay stop without retrigger");
+                        Check(mounted.Screen.Values["ui.next"]=="Onward (5s)","escort countdown");
+                        mounted.Elapse(5000);mounted.Update(stopState);
+                        Check(!mounted.Showing,"escort onward automatically returns to map once");
+                    }
+                    await EnterWorldAsync(true);movementTimer.Stop();
+                    Check(indoor==null&&run==null,"guide leaves with run");
+                }
+            }
         }finally{
             late.TrySetResult(true);api=oldApi;assistantAccess=access;assistantSession=oldSession;CloseTradePrompt();session.ClearQueue();finder=null;
         }

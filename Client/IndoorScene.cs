@@ -30,7 +30,15 @@ internal sealed partial class IndoorScene
     internal static System.Windows.Media.ScaleTransform LabelTransform(double zoom,double x,double bottom)=>
         new(1/zoom,1/zoom,x,bottom);
     internal double WorldZoom => Dungeon == null ? 1 : DungeonZoom;
-    internal Projection WorldCamera(Point player,double w,double h)=>CameraAt(player,w/WorldZoom,h/WorldZoom);
+    internal Projection WorldCamera(Point player,double w,double h){
+        var camera=CameraAt(player,w/WorldZoom,h/WorldZoom);
+        if(Dungeon?.StoryGoal==null||h<=0)return camera;
+        // The guide sits above the tablet action bar. Keep the player and rear
+        // followers above both at the entrance, using the same projection for taps.
+        double foot=camera.Screen(player).Y*WorldZoom;
+        double visible=Math.Clamp(foot,Math.Min(108,h*.46),h-Math.Min(248,h*.46));
+        return camera with {Center=camera.Center+new Vector(0,(visible-foot)/(camera.Scale*WorldZoom))};
+    }
     internal Point ToDisplay(Point p)=>new(p.X*WorldZoom,p.Y*WorldZoom);
     internal Point FromDisplay(Point p)=>new(p.X/WorldZoom,p.Y/WorldZoom);
     internal Projection CameraAt(Point player,double width,double height)=>ProjectRoom(Art,Camera,player,width,height);

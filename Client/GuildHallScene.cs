@@ -102,7 +102,7 @@ internal sealed partial class IndoorView
         foreach(var (area,spawn) in targets){
             if(!area.Contains(point))continue;
             int kind=spawn.Int("kind");
-            bool marker=kind is >=9 and <=11;
+            bool marker=kind is 3 or 5 or (>=9 and <=11);
             int rank=spawn.Str("id").StartsWith("@gift:",StringComparison.Ordinal)?4:marker?3:kind==1?2:1;
             if(rank<priority)continue;
             var center=new Point(area.X+area.Width/2,kind==1?area.Bottom-36:area.Y+area.Height/2);

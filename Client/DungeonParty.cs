@@ -122,8 +122,15 @@ internal sealed partial class IndoorView
                 if(placement.Bool("adventureAssist")!=(locked>0))placement["adventureAssist"]=locked>0;
             }
         }
-        if(state is JsonObject row&&row.ContainsKey("quest")){
-            var quest=state.At("quest");
+        if(state is JsonObject row && (row.ContainsKey("npcQuests") || row.ContainsKey("quest"))){
+            npcQuestStates.Clear();
+            foreach(var q in state.Rows("npcQuests").Where(q=>!q.Bool("turnedIn"))){
+                var giver=q.Str("offerNpcId");
+                string indicator=!q.Bool("accepted")?"quest":q.Int("progress")>=q.Int("required",1)?"quest_complete":"quest_active";
+                npcQuestStates[giver]=CombineQuestMarker(npcQuestStates.GetValueOrDefault(giver,"none"),indicator);
+            }
+        }
+        if(state.At("quest") is {} quest){
             questNpc=quest.Str("id")==""?"":quest.Str("offerNpcId");
             questState=questNpc==""||state.Bool("questTurnedIn")?"none":!state.Bool("questAccepted")?"quest":
                 quest.Int("progress")>=quest.Int("required")?"quest_complete":"quest_active";
@@ -259,12 +266,21 @@ internal sealed partial class IndoorView
         }
         var origin=camera.Screen(default);
         double size=map.Tile*camera.Scale;
-        foreach(var m in map.Markers){
+        foreach(var m in map.Markers.Concat(map.Interactions.Props)){
             int kind=m.Int("kind");
-            if(((kind is <9 or >11) && !map.Route(m)) || m.Bool("opening"))continue;
+            if(!map.Interactions.Props.Contains(m) && !map.Interactions.Direct(m) &&
+                (((kind is <9 or >11) && !map.Route(m)) || m.Bool("opening")))continue;
             var cell=m.At("cell");
             int x=cell.Int("x"),y=cell.Int("y");
             if(!map.Seen(x,y))continue;
+            if(kind==4 && m.At("spriteTiles") is JsonArray {Count:>0} tiles){
+                foreach(var piece in tiles){
+                    int col=x+piece.At("offset").Int("x"),row=y+piece.At("offset").Int("y");
+                    if(map.Seen(col,row))dungeonTargets.Add((new Rect(origin.X+col*size,
+                        origin.Y+(row+m.Num("verticalOffsetTiles"))*size,size,size),m));
+                }
+                continue;
+            }
             double scale=kind==11?DungeonMap.DisplayScale(m,size):1;
             double radius=Math.Max(14,size*.53*Math.Min(1.4,scale));
             var center=new Point(origin.X+(x+.5)*size,origin.Y+(y+m.Num("verticalOffsetTiles")+1-scale/2)*size);
@@ -281,7 +297,12 @@ internal sealed partial class IndoorView
             await g.Refresh(false);
         }
     }
-    internal string DungeonQuestIndicator(string contentId)=>contentId==questNpc?questState:"none";
+    readonly Dictionary<string,string> npcQuestStates=new();
+    static string CombineQuestMarker(string a,string b) =>
+        a=="quest_complete"||b=="quest_complete"?"quest_complete":
+        a=="quest"||b=="quest"?"quest":a=="quest_active"||b=="quest_active"?"quest_active":"none";
+    internal string DungeonQuestIndicator(string contentId)=>CombineQuestMarker(
+        contentId==questNpc?questState:"none",npcQuestStates.GetValueOrDefault(contentId,"none"));
     string questNpc="",questState="none";
     void DrawPartyNames(DrawingContext dc,(Guest g,Point foot)[] visible,long now){
         double zoom=Scene?.WorldZoom??1;

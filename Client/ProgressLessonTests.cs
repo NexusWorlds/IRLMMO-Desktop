@@ -52,7 +52,25 @@ public sealed partial class MainWindow
                 posts.Last().Body.Int("definitionVersion")==2&&posts.Last().Body.Str("scopeType")=="character","view once");
             var host=panelHosts["Progress"];
             DrawProgress(JsonNode.Parse("""{"refreshedAt":"2026-12-11T18:00:00Z"}"""));Capture("progress-empty");Click(host,"accountStats");Capture("progress-account-empty");
-            Click(host,"characterStats");DrawProgress(data);Capture("progress-character");
+            Click(host,"adventures");Capture("adventure-journal-empty");
+            Verify(readingJournal,"open empty journal from account");
+            Click(host,"characterStats");
+            var tales=data.DeepClone();
+            tales["adventureJournal"]=JsonNode.Parse("""
+            [{"id":"b","book":"Frozen Toy Factory","order":2,"title":"The letter","source":"Frostpeak Approach  ·  Courier’s letter","passage":"If the bell rings twice, come down. If it rings three times, leave the sack and run. I never asked what to do if it rang all night."},
+             {"id":"a","book":"Frozen Toy Factory","order":1,"title":"The mountain road","source":"Frostpeak Approach  ·  Trail marker","passage":"Last stop for the mail sleigh. Beyond this post, every wish travels on foot."},
+             {"id":"a","passage":"Duplicate"},{"passage":"Invalid"},
+             {"id":"c","book":"Forest","order":1,"title":"The trail","source":"Scout","passage":"A hoofprint in the ash."}]
+            """);
+            DrawProgress(tales);Click(host,"adventures");Capture("adventure-journal");
+            var pages=TutorialParts(host).OfType<TextBlock>().Select(t=>t.Text).ToList();
+            Verify(pages.IndexOf("1  ·  The mountain road")>=0&&pages.IndexOf("2  ·  The letter")>pages.IndexOf("1  ·  The mountain road")&&
+                pages.Contains("A hoofprint in the ash.")&&!pages.Contains("Duplicate")&&!pages.Contains("Invalid")&&
+                pages.Count(x=>x=="Frozen Toy Factory")==1,"ordered, scoped journal cards");
+            Click(host,"accountStats");Verify(accountProgress&&!readingJournal,"return to account");
+            Click(host,"adventures");Click(host,"refresh");Verify(readingJournal,"retain journal on refresh");
+            DrawProgress(tales);Click(host,"characterStats");Verify(!accountProgress&&!readingJournal,"return to character");
+            DrawProgress(data);Capture("progress-character");
             var labels=TutorialParts(host).OfType<TextBlock>().Select(x=>x.Text).ToArray();
             Verify(!labels.Any(s=>s.Contains("SECRET"))&&labels.Contains("Hidden achievement")&&labels.Contains("1 of 2 achievements completed")&&
                 labels.Contains("23 / 50")&&labels.Contains("13,725 Gold"),"masking and row values");

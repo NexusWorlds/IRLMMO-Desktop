@@ -67,7 +67,10 @@ public sealed partial class MainWindow
         sell=sell&&cat.Bool("canSell");const string doc="Npcs.editor.json";bool village=actor.VillageNpc?.DirectService==true,pet=actor.VillageNpc?.DefinitionId=="npc.vendor.pet.hilda_nadir.v1";
         string role=village?(!cat.Bool("isOwner")&&!cat.Bool("canPurchase")?"Guest browsing":pet?"Companion Keeper":"Housing"):actor.Npc?.Role??"Vendor";
         var ui=NpcUi(actor.Name,role,"Vendor");
-        ui.Values["npc.balance"]=cat.At("tokenBalance")!=null?$"{cat.Long("tokenBalance"):N0} Frostlight Tokens":village?$"{cat.Long("characterGold"):N0} Gold     ·     {FreeVillageSlots(cat)} bag slots open":$"Gold: {cat.Num("characterGold"):N0}";ui.Selected.Add(sell?"npc.sell":"npc.buy");ui.Actions["npc.buy"]=()=>RenderVendor(actor,cat,false);EnableAction(ui,"npc.sell","Sell",cat.Bool("canSell"),()=>RenderVendor(actor,cat,true));
+        bool mixed=cat.At("frostlightBalance")!=null || cat.At("tokenBalance")!=null &&
+            cat.Rows("offers").Any(o=>o.Str("currencyType").Equals("gold",StringComparison.OrdinalIgnoreCase));
+        var tokens=cat.At("tokenBalance")!=null?cat.Long("tokenBalance"):cat.Long("frostlightBalance");
+        ui.Values["npc.balance"]=mixed?$"{cat.Long("characterGold"):N0} Gold   ·   {tokens:N0} Frostlight Tokens":cat.At("tokenBalance")!=null?$"{cat.Long("tokenBalance"):N0} Frostlight Tokens":village?$"{cat.Long("characterGold"):N0} Gold     ·     {FreeVillageSlots(cat)} bag slots open":$"{cat.Long("characterGold"):N0} Gold";ui.Selected.Add(sell?"npc.sell":"npc.buy");ui.Actions["npc.buy"]=()=>RenderVendor(actor,cat,false);EnableAction(ui,"npc.sell","Sell",cat.Bool("canSell"),()=>RenderVendor(actor,cat,true));
         ui.Values["npc.back"]="Back to NPC";ui.Actions["npc.back"]=()=>{if(village)VendorGreeting(actor,cat);else _=RequestNpcAsync(null,null,true,null);};
         var products=cat.Rows(sell?"sellItems":"offers").Concat(!sell?cat.Rows("pets").Concat(cat.Rows("furniture")).Concat(cat.Rows("floorPlans")):[]).ToArray();var rows=new List<JsonNode>();
         if(products.Length==0)feedback=string.Join("\n",new[]{feedback,sell?"Nothing eligible to sell.":"No offers available."}.Where(s=>!string.IsNullOrEmpty(s)));
@@ -128,13 +131,15 @@ public sealed partial class MainWindow
         bool village=actor.VillageNpc?.DirectService==true;
         bool pet=!sell&&actor.VillageNpc?.DefinitionId=="npc.vendor.pet.hilda_nadir.v1";
         bool seasonal=cat.At("tokenBalance")!=null;
-        if(seasonal)gold=cat.Long("tokenBalance");
+        bool tokenPrice=!sell && item.Str("currencyType").ToLowerInvariant() is "tokens" or "frostlight" or "frostlight tokens";
+        if(tokenPrice)gold=cat.Long(seasonal?"tokenBalance":"frostlightBalance");
+        if(!village&&!sell&&unit>0)max=Math.Max(1,(int)Math.Min(max,Math.Floor(gold/unit)));
         int limit=village?VillageLimit(cat,item,sell,pet):max;
         if(village)max=Math.Max(1,limit);
-        quantity=Math.Clamp(quantity,1,max);decimal total=unit*quantity;string currency=item.Str("currencyType","Gold");
+        quantity=Math.Clamp(quantity,1,max);decimal total=unit*quantity;string currency=tokenPrice?"Tokens":"Gold";
         ui.Images["npc.productArt"]=MerchantArt(actor,item);ui.Values["npc.productName"]=item.Str("displayName");ui.Values["npc.unit"]=$"{unit:N0} {currency} each";ui.Values["npc.description"]=item.Str("description");ui.Values["npc.terms"]=sell?"Sell from your bag":$"Receives {item.Int("grantedQuantity",1)} per purchase";ui.Values["npc.alert"]=!sell&&total>gold?$"Not enough {currency}.":"";if(ui.Values["npc.alert"]=="")ui.Hidden.Add("alertBody");
-        ui.Values["npc.limit"]=$"Quantity (up to {max})";ui.Values["npc.amount"]=quantity.ToString();ui.Values["npc.total"]=$"Total: {total:N0} {currency}";ui.Values["npc.remaining"]=seasonal?(total>gold?$"{gold:N0} Tokens":$"{gold:N0} Tokens → {gold-total:N0} Tokens"):$"Gold after trade: {(sell?gold+total:gold-total):N0}";
-        if(seasonal)ui.Values["npc.terms"]="Full bag? Delivery goes to your mail.";
+        ui.Values["npc.limit"]=$"Quantity (up to {max})";ui.Values["npc.amount"]=quantity.ToString();ui.Values["npc.total"]=$"Total: {total:N0} {currency}";ui.Values["npc.remaining"]=tokenPrice?(total>gold?$"{gold:N0} Tokens":$"{gold:N0} Tokens → {gold-total:N0} Tokens"):total>gold&&!sell?$"{gold:N0} Gold":$"{gold:N0} Gold → {(sell?gold+total:gold-total):N0} Gold";
+        if(seasonal)ui.Values["npc.terms"]=$"{item.Int("grantedQuantity",1)} per pack. Full bag? Check your mail.";
         var block=pet?PetBlock(cat,item):null;
         if(village&&!sell)ui.Values["npc.terms"]=pet?"This companion goes into your bag. Equip it to change your active pet.":$"{FreeVillageSlots(cat)} bag slots open";
         if(block!=null){ui.Hidden.Remove("alertBody");ui.Values["npc.alert"]=block;}
@@ -160,9 +165,10 @@ public sealed partial class MainWindow
             EnableAction(ui,"npc.max","Max",quantity<max,()=>Change(max));
         }
         if(seasonal){
-            foreach(var button in new[]{"npc.minus","npc.plus","npc.five","npc.max"})ui.Disabled.Add(button);
+            if(quantity==1)ui.Disabled.Add("npc.minus");
+            if(quantity>=max)foreach(var button in new[]{"npc.plus","npc.five","npc.max"})ui.Disabled.Add(button);
             string order=item.Str("offerVersionToken");
-            EnableAction(ui,"npc.confirm","Buy",!sell&&total<=gold&&quantity==1&&order.StartsWith("winter:order:",StringComparison.Ordinal),()=>run?.Shop(actor,order));
+            EnableAction(ui,"npc.confirm","Buy",!sell&&total<=gold&&order.StartsWith("winter:order:",StringComparison.Ordinal),()=>run?.Shop(actor,quantity==1?order:$"{order}:{quantity}"));
         }
         else if(village)EnableAction(ui,"npc.confirm",sell?"Sell":"Buy",limit>0&&block==null,()=>_=RunVillageOrder(actor,cat,item,quantity,sell,false));
         else EnableAction(ui,"npc.confirm",sell?"Sell":"Buy",sell||total<=gold,()=>_=RunGameplayAsync(()=>VendorTradeRequest(actor,cat,item,quantity,sell),()=>RefreshNpcServiceAsync(actor,false,sell),actor));

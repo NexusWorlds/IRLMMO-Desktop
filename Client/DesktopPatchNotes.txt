@@ -1,0 +1,145 @@
+0.0.192|Patch notes now show the missing Windows updates. The Installed label stays with the release you are running.
+0.0.191|Shop prices use a coin or snowflake icon. The larger wallet keeps both balances visible.
+0.0.190|Shops can price each item in gold or Frostlight Tokens. Check the currency and remaining balance before buying.
+0.0.189|Festival quests use the usual gold markers and journal. Take Bramble's invitation to Santa for 50 Frostlight Tokens.
+0.0.188|Story panels advance automatically after five seconds. Dungeon completion shows what you earned.
+0.0.187|Buttons now stops at key points along the Factory route to tell the story and wait for your party.
+0.0.186|Escorts can wait for nearby players, switches, open gates and defeated enemies before moving on.
+0.0.185|Watch enemies approach before combat and check your rewards when the last required objective is complete.
+0.0.184|Follow Buttons through the Factory. The camera keeps your character in view above the story panel.
+0.0.183|Follow the Factory story as you explore. The opening plays on entry and story panels wait for combat to end.
+0.0.182|Activate Factory switches and follow their effects on the doors and machines.
+0.0.181|Ask Santa for help finding a Frozen Toy Factory group, even below level 10.
+0.0.180|Read your discoveries in the Journal tab of Achievements and Statistics.
+0.0.179|The content updater can handle larger enemy packs at sign-in.
+0.0.178|Adventure zones can host scheduled world events. Watch for event markers while exploring.
+0.0.177|Arena hosts can offer the queues assigned to their location.
+0.0.176|Snowball matches can use different arena maps and rotations.
+0.0.175|Defeated enemies now show tombstones in group battles.
+0.0.174|Recover your place in a guild raid after a disconnect or an interrupted ready check.
+0.0.173|The Snowman ready check follows the server countdown. The courtyard Snowman is easier to see.
+0.0.172|Guild members stay visible as online while visiting the Guild Hall, courtyard, homes and Tavern.
+0.0.171|Snowman materials now use matching pictures in your inventory and the courtyard.
+0.0.170|The Snowman guide explains where to find the materials and how much each recipe makes.
+0.0.169|Use the guild project tabs to build the Snowman, join its raid, check the guide and see trophies.
+0.0.168|The Snowman project appears automatically in eligible guild courtyards. Guild Hall editing checks your permissions on entry.
+0.0.167|Build the Great Guild Snowman in your courtyard. Explore 15 new boss appearances in the creature gallery.
+0.0.166|Check the festival invitation for celebration times and look under the tree for a present with your name on it.
+0.0.165|The donation bin limits your selection to the tokens you can still earn today.
+0.0.164|Fill the donation bin, review the items and check the reward before handing them in.
+0.0.163|Craft festival decorations from everyday materials for the Great Frostlight Tree.
+0.0.162|Help build the Great Frostlight Tree. Visit it to see community progress and the lighting ceremony.
+0.0.161|Use Say to chat inside instances. Patrols can move through an area and react when you get close.
+0.0.160|Edge markers help you spot opponents outside your view. Village characters can walk routes and pause to talk.
+0.0.159|Track the timer, ammo and team scores during a Snowball Fight, then review your results.
+0.0.158|Followers turn more naturally and settle into place when you stop moving.
+0.0.157|Pets and party helpers give each other space as they follow you.
+0.0.156|Talk to the village marshal to learn the Snowball Fight rules or join the queue.
+0.0.155|Improved opening the Snowball Fight lobby from Frostlight Village.
+0.0.154|Challenge one other player to a one-on-one Snowball Fight.
+0.0.153|Snowball arenas can have their own layouts, team signs and scoreboards.
+0.0.152|Join a Snowball Fight, collect snowballs from the ground and aim at the opposing team.
+0.0.151|Snowflakes drift through the world independently of the camera while you move.
+0.0.150|Falling snow stands out more clearly against snowy ground.
+0.0.149|Villages have new houses, shops and decorations with matching snowy designs for Frostlight.
+0.0.148|Review a boss ritual and the item it will use before confirming the summon.
+0.0.147|Adventure zone creatures now show their approach on the map before battle.
+0.0.146|Review the token price and your remaining balance before buying from festival merchants.
+0.0.145|The Social menu checks festival availability when you open it.
+0.0.144|Other adventurers in shared zones now show their outfits and companions as they move.
+0.0.143|Open Social to visit the Frostlight Festival while the event is active.
+0.0.142|Look for Frostlight Tokens beside your gold. Gather ingredients in the Forest and use a Frostlight Idol to summon Kragthorn outdoors.
+0.0.141|Gathering spots in adventure zones have new artwork and matching minimap icons.
+0.0.140|Travel between connected maps with your party using the destination signs.
+0.0.139|Windows downloads now separate first-time installation from updates for existing players.
+0.0.138|Windows Setup now gives you a clearer way to finish installation and start the game.
+0.0.137|The world map has a globe-style compass.
+0.0.136|Hang wreaths, lights and other decorations on front-facing yard walls.
+0.0.135|Position furniture more precisely when decorating your home.
+0.0.134|Place lights along the side walls of your home.
+0.0.133|Hang decorations on supported walls in your home.
+0.0.132|More cottage furniture and decorative pieces are available for your home.
+0.0.131|Furniture is easier to see in dim rooms.
+0.0.130|Use your home workshop to craft furniture and decorations.
+0.0.129|Seasonal events can change the outdoor scenery and weather while they are active.
+0.0.128|Your party's equipment refreshes in the Tavern and in dungeons when the roster changes.
+0.0.127|Confirm your role and choose whether to join a dungeon when the party receives a ready check.
+0.0.126|Choose Invite to Party from a nearby player's radial menu.
+0.0.125|Added more seasonal gear effects, color transitions and alternate creature appearances.
+0.0.124|Custom gear such as the candy cane and wreath can show new artwork and effects during attacks.
+0.0.123|Visual effects now follow the angle and length of the item they belong to.
+0.0.122|Gear and characters can display animated fire, frost and lightning effects.
+0.0.121|Equipment can show individual colors and pulsing tints on armor, weapons and accessories.
+0.0.120|Nearby creatures refresh without reloading your bags and quests. Moving sends fewer background requests.
+0.0.119|Clicking an ore or herb node on the world map now targets it more reliably.
+0.0.118|Find dungeons through the Wanted Board. Staff can open World Bosses from the Admin radial menu.
+0.0.117|Accept a staff invitation at sign-in, set up an authenticator or skip until next login.
+0.0.116|Summon checks your party cards. Test Dungeon entry shows progress and explains blocked attempts.
+0.0.115|Smoother indoor movement and more precise dungeon clicks. South-facing gates fit their painted doorways.
+0.0.114|Completed gathers can recover after a disconnect. Return to the same run or tap a node to check the result.
+0.0.113|Graphical startup checks, verified downloads and server version requirements.
+0.0.112|Party members and mercenaries now show their equipped appearance in the Tavern and dungeons.
+0.0.111|Names, party roles and pet labels stay at a readable size while the dungeon camera zooms.
+0.0.110|Dungeon zoom now leaves more room around your character. Terrain stays aligned as you move.
+0.0.109|Fog stops at closed doorways. Pillars no longer leave long dark streaks across explored rooms.
+0.0.108|Explore with a closer dungeon camera and softer fog edges. Entering a clear room reveals it to the party.
+0.0.107|Dungeon interactions now respect visibility rules for hidden chests and passages.
+0.0.106|The Wanted Board shows available dungeon releases and checks access before you enter.
+0.0.105|The updated Test Dungeon uses the same map and personal progress rules for staff and Finder groups.
+0.0.104|Mine ore and gather herbs in dungeons using the same tools and actions as outdoors.
+0.0.103|Characters waiting for rescue now have their own appearances on the dungeon map.
+0.0.102|Dungeon minimaps show resources for your professions and tracked quests.
+0.0.101|Dungeon quests can track rescues, collections, chests, switches and checkpoints.
+0.0.100|Dungeon doorways and gates line up more closely with their openings.
+0.0.99|Use the Location menu to open chests, gather resources, rescue characters and roll for loot.
+0.0.98|Explore dungeons with switches, timed gates, linked passages and hidden rooms.
+0.0.97|Filter dungeons by type on the Wanted Board and check the group requirements before joining.
+0.0.96|New game packs take effect at sign-in, so the first map and battle use the updated content.
+0.0.95|Starting the game locally now goes through the launcher and its update checks.
+0.0.94|Party health bars on the map now refresh for the right party member as the roster changes.
+0.0.93|Windows can receive shared game content updates without a full client download.
+0.0.92|Internal test of shared game content updates ahead of the 0.0.93 release.
+0.0.91|The launcher gives clearer guidance when a listed update is missing from the download server.
+0.0.90|The HUD checks for unread mail again. Pet displays have also been corrected.
+0.0.89|Internal Windows update rehearsal ahead of the mail and pet fixes.
+0.0.88|Dungeon data now preserves which creatures start out hostile. Game data ships in a verified pack.
+0.0.87|Internal update test. A check caught a missing field for enemy behavior in dungeons.
+0.0.86|Windows can install signed updates that include the game and its supporting files.
+0.0.85|Map art, interface graphics, music and sound effects now load from verified game packs.
+0.0.84|Enemy animations and inventory artwork now use the same packs on Windows and Android.
+0.0.83|Character and pet animations now load from packs included with the game.
+0.0.82|The Aurora test lets players try downloadable combat graphics before a wider release.
+0.0.81|Added support for testing combat art updates alongside Android. Regular installs keep their bundled effects.
+0.0.80|The launcher can download a verified combat effects update separately from the game.
+0.0.79|Sign-in gives clearer feedback when you need an authenticator code or a login attempt fails.
+0.0.78|Combat effects now load from a verified data pack shared with Android.
+0.0.77|The Windows launcher checks for signed updates before sign-in and keeps the previous version if startup fails.
+0.0.76|Character and account progress, achievement notices and adventure tutorials. Replay lessons in Settings.
+0.0.75|Corrected crafted armor and jewelry icons in the character sheet, inventory and storage.
+0.0.74|Change class with safe retries, cast self support and recover your class companion from the player or pet card.
+0.0.73|Create an adventurer, customize appearance at home or in the world, and manage character deletion from the roster.
+0.0.72|Account & sessions now has Security and Devices tabs, a fixed Back button and a separate history for revoked sessions.
+0.0.71|Account & sessions now supports password changes, device sign-out, authenticator setup and recovery codes.
+0.0.70|Search learned recipes and craft batches at your home anvil, forge, alchemy, tailoring and leatherworking stations.
+0.0.69|Gather herbs with three sickle sweeps or mine ore with three pickaxe strikes. Learn each profession to track its nodes on the radar.
+0.0.68|Session notices explain why you were signed out. Multi-target casts now group scrolling combat results.
+0.0.67|Smoother event entry and return to movement, steadier enemy positions and a clearer Bone Warden cast warning.
+0.0.66|Battle the Bone Warden and check your active buffs beneath the self menu. Authorized staff can manage World Buffs under Admin.
+0.0.65|Follow the green mist to Slime Bloom. Fight the packs, defeat Bloomheart and review your phase rewards.
+0.0.64|Choose normal or leader-scaled procedural dungeons on an updated server. Watch for the False Bloom hold-fire countdown.
+0.0.63|See class XP, gold and Dungeon Fatigue when you complete a dungeon. Reconnect to see an unread result and return to the world.
+0.0.62|Engage dungeon enemies and assist allies. Follow the map edge markers to dungeons and nearby events. Select an event for its status.
+0.0.61|Procedural dungeon walls now follow angled rooms and leave space at doorways and narrow passages.
+0.0.60|Discover procedural dungeon entrances and check your party at the door. Use System for entrance recovery and leaving.
+0.0.59|Receive boss alerts in social rooms. Party assistants wait outside and follow in dungeons. Nearby adventurers can show their own assistants.
+0.0.58|Summon a World Boss with a ritual item or join from the group finder, gather at the shield and fight with your raid.
+0.0.57|Guild messages of the day appear in chat at login. Assistants and hired mercenaries follow each other in single file.
+0.0.56|Social updates now explain what happened. Assistants and hired mercenaries follow your path through turns.
+0.0.55|Party followers spread out indoors and outdoors. Dungeon quest icons, centered loot timers and staff Fight Stats are available.
+0.0.54|Verified staff can open the Test Dungeon from System. Dungeon recovery now checks your position, gates and party after combat.
+0.0.53|Dungeon fights now resume in your run. Roll or pass on group loot and see who won.
+0.0.52|Use the Tavern Wanted Board to find dungeon groups and check world boss recruitment.
+0.0.51|Menus, prompts and inventory actions now use one softer button sound.
+0.0.50|Game Home opens after sign-in. Pets accompany you indoors. Clicking a mercenary keeps the Contract menu open.
+0.0.49|Your pets wander while you rest and follow on their own sides when you move.
+0.0.48|Cosmetic pets follow on the left and class pets on the right. Assistants and mercenaries follow behind you.

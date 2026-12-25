@@ -28,8 +28,8 @@ public sealed partial class MainWindow
                     exploreRows.Add(($"Roll · {offer.Str("itemName")} ×{offer.Int("quantity")}",icon,()=>current.Command("roll",offer.Str("id"))));
                     exploreRows.Add(("Pass",icon,()=>current.Command("pass",offer.Str("id"))));
                 }
-                var nearby=dungeon.Markers.Where(n=>n.Bool("use")).ToArray();
-                int slots=survey.Bool("checkpoint")?3:4;
+                var nearby=dungeon.Markers.Where(n=>n.Bool("use")&&!(n.Int("kind")==3&&n.Bool("opening"))).ToArray();
+                int slots=(survey.Bool("checkpoint")?3:4)-(dungeon.Interactions.Journal?1:0);
                 var page=nearby.Length>slots?slots-1:slots;
                 if(dungeon.ActionOffset>=nearby.Length)dungeon.ActionOffset=0;
                 foreach(var marker in nearby.Skip(dungeon.ActionOffset).Take(offer==null?page:0)){
@@ -41,6 +41,7 @@ public sealed partial class MainWindow
                     ActivateHudButton("location");
                 }));
                 exploreRows.Add((dungeon.Expanded?"Minimap":"Map · "+survey.Str("area")+goals,icon,()=>{dungeon.Expanded=!dungeon.Expanded;RenderTracker();view.InvalidateVisual();}));
+                if(dungeon.Interactions.Journal)exploreRows.Add(("Adventure Journal",icon,()=>OpenDungeonJournal()));
                 if(survey.Bool("checkpoint"))exploreRows.Add(("Return to checkpoint",icon,()=>current.Command("checkpoint")));
             }
             exploreRows.Add(("Leave Dungeon",icon,()=>current.Command("leave")));return exploreRows.ToArray();

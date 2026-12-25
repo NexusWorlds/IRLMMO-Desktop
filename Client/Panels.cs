@@ -19,7 +19,7 @@ public sealed partial class MainWindow
     private string FrameId(string name) => name switch { "Appearance"=>"styleRoom","Progress"=>"ui40","Classes"=>"ui198","Inventory"=>"bagFrame","Character"=>"sheetFrame","Quests"=>"questFrame","Talents" or "Abilities"=>"skillsFrame","Auction"=>"marketFrame","NPC"=>"npcFrame","Social"=>"socialWindow","Guild"=>"guildWindow","Trade"=>"ui246",_=>"ui310" };
     private Rect PanelBox(string name,string? id=null) => UiCatalog.Frame(catalog.Node(PanelDocument(name),id??FrameId(name))!,PhoneW,PhoneH,"Phone")!.Value;
     private SharedUi PanelUi(string name,string scene="Always")=>new(catalog,PanelDocument(name),"Phone",scene);
-    private void OpenPanel(string name,int? requestedPage=null)
+    private void OpenPanel(string name,int? requestedPage=null,bool journal=false,string? focusPage=null)
     {
         if(floating==null)return;
         if(panels.TryGetValue(name,out var existing)){RemovePanel(name,existing);return;}
@@ -30,7 +30,7 @@ public sealed partial class MainWindow
         var start=positions.GetValueOrDefault(name,new Point((root.ActualWidth-frame.Width)/2+panels.Count*16,(root.ActualHeight-frame.Height)/2));
         Canvas.SetLeft(frame,start.X);Canvas.SetTop(frame,start.Y);floating.Children.Add(frame);BringFront(frame);ClampPanel(frame);
         frame.PreviewMouseDown+=(_,_)=>BringFront(frame);
-        if(name=="Progress"){_=LoadProgress(true);return;}
+        if(name=="Progress"){_=LoadProgress(true,journal,focusPage);return;}
         if(name=="Classes"){OpenClasses();return;}
         if(name=="Quests"){OpenQuestLog(host);return;}
         if(name is "Appearance" or "NPC" or "Social" or "Guild" or "Trade" or "Housing")return;

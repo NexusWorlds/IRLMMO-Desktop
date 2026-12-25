@@ -133,6 +133,16 @@ public sealed partial class MainWindow
         check(member.Position(11150)==new Point(4,3.5)&&member.Position(11900)==new Point(4,4)&&!member.Moving(11900),"Chase path stops at its destination");
         member.Sync(JsonNode.Parse("""{"elapsed":0}""")!,12000);
         check(member.Position(12250)==new Point(4.5,3),"Chase clears on patrol resume");
+        var escort=new NpcPatrol(JsonNode.Parse("""{"walkPath":[{"x":1,"y":3},{"x":2,"y":3}]}""")!);
+        escort.Sync(JsonNode.Parse("""{"elapsed":800,"stopAt":1000}""")!,1000);
+        check(escort.Position(1600)?.X==2&&!escort.Moving(1600),"no prediction through a conditional waypoint");
+        escort.Sync(JsonNode.Parse("""{"elapsed":1000,"paused":true,"stopAt":1000}""")!,1700);
+        check(escort.Position(2500)?.X==2&&!escort.Moving(2500),"hold exact conditional stop");
+        escort.Sync(JsonNode.Parse("""{"elapsed":1000,"stopAt":3000}""")!,3000);
+        check(escort.Position(3500)?.X==1.5&&escort.Moving(3500),"release at server phase");
+        var standing=new NpcPatrol(JsonNode.Parse("""{"kind":0}""")!);
+        standing.Sync(JsonNode.Parse("""{"elapsed":0,"stepMs":100,"pursuit":[{"x":7,"y":3},{"x":6,"y":3}]}""")!,1000);
+        check(standing.Temporary&&standing.Position(1050)?.X==6.5&&standing.Moving(1050)&&!standing.Moving(3500),"stationary hostile uses the live approach track");
         var guard=new NpcPatrol(JsonNode.Parse("""{"patrolLeader":"chief"}""")!);
         guard.Sync(JsonNode.Parse("""{"elapsed":0,"stepMs":100,"pursuit":[{"x":2.1,"y":4.2},{"x":2.3,"y":4.1}]}""")!,100);
         check(guard.Position(150) is Point p0 && (p0-new Point(2.2,4.15)).Length<.001&&guard.Moving(150)&&!guard.Moving(300),"Independent guard motion retains fractional samples");

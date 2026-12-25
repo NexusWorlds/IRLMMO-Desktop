@@ -8,7 +8,7 @@ namespace IRLMMO.Desktop;
 // Platform adapter for the editor's v5 node tree. Geometry is authored in dp;
 // WPF DIPs are the corresponding logical unit. No desktop layout coordinates
 // are stored for these nodes. Only desktop window placement lives separately.
-internal sealed class SharedUi(UiCatalog catalog, string document, string band, string scene = "Always")
+internal sealed partial class SharedUi(UiCatalog catalog, string document, string band, string scene = "Always")
 {
     internal string Scene=>scene;
     internal ScrollViewer? PageScroll {get;private set;}
@@ -78,6 +78,7 @@ internal sealed class SharedUi(UiCatalog catalog, string document, string band, 
             var value=Get(Values,n);
             var text=value ?? n.Str("text").Replace("{value}","");
             var label=Text(n,text);
+            if(document=="Npcs.editor.json")MoneyLabel(label,binding,text,w);
             if(selected&&binding.StartsWith("security."))label.Foreground=UiCatalog.Brush(state,"ink","#FFFFFF");
             inner=label;
             if(document=="Crafting.editor.json"){

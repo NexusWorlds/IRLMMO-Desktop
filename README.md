@@ -1,5 +1,251 @@
 # IRLMMO Desktop
 
+## Patch notes | Windows 0.0.192 and Android Alpha 0.1.250 (783)
+
+The regular Launch-Desktop.cmd starts the local 0.0.192 Release build. Open Patch notes on Game Home to see the installed version and release history.
+
+The Windows history now includes all 145 versions from 0.0.48 through 0.0.192. The Wanted Board entry belongs to 0.0.118. Version 0.0.191 covers the wallet and shop icons. Android has 249 entries for builds 532 through 783. There is no documented Android 541, and 757 and 760 were server or editor changes. Earlier summaries were reconstructed from port reports and build records. Internal update trials are identified in the list.
+
+When incrementing a client version, prepend a short player-facing note in the same change. Keep previous entries and version numbers intact. Windows reads Client/DesktopPatchNotes.txt using one version|summary line per release. Android reads ClientPatchNotes.kt. Both build systems now reject a newest entry that does not match the build. See PORT-PARITY.md for release tests and outstanding verification.
+
+## Frostlight Pass 3 | 24 December 2026
+
+Android Alpha 0.1.249 (782) and Windows 0.0.191 remain current. Game Editor 0.105.1 is installed locally. GameServer 791 adds automatic travel on entry to an existing linked passage. A nearby click or tap still works. No client or map edits are needed for this behavior.
+
+See PORT-PARITY.md for coverage, outstanding device checks and the server handoff.
+
+## Currency icons and wallet | Windows 0.0.191 | 24 December 2026
+
+Android Alpha 0.1.249 (782) is the reference client. The NPC shop and trade review show a coin for Gold and a snowflake for Frostlight Tokens. The Windows wallet expands to the left as balances change. It keeps the right edge, full-size text and coin. The 0.105.0 editor and GameServer 790 remain compatible. This change requires no content publication, economy edits or server patch.
+
+Windows Release passed 1,737 tests with zero UI gate failures. Android passed 16 focused tests. The debug APK signature matches build 781. Testing used offline fixtures. The signed tree, login probe, temporary Release Manager publication, readback and transfer archive checks passed. The feed has not been published.
+
+### What remains
+
+Open development includes party cinematics and cameras, markers and nameplates, inventory clipping, dungeon pacing, connection reporting, sparse Snowball modes, room lifecycle, signed update recovery, older Android tests and remaining UI coverage. Long disconnects can miss temporary dialogue.
+
+Pending verification includes Android font scaling and a side-by-side comparison with Windows at different DPI settings. Retain the live Server 790 checks for shop edits, concurrent purchases, overflow mail, pet exclusivity, quest payment, journal continuity, event rollover and shutdown. The previous art, notifications, interrupted stories, XP, repeat clears and post-Elite timings, raids, party changes, queues, approaches, patrols, respawns and Yeti checks remain open.
+
+### What's next
+
+Compare a six-digit Gold listing, a 110-token offer and both wallet modes on a phone and Windows at 100% and 150% scaling. Verify the icons and purchase balances stay visible at Max. Geoff handles feed publication and the live host audit. Editable mixed shops depend on Server 790. Continue Pass 3 multiplayer and event lifecycle testing, then patrols and Yeti.
+
+## Editable NPC shops | Windows 0.0.190 | 24 December 2026
+
+Reference Android Alpha 0.1.248 (781), Game Editor 0.105.0 and GameServer 790 over 789 R3. The Windows update is signed and staged. Server installation, live audit and distribution remain with Geoff.
+
+Merry, Holly Stitch and Pipkin use the standard NPC Shop tab. All 26 original listings keep their token prices. The table sets currency, price per pack, quantity per pack, purchase limit and visibility. Save the NPC and sync Frostlight settings for these stalls. Publish world changes for ordinary inventory shops. Regular shops default to Gold. Hilda and Mabel use separate village contracts and stay Gold only. The public festival controls availability of regular token offers.
+
+Windows passed 1,735 Release checks, the UI gates and offline feed validation. Android passed 15 focused tests. The editor passed shop and quest round trips, season sync and simulated publication. The local server harness passed 69 checks with simulated dependencies. The installer verified a clean preview, a repeat and rejection of altered sources and payloads.
+
+### What remains
+
+Open development includes party cinematics and cameras, markers and nameplates, dungeon pacing, inventory clipping, connection reporting, sparse Snowball modes, room lifecycle, remaining UI coverage, signed update recovery and older Android test issues. Long disconnects can still miss temporary dialogue.
+
+Live verification requires .NET 10, PostgreSQL and both devices. Check edited inventory and seasonal offers across reconnects, simultaneous purchases, overflow mail and pet exclusivity with current loot. Carry forward quest payment, journal continuity, event rollover and shutdown, art and notifications, interrupted stories, XP, repeat clears and post-Elite timings, raids, party changes, queues, approaches, patrols, respawns and Yeti multiplayer.
+
+### What's next
+
+On the GameServer PC preview Install-Shops.ps1 against 789 R3, then apply with -Apply -RebuildApi. Confirm readiness and build 790 with shopCurrencies 1. Audit the host before releasing the signed feed. In a separate test environment publish an edited mixed shop. Compare Android and Windows at one pack and at Max. Change the currency while a quote is open and verify no stale charge, one correct debit on a fresh order, the pack count and editor readback. Restore token settings before release. Also check Bramble to Santa and Merry's quest menu. Continue Pass 3 multiplayer and lifecycle, then regular patrols and Yeti.
+
+## Festival quests | Windows 0.0.189 | 23 December 2026
+
+Reference Android Alpha 0.1.247 (780), local Editor 0.103.1 and GameServer 789. Install 789 on the separate PC over 787 or either 788 revision. Both clients need the new build for multiple quests on the same map. The signed feed is staged locally. Nothing was published or installed on the server.
+
+Bramble offers A Call to Frostlight through the existing quest system during a public festival with a village entry. His reminder sends the player to Santa. Arrival makes the quest ready. Only Turn In Quest at Santa grants 50 tokens once per character and edition. Merry offers three daily and three weekly options in Available Quests. Accept one of each, earn progress after acceptance and return to Merry. Visit shop stays separate. The 788 token economy and prior credits carry over.
+
+Release passed 1,734 Windows tests, the UI gates and the signed feed checks. Android passed 15 focused tests. Editor Release and isolated exports passed. The server harness passed 44 checks with simulated dependencies. The extracted installer preview accepted 787, both 788 revisions and a repeat 789, and rejected a conflicting edit. NuGet vulnerability metadata was unavailable.
+
+### What remains
+
+Open development includes party cinematics and cameras, markers and nameplates, dungeon pacing, older Android test issues, inventory clipping, connection reporting, sparse Snowball modes, room lifecycle, remaining UI coverage and signed update recovery. Long disconnects can still miss temporary dialogue.
+
+Verification still needs both devices, PostgreSQL, concurrent claims, equipped art, pet exclusivity against live loot and offers, titles and notifications, annual rollover and shutdown. Carry forward interrupted stories, XP, mail, repeat clears, raids, journal continuity, approaches, party and queue changes, normal patrols, respawns and Yeti multiplayer. Post-Elite run times remain unmeasured.
+
+### What's next
+
+Geoff needs to run the 789 preview and installation on the GameServer PC and verify readiness, build 789 and frostlightEconomy 2. Check the .NET 10 suite, database and live feed audit before distribution. On a public-mode test server compare both clients from Bramble through Social > Festival to Santa. Verify no automatic payment, one 50-token turn-in across reconnects, the idol quest and Factory service. Accept a daily and a weekly from Merry, check the journal, turn in a daily for 5 and buy a 55-token decoration. Test Vancouver reset and edition changes. The quest fix needs no map publish. Compare any unpublished Market vendors and pending Factory Test revision a6a4eeb0 before a seasonal sync. Then continue Pass 3 multiplayer and lifecycle, followed by regular patrols and Yeti.
+
+## Frostlight Festival | Windows 0.0.188 | 23 December 2026
+
+Windows 0.0.188 and Android Alpha 0.1.246 (779) keep their existing binaries and shared UI. Editor 0.103.0 is installed locally. Server 788 economy revision 2 upgrades 787 or the original 788 on the separate PC. Prices range from 55 to 220 tokens, with 2,880 for all 26 items. Activity payouts are unchanged. No live publish or feed change. The backed-up local draft adds Holly Stitch and Pipkin to the Market, seasonal links, 11 awards including the annual badge, and six routes through Merry. Ten titles can be equipped for public chat. Bramble offers A Call to Frostlight during the public festival. Social > Festival leads to Santa for 50 tokens once per character per edition. The daily idol quest and Factory service stay separate. All three vendors use tokens. The costume replaces gear. The pet offers close on a conflicting merchant or boss source.
+
+Release passed 1,730 Windows checks and the audit gates. Android passed three focused suites. Editor Release, Market reachability, settings export and 35 local server checks with simulated storage passed. NuGet vulnerability metadata was unavailable. The real .NET 10 build and database tests run through the server installer.
+
+### What remains
+
+Open development includes party cinematics and cameras, markers and nameplates, dungeon pacing, older Android test issues, inventory clipping, connection reporting, sparse Snowball modes, room lifecycle, remaining UI coverage and signed update recovery. Long disconnects can still miss temporary dialogue.
+
+Verification still needs both devices, PostgreSQL, concurrent claims, equipped art, pet exclusivity against live loot and offers, titles and notifications, annual rollover and shutdown. Carry forward interrupted stories, XP, mail, repeat clears, raids, journal continuity, approaches, party and queue changes, normal patrols, respawns and Yeti multiplayer. Post-Elite run times remain unmeasured.
+
+### What's next
+
+Confirm 787 or the original 788 on the GameServer PC, preview Install-Frostlight.ps1, then apply with -Apply -RebuildApi and check readiness, build 788 and frostlightEconomy 2. Compare the live catalogue with the draft before testing just the Market revision. Check the pending Factory Test revision a6a4eeb0 and audience before any seasonal sync. Use a public-mode test environment for Bramble. Verify one Santa credit across reconnects, earn 5 more from a daily and spend 55 with Merry, and check balances and the same inventory on Android and Windows. Continue with Pass 3 multiplayer and lifecycle checks, then ordinary patrols and Yeti before signed distribution.
+
+## Story timer and combat rewards | Windows 0.0.188
+
+The reference build is Android Alpha 0.1.246 (779). Game Editor 0.102.2 is installed locally. GameServer 787 is a manual upgrade from 786 on the separate PC. No production feed, event, map or remote service was published during this pass.
+
+### Changes
+
+Each visible story panel, including route stops, gets a five-second countdown on its existing Continue or Onward button. Manual advance, Skip and Replay remain available. Combat, approach and loss of foreground pause reading time. Polling keeps the countdown. Each new panel or replay starts fresh. Reward receipts, legacy reward cards and Leave always require a player action. In Progress > Dungeon story select guideStory to edit Auto advance (seconds) in the UI Editor. Zero turns it off. The countdown caption can also be edited. No new artwork.
+
+The prior private clear still tested public festival membership. Build 787 accepts authorized Test and Pre-Release clears without that check. Published seasonal payouts require the active event and a linked map. The existing admission, roster, objective, atomic receipt and first-clear checks remain. A failed run is not backfilled.
+
+Map Editor > Encounters > Edit encounter > Victory rewards supports a nullable base XP override, tokens and one personal item chance. Blank inherits the base formula, zero disables XP. The highest authored tier scales XP once before player bonuses. The guild receives its usual additional 20% of adjusted base before personal bonuses. Actual level 50 retains guild credit without personal XP. A temporary boost uses the player's stored class for progression. World rank and participation rules remain. The new package also covers adventure difficulties, guild and world boss victories. The seasonal project award is separate.
+
+The saved Factory has 15 Elite regular enemies in seven fights and three Boss placements. Gold and class XP use the game rules. Each normal win pays one token, each boss five with a personal 25% chance at a themed housing decoration. The final required objective gives 20 extra tokens and default 100 gold with Buttons' Present once per character. The maximum guaranteed total for all ten wins and the clear is 42 tokens. Only enemy tiers and victory terms changed in the working draft. Backups are in GameEditor/Backups.
+
+### Verification
+
+Build-Desktop.ps1 -Test -NoRestore synchronized content, verified the actual Release output and passed 1,730 checks including 672 inventory mappings. The new finder-story-countdown contract uses all nine existing guide nodes without relaxing any prior check. Reviewed the countdown, escort and clear captures. Continue (1s) and Onward (5s) fit, and Got it stays manual. Both story captures have eight shared nodes, one portrait factory, five native text labels and no generated IDs. UI-AUDIT.html has 654 captures, 3,163 observed nodes, 37 lookup-only, 2,417 unobserved and 16 generated occurrences overall. No missing runtime lookups, wrong button ink or gate failures. The projected objective marker remains lookup-only and ui87/ui108 empty fills remain unobserved. NU1900 indicated unavailable NuGet vulnerability data.
+
+Android debug built and passed 51 focused tests in eight suites. The build mirror matched 630 main and 599 test Kotlin files. Progress.editor.json matches both clients and the installed editor. The editor Release build, story previews, prize serialization and isolated Factory export passed. The local server fixture exercised both lever orders, 12 pages, seven dialogue stops, encounter reward totals, seed compatibility, stage checks and personal roll boundaries. An isolated progression test ran the new settlement method with mock storage and buffs and real guild policy at levels 1, 49 and 50. All three gave the same guild XP. Only the first two gained personal XP. The extracted installer recognized 13 changes from the baseline fixture and zero on 787. Full server compilation and live transactions require the separate PC.
+
+## What remains
+
+Open development includes coordinated party cinematics, camera work, letter-marker and nameplate alignment, dungeon pacing, older Android test issues, inventory clipping, connection reporting, sparse Snowball modes, room lifecycle, remaining UI coverage and signed update recovery. Long disconnects can miss temporary dialogue. Timers are independent for each player.
+
+Awaiting live verification are mixed-device timing, interrupted story playback, XP, wallet and mailbox transactions, repeat clears, raids, journal continuity, enemy approaches, party and queue changes, normal patrols, adventure respawns and Yeti multiplayer. Device parity still needs side-by-side play.
+
+## What's next
+
+Geoff needs to install the 787 archive from a matching 786 checkout. Run Install-ClearRewards.ps1 for preview, then with -Apply -RebuildApi. Confirm readiness and 787. Save & Export just Frozen Toy Factory to a new Test revision with Editor 0.102.2. Start a new party via Santa with a low-level and capped guild member, compare XP, contributions and balances after each win and repeat the clear. Check interrupted and replayed dialogue on both clients. Next verify ordinary patrols and the Yeti raid before signed distribution.
+
+## Buttons escort | Windows 0.0.187
+
+Android Alpha 0.1.245 (778) is the reference. Game Editor 0.102.0 is installed here. GameServer 786 requires 785 on the separate PC. No production feed, server install or map publication was performed. These instructions supersede the earlier statement that the Factory needs no export.
+
+1. Finish active runs, back up, confirm /server-build is 785, and extract IRLMMO-Buttons-Escort-Server-786.zip outside the checkout on the server PC. Preview first. Expect seven changes on stock 785, zero on matching 786. Resolve any source mismatch before applying. The second command backs up files, builds, runs filtered tests including TestDungeonEscortTests and restarts API and Admin. Wait for readiness and build 786.
+
+       .\Install-Escort.ps1
+       .\Install-Escort.ps1 -Apply -RebuildApi
+
+2. Open the existing Frozen Toy Factory in Map Editor, Map Info, Storytelling. Choose Add Buttons escort route once and review the green route on Waypoints. Use Edit escort route for later changes. The 21 authored points expand to 296 movements and 17 conditional or timed stops. An escort waits before walking through a gate, follows party progress with a six-step lead allowance and stops at the far end. Seven points contain editable guide lines. Existing exploration, switch, gate and completion triggers still govern the 12 journal pages. The escort never gates dungeon completion or payout.
+3. Save & Export and verify the Factory under Maps and events. Complete the normal server import if using manual handoff. Use the intended stage. The Village, Santa service and art packs are unchanged. All 26 draft files were verified unchanged after editor installation. The preset must be added to the map before publication.
+4. Relaunch via Launch-Desktop.cmd here and use the 778 debug APK on test devices. Other installations need the normal distribution process. A map without the published escort still uses companion following. Join a new instance through Santa.
+
+## Verification
+
+The desktop Release command Build-Desktop.ps1 -Test -NoRestore synchronized content and passed 1,729 checks. The audited output verified 672 Android inventory mappings, 535 source images and 548 packed images. UI-AUDIT.html shows 653 captures, 3,163 observed nodes, 37 lookup only, 2,417 unobserved, 16 generated occurrences and zero gate failures. The two empty statistics fills ui87 and ui108 are still unobserved. The native projected objective marker is lookup only. No missing runtime node references or incorrect button ink. NU1900 was a package vulnerability service warning.
+
+Added three capture contracts using the same Progress nodes and renderer kinds as the prior public intro and task. Inspected smoke-finder-public-intro-786.png and smoke-finder-escort-stop.png (nine bindings, five native text labels) and smoke-finder-public-guide-786.png (four bindings, two labels). No generated IDs in these captures. One animated guide, separate active Pug, guide ahead of the player and the replay strip below. The fixture adds a short example path to a 783 public package. The actual full route was exercised separately in the server harness. The existing gold marker points at the centre of the letter area one tile beside the prop.
+
+Android debug assembly and 49 tests in eight focused suites passed. The build mirror matched 630 main and 599 test Kotlin files. Progress.editor.json matches both clients and the installed editor. Editor Release and SceneCheck passed with no build warnings. Compilation issues with local variable names were fixed during development. An isolated editor export from the saved map survived a draft round trip and rejected each missing gate guard. The server harness walked both lever orders, checked every step against collision, completed 18 enemy placements, 12 pages, seven guide cues and terminal holds. An initial proximity-only speech test missed a cue in reverse order. Story speech now goes to the party and repeats briefly after movement resumes, with per-visit client deduplication. Ordinary conversation range is unchanged. Tested combat pause, release and public projection without wait conditions. Extracted installer previews passed with seven and zero changes on local fixtures. Full endpoint compilation, transactions and connected play require the GameServer PC.
+
+## What remains
+
+Open development includes coordinated party cinematics, camera choreography, letter-marker and remaining nameplate alignment, balance, prior Android suite issues, inventory clipping, connection reporting, sparse Snowball modes, room lifecycle, unobserved UI and signed update recovery. Dialogue advances independently for each player. Long disconnects can miss a temporary waypoint line.
+
+Awaiting live verification are the published route, multiplayer synchronization, story timing and interrupted playback, approaches, automatic individual rewards, first and repeat clears, journal continuity, roaming queues and party changes, other dungeons, adventure respawns and the guild Yeti raid. No claim of side-by-side device parity.
+
+## What's next
+
+After Geoff installs 786 and publishes the Factory route, run one party with Windows and Android. Split at the first levers, do the furnace side early and compare Buttons after combat. Check the first and repeat reward cards, immediate Leave, and the north exit finale. Next verify ordinary dungeon patrols and Yeti multiplayer before signed distribution.
+
+## Timed and conditional waypoints | Windows 0.0.186
+
+Android Alpha 0.1.244 (777) is the reference. Game Editor 0.101.0 is installed locally. GameServer 785 is a separate patch for 784. Deployment and client distribution are unconfirmed. These steps supersede older launch instructions.
+
+1. Finish active runs and back up before restarting the server. Confirm /server-build on the GameServer PC. Install the previous 784 package first if still on 782 or 783. Extract IRLMMO-Waypoints-Server-785.zip outside the checkout. In PowerShell in the extracted directory run the preview below. Expect eight changes for stock 784 and zero for matching 785. If the checks succeed run the second command. It backs up source, builds, runs server regressions and restarts API and Admin. Confirm readiness and build 785.
+
+       .\Install-Waypoints.ps1
+       .\Install-Waypoints.ps1 -Apply -RebuildApi
+
+2. Close old games. Use Launch-Desktop.cmd here and the 777 debug APK on test devices. Confirm the versions on launch. No feed was pushed. Other installations need normal distribution. No database migration, existing Village or Factory export, new art, guild changes, progression reset or git push is required. All 26 files in App/drafts matched before and after the editor update.
+3. To add a wait, use Map Editor, select a non-blocking NPC or hostile patrol, choose Waypoints and add a route. Expand Wait before leaving at any point including Start. Set Wait seconds (0 off, 1 to 3600), or add requirements for a nearby player, a player entering a picked tile, switch, gate, enemy or encounter. All chosen conditions must hold. Time begins at arrival. Departure is checked on authoritative updates. An early crossing counts. Another visit requires a fresh crossing by default. Unlock once for this run skips the entire wait after success for that point in this instance. Group leaders hold the route while normal aggro and pursuit continue. Use Save & Export for changed maps after server installation. Verify Maps and events confirmation and use a new instance.
+4. In UI Editor select Dungeon Stories & Rewards. It opens Stats & Achievements in the same Progress.editor.json document. Story, Guide, Rewards, Objective and Journal are direct views. The controls include the reward panel, captions, acknowledgement, portrait, shade and projected marker. One tile corresponds to 100 design units. The sample trophy uses existing artwork. Guided play uses the animated portrait. The new defaults are bundled. Later UI changes need the normal client content feeds.
+
+## Verification
+
+After Sync-Content, Build-Desktop.ps1 -Test -NoRestore -SkipSync passed all 1,726 checks on protected Release. Verified 672 Android inventory mappings, 535 source assets and 548 packed images. UI-AUDIT.html recorded 650 captures, 3,163 observed nodes, 37 lookup only, 2,417 unobserved, 16 generated occurrences and zero gate failures. The marker is lookup only because it draws directly on the map. It is visible in smoke-finder-public-guide-783.png alongside Buttons and the active pet. Its centre follows the story area, one tile beside the letter prop in this fixture. The guide labels overlap the player at this zoom. The two unobserved empty statistics fills ui87 and ui108 remain. Reviewed guided and unguided receipts, alternate story, legacy receipt bindings, task and marker. Each new receipt has eight named nodes, five native text labels and no generated IDs. The fallback trophy is an Image. All required button ink checks passed.
+
+During iteration the source binding guard required explicit review. A silent journal trigger intercepted travel, so both clients now ignore textless pages during automatic playback. The legacy receipt fixture exposed a missing optional layout lookup, fixed with a presence check before binding. An Android variable shadowing error and a tiny one-line reward preview were corrected. Windows reported NU1900 because NuGet vulnerability data was unavailable. Android debug assembly and 48 focused tests in eight suites passed. Verified 630 main and 599 test Kotlin files against the build mirror. Progress JSON hashes match across source, installed editor and both clients. Editor Release and SceneCheck passed, including reverse and loop exports, draft round trips and compact, landscape and tablet previews.
+
+A local server harness read the actual editor route export and checked 3s and 5s stops, a timer between polls, nearby and early tile conditions, reversing, one-time release, conversation, instance isolation, invalid rules and pursuit while waiting. The existing Factory simulation passed both lever orders with 18 enemies and 12 pages. The extracted installer passed preview on 784 and 785 fixture trees. The harness uses stand-ins for server dependencies. Full server compilation, endpoint integration, connected devices, real combat and delivery still require the separate PC.
+
+## What remains
+
+Open work includes synchronized cinematics, camera choreography, marker and nameplate alignment, tuning, prior Android suite issues, inventory clipping, connection reports, sparse Snowball modes, room lifecycle, remaining UI coverage and signed update recovery.
+
+Awaiting live verification are timed paths with two clients, room isolation, dialogue interruption, gate, switch and encounter conditions, Santa and roaming queue membership, Factory approach and first and repeat clears, the journal and immediate Leave, zone respawns, other dungeons and guild Yeti multiplayer. No claim of exact device parity.
+
+## What's next
+
+After Geoff installs 785, compare a three-second start, floor trigger and five-second one-time stop on both clients in the same fresh run. Return through the trigger and pull a waiting guard. Confirm pursuit before combat and no cross-room release. Next verify mixed-party Factory rewards and ordinary dungeon patrols, then Yeti multiplayer and signed distribution.
+
+## Enemy approach and clear rewards | Windows 0.0.185
+
+Android Alpha 0.1.243 (776), GameServer 784 and existing Game Editor 0.100.1. Deployment is unverified. This supersedes the previous Factory testing instructions.
+
+1. Finish old runs. Use a restart window and a current database backup. On the separate GameServer PC confirm build 782 or 783. Extract IRLMMO-Approach-Rewards-Server-784.zip outside the checkout and open PowerShell there. Preview with the first command. Expect 10 changes for 782 and 8 for 783. Stop if a source digest differs. The second command installs, builds, tests and restarts API and Admin.
+
+       .\Install-Approach.ps1
+       .\Install-Approach.ps1 -Apply -RebuildApi
+
+2. Require a ready response and build 784. The previous 783 story changes are included. No map export, release promotion, asset publication, journal reset, git push or schema change is required for the tested export. Keep Frostlight open with the Factory linked to it. Test and Pre-Release still require staff access and now award permanent rewards.
+3. Close the previous Windows game. Start Launch-Desktop.cmd from this checkout and check 0.0.185. Install the 776 debug APK on Android test devices. No update feed was published. Installed clients elsewhere need distribution through the normal release process.
+4. Enter through Santa in a fresh party. Test the mountain scouts, both lever orders, ordinary switch waves and The Remaker. Watch the approach before contact and the story resume after battle. After the last required objective expect a Dungeon Clear dialogue for each present player. Check +100 gold by default, +20 configured Frostlight tokens and one bound Buttons' Present per character across all releases of this map. Open the present from inventory or collect it from mail. The north exit still plays the finale. Repeat for currencies only and try Leave immediately after the last win. Old departed runs receive no backfill.
+
+## Verification
+
+Build-Desktop.ps1 -Test -NoRestore performed the content sync. The final protected Release build using -SkipSync after that sync passed all 1,720 checks. Verified 672 Android inventory mappings, 535 source assets and 548 packed images. Inspected smoke-finder-clear-receipt.png, the runtime capture and UI-AUDIT.html. The dialogue shows the guide, both currencies and the bag destination, with Got it and no Skip. Eight visible shared/factory IDs, five native label TextBlocks under shared text nodes, no generated receipt IDs. Overall 647 captures, 3,155 observed, 36 lookup only, 2,417 unobserved and 16 generated occurrences. No gate failures. Progress still has two unobserved empty statistic fills, ui87 and ui108. NU1900 occurred because vulnerability data was unavailable. Android debug assembly and 45 focused tests passed. Verified Kotlin main and test sources against the build mirror. Fixed a Windows fixture compilation error, a receipt visibility contract mismatch and a temporary Android approach interruption test failure during iteration.
+
+The local server harness used the exported Factory and simulated victories in both lever orders. It checked 18 enemy placements, 12 pages, required-objective payment eligibility before exit, 22 switch-triggered approaches including both Remaker tests at 1.8 seconds, stationary contact, blocked sight and a mocked two-human delivery with repeat requests, mail, bag and credit failure. A Winder initially returned home when line of sight briefly broke. The leash now checks distance, while initial acquisition and combat still require sight. The extracted installer preview passed on local 782, 783 and 784 source fixtures. The full GameServer build and real transaction, combat, save and restart checks require the separate PC.
+
+## What remains
+
+Open work includes coordinated party cinematics, camera choreography, follower nameplate overlap, balance, prior Android suite issues, inventory clipping, connection reports, sparse Snowball modes, room lifecycle, unobserved UI and signed update recovery. This feature covers shared authored-map encounters. Separate overworld GPS and independent fight systems are outside this patch. Default gold is configurable through Dungeons__SeasonalClearGold on the API for maps with Frostlight token rewards. No new artwork or working draft changes.
+
+Live checks still pending include Santa, the two clients side by side, fog and pursuit in another dungeon, event actors and respawns, split-party clearance and individual rewards, first/repeat delivery, journal continuity, roaming queues, changing party composition and the Yeti raid.
+
+## What's next
+
+After Geoff installs 784, verify a fresh mixed-client Factory group sees approaches, dialogue and first-clear receipts. Check immediate Leave and a repeat with server balances. Next verify a non-Factory patrol and zone respawn, then the outstanding guild Yeti multiplayer run and signed client distribution.
+
+## Factory delivery / Windows 0.0.184
+
+Use Android Alpha 0.1.242 (775) and the existing Game Editor 0.100.1. No Save & Export, map publication, resource release, journal reset or source push is required to test the current Factory locally.
+
+1. Close the old game. If the editor was already open, close it before editing the Progress layout again so it reloads the current definition.
+2. For the durable server fix, first verify GameServer 782. On the separate machine extract IRLMMO-Story-Playback-Server-783.zip to its own folder outside the checkout. In PowerShell there run the preview and then the installer during a restart window.
+
+       .\Install-StoryPlayback.ps1
+       .\Install-StoryPlayback.ps1 -Apply -RebuildApi
+
+   The preview should identify three files on 782. Stop on a version mismatch. The install runs builds and regressions, restarts API and Admin and checks health and /server-build for 783. No database migration. For a check before that restart, the clients also understand the precise older public map tested here. If the server has another export, install 783 before testing.
+3. Start Launch-Desktop.cmd here. Check for 0.0.184. Only Android testers need the 775 APK. Other installations require a client update through the normal release process.
+4. Queue at Santa and enter a new instance. The first line belongs to Buttons on The mountain road. After the dialogue, look for the walking bear alongside your own companion and a replay panel pointing to the letter. Open the Adventure Journal only to revisit credited pages. Follow the guide to the lever on the left beyond the assembly belts.
+5. Stop if there is no scene on entry. Verify the running client and server versions before changing the map. A run entered on an old build needs fresh entry.
+
+## Guided Factory run / Windows 0.0.183
+
+Android reference Alpha 0.1.241 (774), main Game Editor 0.100.1. Close the previous client and use Launch-Desktop.cmd. No map export or server update is needed for a server already hosting the twelve-page Factory.
+
+On entry Buttons introduces the mountain road. Continue reads each part of the chapter. Skip closes just that chapter. Click the guide above the action bar to replay it. Follow the direction and distance to the highlighted objective. The first enemies beyond the belts appear after the left lever is pulled. Watch for the Winders, the right lever, Inspection and Captain Ratchet. The closing pages play before leaving. The Adventure Journal retains the server’s discovery record independently.
+
+For layout changes use UI Editor → Progress → Dungeon story or Dungeon guide. Keep the portrait panel for the animated sprite. The Map Editor owns chapter triggers, cues and passages. Extra dialogue and the objective order live in the guides array on guideStory in Progress.editor.json. See [PORT-PARITY.md](PORT-PARITY.md) for the verification record and outstanding checks.
+
+## Factory interactions / Windows 0.0.182
+
+Android reference Alpha 0.1.240 (773). Use the existing client launch command after closing the old client. This update requires no server patch or map export. The separate GameServer should already have the Factory and journal. Build 782 also supports adding assistants while queued.
+
+On the mountain approach, click the sealed letter from the adjacent path to read its credited page. Dungeon > Adventure Journal opens the full journal from Stats and Achievements. Click each lever from within two tiles. Click the gate to check progress. Pulled switches use server state and the gate becomes passable when the server clears its collision. The Factory approach needs both levers, in either order. See [PORT-PARITY.md](PORT-PARITY.md) for test details.
+
+## NPC Dungeon Finder services / Windows 0.0.181
+
+Android reference Alpha 0.1.239 (772), Game Editor 0.99.0 and GameServer 780. In Frostlight Village speak to Santa and choose Frozen Toy Factory under Services, then Find a group. Use the regular queue controls. Server 781 and later allow travel while waiting. In Game Editor 0.100.0, select the NPC and open Services to configure its dungeon and arena assignments. The greeting is on Profile. Save & Export sends changed dungeon services with the host maps. See [PORT-PARITY.md](PORT-PARITY.md) for offline evidence and staging requirements.
+
+## Frozen Toy Factory / Windows 0.0.180
+
+Android reference Alpha 0.1.238 (771). The main Game Editor 0.98.0 has the combined dungeon and editable wave, sync and reward settings. The client uses its existing actors, Journal tab and pet art. Install server 779 after 778 on the separate machine before uploading the factory. The current local Windows Release passed 1,708 checks. See PORT-PARITY.md for outstanding live checks.
+
+## Adventure Journal / Windows 0.0.180
+
+Android Alpha 0.1.238 (771) is the reference. Use Editor 0.97.0 and GameServer 778. In Stats & achievements select Journal to read discovered pages. Character still offers the separate Event Journal. The Progress layout is shared. The modal requests the archive with ?journal=true while achievement polling remains unchanged. Only the server can write discoveries. Old servers return an empty Journal. This is a local Release preview for .NET 9 Desktop x64. Production feeds remain on their previous baselines.
+
+Release verification and live gaps are in [PORT-PARITY.md](PORT-PARITY.md). For offline layout verification run Sync-Content.ps1 -UiOnly then Build-Desktop.ps1 -Test -SkipSync.
+
 ## Save & Export / Windows 0.0.179
 
 Use Android Alpha 0.1.237 (770), Editor 0.95.1 and Release Manager 1.3.1. Enemy pack replacements may reach 48 MiB. Keep the signed Windows update and the matching Android release bundle. New-WindowsUpdate.ps1 archives the Windows inventory beside Client and Feed. The editor can recover a missing inventory from that versioned folder or the matching Android AAB. A local preview cannot substitute for a release.

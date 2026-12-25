@@ -20,26 +20,28 @@ internal sealed class NpcPatrol(JsonNode npc)
     long travel;
     int stepMs=500;
     long Travel(long now)=>travel+(paused?0:Math.Clamp(now-stamp,0,2200));
-    long stamp=-1,phase;
+    long stamp=-1,phase,stopAt=long.MaxValue;
     bool paused=true;
+    internal bool Temporary=>npc.Int("kind")==0&&path.Length==0&&npc.At("patrolLeader")==null;
     internal bool Right=true;
     internal long SpokeAt,Slot=-1;
     internal string Line="";
-    long At(long now)=>phase+(paused?0:Math.Clamp(now-stamp,0,2200));
+    long At(long now)=>Math.Min(stopAt,phase+(paused?0:Math.Clamp(now-stamp,0,2200)));
     internal void Sync(JsonNode row,long now){
         pursuit=row.Rows("pursuit").Select(c=>new Point(c.Num("x"),c.Num("y"))).ToArray();
         stepMs=Math.Clamp(row.Int("stepMs",500),50,500);
         travel=Math.Max(0,row.Long("travel"));
         var time=row.Long("elapsed");
         bool hold=row.Bool("paused");
-        phase=stamp<0||hold||paused||Math.Abs(At(now)-time)>120?time:(At(now)*3+time)/4;
+        stopAt=row.At("stopAt")==null?long.MaxValue:row.Long("stopAt");
+        phase=stopAt!=long.MaxValue||stamp<0||hold||paused||Math.Abs(At(now)-time)>120?time:(At(now)*3+time)/4;
         stamp=now;paused=hold;
         if(hold)Line="";
     }
     internal void Speak(long slot,string text,long now){Slot=slot;Line=text;SpokeAt=now;}
     internal bool Moving(long now){
         if(paused||now-stamp>=2200)return false;
-        if(pursuit.Length==0)return path.Length>1;
+        if(pursuit.Length==0)return path.Length>1&&At(now)<stopAt;
         int i=(int)(Travel(now)/stepMs);
         return i<pursuit.Length-1&&(pursuit[i+1]-pursuit[i]).LengthSquared>.00002;
     }
@@ -93,7 +95,10 @@ public sealed partial class MainWindow
         }
         void SyncPatrols(JsonNode data){
             long now=Environment.TickCount64;
-            foreach(var row in data.Rows("npcClocks")){
+            var clocks=data.Rows("npcClocks").ToArray();
+            foreach(var (key,value) in Map.Patrols.ToArray())
+                if(value.Temporary&&!clocks.Any(row=>row.Str("id")==key))Map.Patrols.Remove(key);
+            foreach(var row in clocks){
                 string id=row.Str("id");
                 var actor=Map.Objects.FirstOrDefault(a=>a.Str("id")==id&&a.Int("kind") is 0 or 1);
                 if(actor==null)continue;
