@@ -318,7 +318,19 @@ public sealed partial class MainWindow
         TogglePlate("Show my title",false);
         if(plateSettings.Visible("") || !plateSettings.Visible("preview-visitor") || plateSettings.ShowTitle ||
             !plateSettings.ShowTag)throw new InvalidOperationException("Nameplate toggle scope");
+        TogglePlate("Brighter nights",true);
+        TogglePlate("Reduce lamp intensity",true);
+        TogglePlate("Disable flicker",true);
+        TogglePlate("Lantern only at night",true);
+        if(!WorldLight.Enabled("autoLight"))throw new InvalidOperationException("Automatic lantern");
+        TogglePlate("Use lantern from bag",false);
+        if(!SceneSun.Bright||!SceneSun.Subtle||!SceneSun.Steady||WorldLight.Enabled("carryLight"))throw new InvalidOperationException("Local light controls");
         capture("nameplate-settings");
+        TogglePlate("Brighter nights",false);
+        TogglePlate("Reduce lamp intensity",false);
+        TogglePlate("Disable flicker",false);
+        TogglePlate("Use lantern from bag",true);
+        TogglePlate("Lantern only at night",false);
         TogglePlate("Show my guild tag",false);
         if(plateSettings.Get("")!=PlateInfo.Empty)throw new InvalidOperationException("Hidden decorations");
         TogglePlate("Show my guild tag",true);

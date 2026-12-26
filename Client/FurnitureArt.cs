@@ -58,8 +58,9 @@ internal static class FurnitureArt
             }
         }catch(Exception){return null;}
     }
-    internal static byte GlowAlpha(JsonNode row,long elapsedMs){
+    internal static byte GlowAlpha(JsonNode row,long elapsedMs,double phase=0){
         int brightness=Math.Clamp(row.Int("brightnessPercent",100),0,200);
+        brightness=(int)(brightness+(Math.Clamp(row.Int("nightBrightnessPercent",brightness),0,200)-brightness)*phase);
         if(brightness==0||row.Str("glow")=="none")return 0;
         int pulse=135+(int)(32*Math.Sin(elapsedMs/600d));
         return (byte)Math.Min(255,pulse*brightness/100);
@@ -78,7 +79,7 @@ internal static class FurnitureArt
         var light=row.Str("glow") switch {
             "firelight"=>Color.FromRgb(255,173,51),"arcane"=>Color.FromRgb(192,85,255),
             "frost"=>Color.FromRgb(97,221,255),"nature"=>Color.FromRgb(106,240,130),_=>Colors.Transparent};
-        byte alpha=light.A>0?GlowAlpha(row,Environment.TickCount64):(byte)0;
+        byte alpha=light.A>0?(byte)(GlowAlpha(row,SceneSun.Steady?0:Environment.TickCount64,SceneSun.Darkness(WorldLight.Minute))*SceneSun.Power):(byte)0;
         if(alpha>0){
             double radius=Math.Max(w,h)*.775;
             var outside=light;outside.A=0;light.A=alpha;

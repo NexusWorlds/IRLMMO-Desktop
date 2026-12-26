@@ -209,7 +209,7 @@ public sealed partial class MainWindow
             var oldMarkers=Map.Markers;
             UpdateStory(data);
             if(story?.Showing==true){moves.Clear();view.Local.Walking=false;}
-            var warped=Map.ApplySurvey(data.At("exploration"),s=>host.audio.Play(s));
+            var warped=Map.ApplySurvey(data.At("exploration"),s=>host.audio.Play(s),DungeonMap.OffDuty(data));
             if(string.IsNullOrWhiteSpace(data.Str("storyNotice")) &&
                 Map.Markers.FirstOrDefault(m=>m.Int("kind")==3 && m.Bool("opening") &&
                     oldMarkers.Any(old=>old.Str("id")==m.Str("id")&&!old.Bool("opening"))) is {} pulled)

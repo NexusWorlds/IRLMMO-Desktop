@@ -19,6 +19,17 @@ internal sealed class CueMixer : IDisposable
     [DllImport("winmm.dll")] static extern uint waveOutClose(IntPtr handle);
     internal static short[] Read(string path)
     {
+        if(path is "night_crickets" or "day_birds"){
+            bool night=path=="night_crickets";
+            var pcm=new short[2*Rate];
+            for(int i=0;i<Rate;i++){
+                double t=i/(double)Rate,x=night?t%.47%.095:t%.32,duration=night?.046:.16;
+                double wave=night?4230:2900+250*Math.Sin(t*19)-2250*x;
+                if(x>=duration||night&&t%.47>.28)continue;
+                pcm[2*i]=pcm[2*i+1]=(short)(Math.Sin(2*Math.PI*wave*x)*Math.Pow(Math.Sin(Math.PI*x/duration),2)*Math.Sin(Math.PI*t)*(night?1150:1750));
+            }
+            return pcm;
+        }
         using var reader=new BinaryReader(MediaArchive.Open("audio/"+path));
         if(reader.ReadUInt32()!=0x46464952)throw new InvalidDataException(path);
         reader.BaseStream.Position=8;

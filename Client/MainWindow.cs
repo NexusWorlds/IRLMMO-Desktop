@@ -329,6 +329,10 @@ public sealed partial class MainWindow : Window
         awardDue=Environment.TickCount64+2500;BeginLessons();
         audio.Music(InProcedural?"music_necropolis":"music_reborn");
         ClearView();
+        if(!preview){
+            WorldLight.Load();
+            _=WorldLight.Enter(api,MyCharacterId,worldLifetime?.Token??default);
+        }
         map = new WorldMap(catalog, preview) { Plates=new NameplateDirectory(MyCharacterId,preview?null:api,worldLifetime?.Token??default), OwnerId=MyCharacterId, Nameplate = character.Str("name", "Adventurer"), Position = movement!.Position, Appearance = preview ? SpineAvatar.PreviewAppearance : SpineAvatar.SheetAppearance(sheet,character) };
         ResetFieldActions();
         map.PetClicked=OpenPetCommands;
@@ -378,7 +382,7 @@ public sealed partial class MainWindow : Window
         playerHud.SizeChanged += (_, _) => RefreshPlayerHud();
         AddHud("hud_player", playerHud, 0);
         gathering=new Gathering(this,map);
-        radar = new RadarView { World=map, Position = movement.Position, Actors = map.Actors };
+        radar = new RadarView { Catalog=catalog, World=map, Position = movement.Position, Actors = map.Actors };
         AddHud("hud_radar", radar, 0);
         UiAudit.Mark(radar,"WorldHud.editor.json",catalog.Node("WorldHud.editor.json","hud_radar")!,"control");
         questTracker = new Canvas { ClipToBounds = true };
@@ -552,8 +556,11 @@ public sealed partial class MainWindow : Window
         if (movement == null || map == null || worldLifetime == null) return;
         if(changingRoom)return;
         TickEffects(BuffNow);
-        if(!preview&&api!=null)seasons?.Tick(api,worldLifetime.Token,
-            indoor==null ? (InProcedural?"":"world") : indoor.Scene is { Zone:"front_yard" } room ? (room.Hall?"guild":"home") : "");
+        if(!preview&&api!=null&&seasons!=null){
+            var zone=indoor==null ? (InProcedural?"":"world") : indoor.Scene is { Zone:"front_yard" } room ? (room.Hall?"guild":"home") : run?.Map.OutdoorAmbience==true?"map":"";
+            seasons.Tick(api,worldLifetime.Token,zone);
+            if(zone!=""&&!seasons.Winter)audio.Ambience();
+        }
         TickField();
         gathering?.Tick();
         if(tradePrompt is ContractRing ring)ring.Follow();
@@ -735,6 +742,23 @@ public sealed partial class MainWindow : Window
         root.Measure(new Size(1440, 900)); root.Arrange(new Rect(0, 0, 1440, 900)); LayoutHud();
         await map!.PrimeTerrainAsync(1440,900);
         Render("smoke-world.png", 1440, 900);
+        var savedSky=WorldSky.Current;
+        var oldOwner=WorldLight.Owner;var oldBearer=WorldLight.Bearer;
+        var wildlife=new SeasonLayer(_=>{},()=>map.WeatherCamera);
+        root.Children.Insert(root.Children.IndexOf(map)+1,wildlife);
+        try {
+            foreach(var minute in new[]{42,80,100,5}){
+                WorldSky.Current=new(new(0,0,false),minute*60000,Environment.TickCount64);
+                WorldLight.Owner="fixture";
+                WorldLight.Bearer=minute==100?"fixture":null;
+                map.InvalidateVisual();radar!.InvalidateVisual();
+                wildlife.UpdateWeather(null,"world",minute*1000);
+                Render($"smoke-sky-{minute}.png",1440,900);
+            }
+        } finally {
+            WorldSky.Current=savedSky;WorldLight.Owner=oldOwner;WorldLight.Bearer=oldBearer;
+            root.Children.Remove(wildlife);map.InvalidateVisual();radar!.InvalidateVisual();
+        }
         var frostlightWeather=new SeasonScene(60,true,true,true,new(),"frostlight");
         map.SetSeason(frostlightWeather);
         await map.PrimeTerrainAsync(1440,900);
@@ -752,18 +776,29 @@ public sealed partial class MainWindow : Window
         root.Children.Remove(snowfall);
         map.SetSeason(null);
         await map.PrimeTerrainAsync(1440,900);
-        if(mailIndicator==null||mailIndicator.Visibility!=Visibility.Collapsed||catalog.Art("home_service_mailbox_v1")==null)
-            throw new InvalidOperationException("Mail HUD must start hidden with packed mailbox art.");
+        if(mailIndicator==null||mailIndicator.Visibility!=Visibility.Collapsed||catalog.Art("home_service_mailbox_v1")==null||
+            catalog.Graphic("WorldHud.editor.json","hud_mail_envelope") is not DrawingImage {Width:22,Height:14})
+            throw new InvalidOperationException("Mail HUD must start hidden with packed envelope and Home mailbox art.");
         ApplyInbox(PreviewMail());LayoutHud();
         Render("smoke-world-mail.png",1440,900);
         if(mailCount?.Text!="1"||mailIndicator.Visibility!=Visibility.Visible||
             Math.Abs(Canvas.GetLeft(mailIndicator)-DesktopHudFrame(catalog,"hud_radar",1440,900)!.Value.Left)>1)
             throw new InvalidOperationException("Unread mailbox missing from radar corner.");
+        ApplyInbox(JsonNode.Parse("""{"unreadCount":24,"messages":[]}""")!);
+        Render("smoke-world-mail-24.png",1440,900);
+        if(mailCount.Text!="24"||!System.Windows.Automation.AutomationProperties.GetName(mailIndicator).Contains("24 unread"))
+            throw new InvalidOperationException("Mail count or accessible description missing.");
+        var previousNotice=interactionNotice;
+        var previousExpiry=noticeUntil;
+        mailIndicator.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        if(!interactionNotice.Contains("24 unread"))throw new InvalidOperationException("Mail click lost its summary.");
+        interactionNotice=previousNotice;noticeUntil=previousExpiry;RefreshStatus();
         ApplyInbox(JsonNode.Parse("""{"unreadCount":0,"messages":[{"hasUnclaimedValue":true}]}""")!);
         if(mailCount.Text!="!"||!mailNotice.Contains("Gold"))throw new InvalidOperationException("Unclaimed mail badge missing.");
         Render("smoke-world-mail-value.png",1440,900);
         ApplyInbox(JsonNode.Parse("""{"unreadCount":100}""")!);
-        if(mailCount.Text!="99+")throw new InvalidOperationException("Unread badge cap.");
+        Render("smoke-world-mail-cap.png",1440,900);
+        if(mailCount.Text!="99+"||mailCount.ActualWidth>18)throw new InvalidOperationException("Unread badge cap.");
         ApplyInbox(JsonNode.Parse("""{"unreadCount":0,"messages":[]}""")!);LayoutHud();
         if(mailIndicator.Visibility!=Visibility.Collapsed)throw new InvalidOperationException("Empty badge survived resize.");
         await CheckGearAliases(Render,false);

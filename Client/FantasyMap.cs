@@ -75,11 +75,26 @@ internal sealed class FantasyMap : IDisposable
                 if(textures[key] is {} image)winterTextures[key]=WinterGround.Cover(image,false);
         }
         snowCover=enabled;
-        chunks.Clear();
+        chunks.Clear();waterMasks.Clear();
         recency.Clear();
         changed();
     }
     readonly Dictionary<(int zoom,int x,int y),BitmapSource> chunks=new();
+    readonly Dictionary<(int,int,int),Geometry> waterMasks=new();
+    static DrawingBrush RippleBrush(){
+        var art=new DrawingGroup();
+        using(var dc=art.Open()){
+            for(int i=0;i<23;i++){
+                double len=4+i%14;
+                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb((byte)(50+i%4*30),198,232,255)),null,new Point(i*47%108+len/2,i*29%125+.8),len/2,.8);
+            }
+        }
+        var tile=new Rect(0,0,128,128);
+        var pattern=new DrawingBrush(art){ViewboxUnits=BrushMappingMode.Absolute,ViewportUnits=BrushMappingMode.Absolute,Viewbox=tile,Viewport=tile,TileMode=TileMode.Tile};
+        pattern.Freeze();
+        return pattern;
+    }
+    static readonly DrawingBrush Ripples=RippleBrush();
     readonly Dictionary<(int zoom,int x,int y),long> recency=new();
     readonly TerrainRasterWorker rasterWorker=new();
     readonly List<MapFeature> previewFeatures=PreviewFeatures();
@@ -169,7 +184,17 @@ internal sealed class FantasyMap : IDisposable
             if(chunks.TryGetValue(key,out var bitmap))
             {
                 recency[key]=++touch;
-                if(visible)dc.DrawImage(bitmap,new Rect(x*ChunkSize-left-Gutter,y*ChunkSize-top-Gutter,RasterSize,RasterSize));
+                if(visible){
+                    dc.DrawImage(bitmap,new Rect(x*ChunkSize-left-Gutter,y*ChunkSize-top-Gutter,RasterSize,RasterSize));
+                    double night=SceneSun.Darkness(WorldLight.Minute);
+                    if(night>0 && waterMasks.TryGetValue(key,out var water)){
+                        dc.PushTransform(new TranslateTransform(x*ChunkSize-left,y*ChunkSize-top));
+                        dc.PushClip(new RectangleGeometry(new Rect(0,0,ChunkSize,ChunkSize)));
+                        dc.PushOpacity(.72*night);
+                        dc.DrawGeometry(Ripples,null,water);
+                        dc.Pop();dc.Pop();dc.Pop();
+                    }
+                }
             }
             else needed.Add((x,y,visible,(x*ChunkSize+ChunkSize/2-camera.X)*(x*ChunkSize+ChunkSize/2-camera.X)+(y*ChunkSize+ChunkSize/2-camera.Y)*(y*ChunkSize+ChunkSize/2-camera.Y)));
         }
@@ -209,18 +234,20 @@ internal sealed class FantasyMap : IDisposable
         try
         {
             var winter=snowCover;
-            var image=await rasterWorker.RenderAsync(()=>RasterChunk(key,features,span,offset,previewScale,preview,winter));
+            Geometry? water=null;
+            var image=await rasterWorker.RenderAsync(()=>RasterChunk(key,features,span,offset,previewScale,preview,winter,g=>water=g));
             if(disposed||winter!=snowCover)return;
             if(chunks.Count>=MaxCachedChunks)
             {
-                var victim=recency.MinBy(p=>p.Value).Key;chunks.Remove(victim);recency.Remove(victim);
+                var victim=recency.MinBy(p=>p.Value).Key;chunks.Remove(victim);waterMasks.Remove(victim);recency.Remove(victim);
             }
+            if(water!=null)waterMasks[key]=water;
             chunks[key]=image;recency[key]=++touch;rendered++;
         }
         catch(Exception){if(!disposed){rasterRetry=DateTime.UtcNow.AddSeconds(2);RetryAt=rasterRetry;}}
         finally{rasterBusy=false;if(!disposed)changed();}
     }
-    BitmapSource RasterChunk((int zoom,int x,int y) key,List<MapFeature> features,double span,Point offset,double previewScale,bool preview,bool winter)
+    BitmapSource RasterChunk((int zoom,int x,int y) key,List<MapFeature> features,double span,Point offset,double previewScale,bool preview,bool winter,Action<Geometry> publishWater)
     {
         var visual=new DrawingVisual();
         var origin=new Point(-key.x*(double)ChunkSize,-key.y*(double)ChunkSize);
@@ -239,6 +266,9 @@ internal sealed class FantasyMap : IDisposable
                 var a=Project(f.Bounds.TopLeft,f.Extent);var b=Project(f.Bounds.BottomRight,f.Extent);
                 return selection.IntersectsWith(new Rect(a,b));
             }).ToList();
+            var water=new GeometryGroup{FillRule=FillRule.Nonzero};
+            foreach(var f in local.Where(f=>f.Layer=="water"&&f.Type==3))water.Children.Add(Shape(f,Project,true));
+            if(water.Children.Count>0){water.Freeze();publishWater(water);}
             Paint(dc,local,Project,origin,key.zoom,winter);
             dc.Pop();
         }

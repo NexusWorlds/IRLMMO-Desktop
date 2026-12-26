@@ -1,5 +1,65 @@
 # IRLMMO Desktop
 
+## Desktop 0.0.218 | Android Alpha 0.1.273 (806)
+
+Android and Windows use the same folded envelope on the world radar. The compact gold badge displays the unread count up to 99+ or ! for unclaimed value. Clicking still gives directions to the Home mailbox. The in-home mailbox keeps its original artwork. This is a client-only update. See PORT-PARITY.md for the Release checks.
+
+## Desktop 0.0.217 | Android Alpha 0.1.272 (805) | Game Editor 0.110.0 | GameServer 808
+
+The radar sun fills from below with a night sky, crescent and stars. The mask recedes at sunrise. The indicator follows the shared light curve, including 30-second staff transitions. There is no timer. A small lamp identifies active personal light. Use Settings > General > Use lantern from bag and optionally Lantern only at night. Both clients require the lantern to be present in the latest inventory. The optional setting starts off.
+
+Village lamps cover more streets and entrances. Window highlights use positions for 17 building sprites. Outdoor scenes can show fireflies, morning mist and seasonal snow. The overworld water layer has a moonlit ripple pattern. Game Sounds and Master Volume control the short bird and cricket cues. Snow suppresses wildlife and reduces mist. Existing furniture keeps its original intensity unless a night value is set. Furniture & Decorations offers independent sliders and a night preview.
+
+GameServer 808 adds map schedules and forwards custom light settings to both clients. In the Map Editor select an NPC, enemy or harvest node and choose Active hours. Always is the default. Place one NPC twice with separate Day and Night routes if needed. Members of an encounter share a schedule. Scheduled placements must leave movement clear. Outdoor ambience is optional on authored maps. Schedules use the world clock, switching at the midpoint of dawn and dusk, even on fixed-light maps. Combat in progress is allowed to finish. Inactive targets remain separate from defeat credit and harvest timers. Existing maps have no new restrictions.
+
+The Windows Release and editor were updated locally. Deploy the 808 package over 807 on the separate GameServer PC before publishing scheduled maps. See PORT-PARITY.md for checks and remaining live verification.
+
+## Desktop 0.0.216 | Android Alpha 0.1.271 (804) | Game Editor 0.109.3 | GameServer 807
+
+Verified staff can select their character, choose Admin and use one clock button. It reads Start Night in daylight or Start Day at night. GameServer 807 broadcasts a 30-second transition, then continues from minute 85 or 10 of the normal two-hour cycle. During natural twilight, the command targets the opposite side of the midpoint and starts from the current brightness. While a staff transition is active, reopening Admin shows a disabled Changing sky action. A stale or simultaneous request gets the current clock without another change.
+
+Install GameServer 807 over 806 on the separate GameServer PC and use updated clients. Updated clients read the saved clock when connecting or reconnecting, listen for WorldSkyChanged and refresh on the social schedule. Older clients continue following UTC. Fixed lighting, indoor influence, Brighter nights and gameplay timers are unchanged.
+
+See PORT-PARITY.md for verification and remaining live checks.
+
+## Desktop 0.0.215 | Android Alpha 0.1.270 (803) | Game Editor 0.109.2
+
+In Map Editor, select a prop or tile and open its light settings under Selection. Choose Candlelight only to add a flickering glow to existing artwork. For an existing light, change Light flicker directly to retain colour, radius, intensity and position. Steady, Pulse, Candle, Torch and Hearth control the brightness pattern. Flame animation independently adds None, Flame or Hearth. None leaves the original sprite and any atlas animation intact.
+
+The optional flicker field overrides glow timing. Motion still carries the overlay and a compatible fallback for older clients. Maps saved before this release keep the original pulse for Flame, Hearth and Pulse. No server update or draft migration is required.
+
+Game Editor tested all 15 combinations and reopened the scratch map. The Android debug build passed 18 targeted tests. See PORT-PARITY.md for Windows verification and outstanding live checks.
+
+## Desktop 0.0.214 | Android Alpha 0.1.269 (802) | Game Editor 0.109.1
+
+Dawn and dusk fade directly between daylight and blue moonlight. Default outdoor night brightness drops from 66% to 45%. The editor allows night values down to 25%. Explicit map settings still take priority. Interiors keep 35% of the outdoor change. Brighter nights, local fire and lamp colours, and the 120-minute cycle remain available as before. This patch requires no server changes.
+
+Build-Desktop.ps1 -Test -SkipSync passed all 1,866 tests on the regular protected Release output using the previously synced content. The UI audit checked 36 documents and 736 captures with zero gate failures. Android passed 16 targeted tests and the debug APK signature and metadata checks. Editor SceneCheck --lighting passed export, reload, duplicate light, animation and identical midpoint dawn and dusk captures. Reviewed the Frostlight Forest day, twilight and night comparison before adding test lights.
+
+See PORT-PARITY.md for live checks and outstanding work.
+
+## Desktop 0.0.213 | Android Alpha 0.1.268 (801) | Game Editor 0.109.0
+
+The world now follows a two-hour cycle using the server HTTP date with a UTC fallback. Sunrise runs for ten minutes from each even UTC hour, daylight for 65, sunset for ten and night for 35. Settings → General includes brighter nights, reduced lamp intensity, steady light and a bag lantern switch. Street lamps use the existing south-facing lamp artwork. Housing yards follow the outdoor cycle. Interiors apply 35% of the change. Existing furniture keeps its original glow settings.
+
+Map Editor → Map Info → Day and night controls outdoor, indoor or fixed lighting. Select a prop or tile in Selection to add a light. Preview dawn, day, dusk or night, scrub the slider, play an accelerated cycle or show light guides. Flame and Hearth animate the visible fire and Pulse varies the glow. Existing Frostlight lamps and the looping flame atlas have defaults. The lighter blue editor surfaces are separate from the in-game theme.
+
+### Verification
+
+Build-Desktop.ps1 -Test ran against the regular protected Release output after content sync. All 1,862 checks passed. UI-AUDIT.html reported zero gate failures across 736 captures, with 3,268 of 5,695 nodes observed, 33 lookup-only, 2,394 unobserved and 16 generated occurrences. Reviewed the General controls, village and procedural dungeon fixtures. The initial audit identified new drawing primitives and two settings captures with four additional switches. Their reviewed expectations now include all seven switches, and the settings fixture toggles the lighting controls. The local pack preview left the production baseline unchanged.
+
+Android debug 801 passed 15 targeted tests. Checked the APK version, signature and procedural floor method. Editor Release, SceneCheck --lighting and --website-theme passed. Exported and reloaded a scratch Frostlight Forest, checked duplicate prop settings, inspected day and night rendering and verified that the animated frame changes. Opened a copy of the existing workspace for editor previews. Fixed hard-to-read inspector text identified in those previews.
+
+### What remains
+
+**Unfinished** — Furniture uses its original per-item brightness and has no separate day and night sliders. Map sources support both values. Lamps use gradual radial pools without wall shadows. The light from a carried lantern is local and follows confirmed inventory updates. Rendered buildings use a general warm glow without individual window masks. Previously deferred Discord messages, updater and achievements work remain separate.
+
+**Awaiting verification** — Compare Android and Windows together through dusk, verify physical phone readability and performance, and confirm published lighting in multiplayer. The separate server has not been changed. The 806 package passed installer preflight on 805 files and an 806 rerun. Its migration compiled against the server definition. A SQLite fixture checked ingredient references, one output and unlock eligibility. PostgreSQL, full server builds, the live recipe, and previous Discord voice follow-ups remain unverified.
+
+### What's next
+
+On the GameServer PC, back up the database and use Install-Lantern806.ps1 for the 805 to 806 upgrade. Check the level 45 Blacksmithing home anvil recipe using one Graveiron Lantern Frame, one Brocade Lantern Wick and one Astral Herbal Extract. The extract is consumed at craft time. Test the lantern in the bag and storage, then compare an exported night scene on both devices. The lighting cycle works independently of this server upgrade. Resume the existing achievements and updater roadmap after the live checks.
+
 ## Desktop 0.0.212 | Android Alpha 0.1.267 (800) | Game Editor 0.108.0
 
 The standard UI uses a navy gradient, gold trim and gold primary actions. The gradient follows the reference image with its highlight about a third of the way down. Cards, text fields and secondary actions use lighter or darker shades for separation. Existing art, map backgrounds, custom colors outside the stock palette, health bars, item quality, danger and selection states keep their own colors. This is a rendering change. Existing layouts and saved drafts do not need a migration or re-export.

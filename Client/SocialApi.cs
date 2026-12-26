@@ -23,7 +23,7 @@ internal static class SocialApi
     private static string Escape(string? value)=>string.IsNullOrWhiteSpace(value)?throw new InvalidOperationException("Missing server identity."):Uri.EscapeDataString(value);
     internal static async Task<HubConnection> Connect(GameApi api,Action<string,JsonNode> changed,CancellationToken ct){
         var hub=new HubConnectionBuilder().WithUrl(api.Resolve("/realtime/social"),api.ConfigureHub).Build();
-        foreach(var name in new[]{"SocialStateChanged","SocialNotificationCreated","SocialConnected","PartyStateChanged","GuildStateChanged","TradeInvitationReceived","TradeSessionUpdated","TradeSessionClosed","TradeCapabilityChanged","WorldBossLobbyChanged","WorldBossReadyCheck","DungeonEntranceReadinessChanged","DungeonAdmissionStarted","DungeonProgressionChanged"})hub.On<JsonNode>(name,n=>changed(name,n));
+        foreach(var name in new[]{"SocialStateChanged","SocialNotificationCreated","SocialConnected","WorldSkyChanged","PartyStateChanged","GuildStateChanged","TradeInvitationReceived","TradeSessionUpdated","TradeSessionClosed","TradeCapabilityChanged","WorldBossLobbyChanged","WorldBossReadyCheck","DungeonEntranceReadinessChanged","DungeonAdmissionStarted","DungeonProgressionChanged"})hub.On<JsonNode>(name,n=>changed(name,n));
         try{await hub.StartAsync(ct);return hub;}catch{await hub.DisposeAsync();throw;}
     }
 }

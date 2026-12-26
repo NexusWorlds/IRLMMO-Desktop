@@ -65,7 +65,8 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
         villageDrawing=null;
         InvalidateVisual();
     }
-    private (Point camera,Point focus,double width,double height,int zoom,VillageOverlay? village,bool bramble,Rect? badge) villageKey;
+    private (Point camera,Point focus,double width,double height,int zoom,VillageOverlay? village,bool bramble,Rect? badge,int phase,bool subtle,bool bright) villageKey;
+    long nextSkyRefresh;
     // TickCount64 on Windows can advance in ~16 ms jumps. Preserve a single
     // high-resolution clock for route sampling, even when the camera is idle.
     readonly long routeEpoch=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -339,9 +340,12 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
         var focus = UiCatalog.Bounds(catalog.Node("WorldHud.editor.json", "hud_mapFocus"), w, h, 66, 90);
         var center = new Point(focus.X + focus.Width / 2, focus.Bottom);
         var keyForGround=(p,center,w,h,Zoom); if(groundDrawing==null||groundKey!=keyForGround){var drawing=new DrawingGroup();using(var context=drawing.Open())terrain.Draw(context,p,center,w,h,Zoom,Preview);groundDrawing=drawing;groundKey=keyForGround;}dc.DrawDrawing(groundDrawing);
+        var minute=WorldLight.Minute;
+        bool floorVisible=dungeonZoom&&DungeonDefinition!=null;
+        var phase=floorVisible?SceneSun.Darkness(minute):SceneSun.Shade(dc,new Rect(0,0,w,h),minute);
         var homeBadge=HomeAnchor.HasValue?Village?.HomeBadgeBounds(g=>Project(g,center)):null;
         if(Village is {} village){
-            var key=(p,center,w,h,Zoom,Village,village.ServerBrambleActive,homeBadge);
+            var key=(p,center,w,h,Zoom,Village,village.ServerBrambleActive,homeBadge,(int)(phase*100),SceneSun.Subtle,SceneSun.Bright);
             if(villageDrawing==null||villageKey!=key){
                 var drawing=new DrawingGroup();
                 using(var context=drawing.Open())village.Draw(context,catalog,g=>Project(g,center),w,h,homeBadge,Season);
@@ -349,10 +353,15 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
             }
             dc.DrawDrawing(villageDrawing);
         }
+        if(!floorVisible)WorldLight.Personal(dc,Project(DisplayPosition,center),118);
         DrawHomeMarkers(dc,center,w,h,homeBadge);
         DrawWorldBoss(dc,center,w,h);
         DrawEventFog(dc,w,h);
         DrawDungeonFloor(dc,center);
+        if(floorVisible){
+            SceneSun.Shade(dc,new Rect(0,0,w,h),minute);
+            WorldLight.Personal(dc,Project(DisplayPosition,center),118);
+        }
         DrawSites(dc,center);
         var visible=dungeonZoom||deaths.Count==0?presentedActors:presentedActors.Concat(deaths.Values.Select(d=>d.Actor));
         var actors = visible.Select(a => (Actor:a,Point:Project(DrawPosition(a),center))).Where(a=>a.Point.X>-100&&a.Point.X<w+100&&a.Point.Y>-150&&a.Point.Y<h+150).ToList();
@@ -447,7 +456,9 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
     }
     void RefreshAvatars()
     {
-        if(disposed)return;if(VillageNpcs?.HasRoutes!=true)UpdatePresentedActors(); if(DateTime.UtcNow>=terrain.RetryAt){groundDrawing=null;InvalidateVisual();} if(DateTime.UtcNow<nextRetry)return;
+        if(disposed)return;
+        if(Environment.TickCount64>nextSkyRefresh){nextSkyRefresh=Environment.TickCount64+1000;InvalidateVisual();}
+        if(VillageNpcs?.HasRoutes!=true)UpdatePresentedActors(); if(DateTime.UtcNow>=terrain.RetryAt){groundDrawing=null;InvalidateVisual();} if(DateTime.UtcNow<nextRetry)return;
         _=RequestAvatar(avatarKey,Appearance,MagicUntil>Environment.TickCount64?"Attack_Magic":DateTime.UtcNow-lastMoved<TimeSpan.FromMilliseconds(100)?"Run":Idle,false,false);
         // Give visible moving players their own cadence. A village full of NPCs
         // should never starve the remote walk cycle. Bound the shared renderer queue.

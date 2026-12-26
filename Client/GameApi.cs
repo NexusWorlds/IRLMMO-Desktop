@@ -98,10 +98,14 @@ internal sealed class GameApi : IDisposable
         if (body != null) req.Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
         var route=ClientTraffic.Current.Begin(path);
         using var response = await client.SendAsync(req, ct);
+        WorldLight.Sync(response.Headers.Date);
         var content = await response.Content.ReadAsStringAsync(ct);
         ClientTraffic.Current.Response(route,content,response.IsSuccessStatusCode);
         JsonNode? json = null;
         try { if (content.Length > 0) json = JsonNode.Parse(content); } catch (JsonException) { }
+        if (response.IsSuccessStatusCode && auth && path=="/api/game/world/inventory" &&
+            json.Str("characterId")==WorldLight.Owner && epoch==Volatile.Read(ref sessionEpoch))
+            WorldLight.Bearer=json.Rows("entries").Any(i=>i.Str("itemDefinitionId")=="wayfarer_lantern"&&i.Int("quantity")>0)?json.Str("characterId"):null;
         if (response.IsSuccessStatusCode && auth) LastAccepted=Environment.TickCount64;
         if (!response.IsSuccessStatusCode && response.StatusCode!=acceptedStatus){
             var reason=response.Headers.TryGetValues("X-IRLMMO-Session-End",out var values)?values.FirstOrDefault():null;
@@ -221,6 +225,7 @@ internal sealed class GameApi : IDisposable
         finally { refreshLock.Release(); }
     }
     public void ClearSession() {
+        WorldLight.Owner=WorldLight.Bearer=null;
         lock(sessionLock){
             Interlocked.Increment(ref sessionEpoch);
             UserId=SessionId=""; accessToken = null; refreshToken = null; expires = default;

@@ -97,6 +97,12 @@ public sealed partial class MainWindow
         void Result(JsonNode outcome,JsonNode? recipe,string source){
             var receipt=outcome.At("receipt");var q=receipt.At("craftingQuality");var skill=receipt.At("professionProgression");
             bool replay=outcome.Bool("isReplay"),success=outcome.Bool("success");
+            if(success&&receipt.Rows("outputs").Any(o=>o.Str("itemDefinitionId")=="wayfarer_lantern")&&h.api!=null&&!h.preview)
+                _=RefreshLantern(h.api,h.worldLifetime?.Token??default);
+            static async Task RefreshLantern(GameApi api,CancellationToken ct){
+                try{await api.GetAsync("/api/game/world/inventory",ct);}
+                catch(Exception){/* Reconcile on next inventory refresh. */}
+            }
             var awards=success&&receipt!=null?LevelUpNotice.Awards(receipt).Where(a=>a.Profession).ToArray():[];
             void Done(){
                 if(!Current||busy)return;

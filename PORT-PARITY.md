@@ -1,3 +1,183 @@
+# Desktop 0.0.218 | Android Alpha 0.1.273 (806) | Game Editor 0.110.0 | GameServer 808
+
+### Android audit before port
+
+WorldHudSetupController creates WorldHudPanelFactory's mail indicator in the radar corner. The shared WorldHud.editor.json panel hud_mail (hud.mail) is a 36-unit native control. Its art and text are runtime children. WorldHudBadgeController polls the authenticated inbox, retains the previous status on failure and hides an empty inbox. It caps the count at 99+, uses ! for unclaimed value alone and supplies an accessible description. Tapping explains how to visit the Home mailbox. The editor already previews an envelope. Replace the tiny home_service_mailbox_v1 illustration in this HUD control only with hud_mail_envelope. Use the Android vector on Windows via Sync-Content and UiCatalog.Graphic. Retain the panel, action, accessibility, count, visual theme, world-only scope and API. Exercise the world-mail and world-mail-value fixtures plus 24 and 99+ cases. No change to housing assets, audio, realtime or the server.
+
+### UI contract
+
+The new world-mail-24 and world-mail-cap fixtures both require the existing hud_radar and hud_mail controls. The two new captures cover the reported count and the widest count. The original empty, unread and unclaimed checks remain. The icon is still an Image inside the native hud_mail control. No new node, interaction or native allowance is needed.
+
+### Result and verification
+
+Android and Windows use the same folded envelope on the world radar. The compact gold badge displays the unread count up to 99+ or ! for unclaimed value. Clicking still gives directions to the Home mailbox. The in-home mailbox keeps its original artwork. This is a client-only update.
+
+All 50 focused Android tests passed, including mail models, refresh priority and HUD checks. Checked the APK version, debug signing certificate and packaged vector. Sync-Content.ps1 -HudVectorsOnly imported the same XML by hash. The protected regular Release passed Build-Desktop.ps1 -Test -SkipSync with 1,886 checks, including the 24-message accessible description and click, plus hidden and reward states. The first test compile hit a Button name collision. Fully qualifying the WPF event fixed it. A nullable reference warning remains in the offline click assertion. Reviewed the four Windows mail captures and UI-AUDIT.html. All required mail and radar bindings were present with no missing lookups or new native controls. The audit reported 742 captures, 3,269 of 5,697 nodes observed, 34 lookup only, 2,394 unobserved, zero gate failures and 16 existing generated occurrences in NPC, gear comparison, Discord and Merrick screens. Production pack baseline unchanged.
+
+### What remains
+
+No known unfinished mail artwork. A physical Android comparison and live mail delivery are unverified. Previous lighting checks on GameServer 808, local-only lanterns, custom building window placement, achievements, updater, phone layout and deferred Discord work carry forward.
+
+### What's next
+
+Compare the same unread inbox on Android and Windows, tap the envelope and clear the inbox at Home. No server or editor patch is needed for mail. Continue the separate 808 map schedule checks before returning to achievements and updater work.
+
+# Desktop 0.0.217 | Android Alpha 0.1.272 (805) | Game Editor 0.110.0 | GameServer 808
+
+### Reviewed UI contract changes
+
+The new general_autoLight role belongs to the existing ui310 Windows General template alongside carryLight in all 23 applicable captures. The two nameplate fixtures now contain eight switches. hud_sky is drawn inside the audited radar control from the WorldHud child. RadarView adds eight ellipse calls for the disk, sun, moon mask, stars and rim plus one rounded backing and three rectangles for the lamp. SeasonLayer adds three ellipse calls for mist and firefly cores and halos. VillageOverlay adds one for window light and FantasyMap one for the ripple tile. These calls draw scenery or the visual indicator and add no input targets.
+
+### Android audit before port
+
+SunClock uses the server phase over 120 minutes. The staff transition takes 30 seconds. ContextRadarView and the instance survey share the compass. Use a common WorldHud child for the phase, remaining time and active lamp. Keep the bag owner and carryLight gates in WorldLight and expose opt-in dusk activation alongside carryLight in Windows.editor.json. PlayerVillageOverlayView draws tinted building art at plot scale. Register window positions against the same art on both clients. SeasonSnowView follows camera travel and season visibility. Use its outdoor scope for low density effects and respect sound and motion settings. FurnitureArt currently scales one brightness value. Fall back to that value for existing items. AuthoredDungeonActors and DungeonSurvey need the same server visibility mask without granting defeat credit. Use the existing radar, settings, map and lighting fixtures and check both display sizes.
+
+### Result
+
+The radar sun fills from below with a night sky, crescent and stars. The mask recedes at sunrise. The indicator follows the shared light curve, including 30-second staff transitions. There is no timer. A small lamp identifies active personal light. Use Settings > General > Use lantern from bag and optionally Lantern only at night. Both clients require the lantern to be present in the latest inventory. The optional setting starts off.
+
+Village lamps cover more streets and entrances. Window highlights use positions for 17 building sprites. Outdoor scenes can show fireflies, morning mist and seasonal snow. The overworld water layer has a moonlit ripple pattern. Game Sounds and Master Volume control the short bird and cricket cues. Snow suppresses wildlife and reduces mist. Existing furniture keeps its original intensity unless a night value is set. Furniture & Decorations offers independent sliders and a night preview.
+
+GameServer 808 adds map schedules and forwards custom light settings to both clients. In the Map Editor select an NPC, enemy or harvest node and choose Active hours. Always is the default. Place one NPC twice with separate Day and Night routes if needed. Members of an encounter share a schedule. Scheduled placements must leave movement clear. Outdoor ambience is optional on authored maps. Schedules use the world clock, switching at the midpoint of dawn and dusk, even on fixed-light maps. Combat in progress is allowed to finish. Inactive targets remain separate from defeat credit and harvest timers. Existing maps have no new restrictions.
+
+### Verification
+
+The 28 focused Android tests passed. Verified the signed debug APK and build metadata. The editor Release checks exercised four radar sizes, night-only and legacy furniture, schedule boundaries, ambient map settings, 15 light and flame combinations, export and reload. Checked the compact editor preview. The original draft and live published content were left in place.
+
+Ran Sync-Content.ps1 -UiOnly followed by Build-Desktop.ps1 -Test -SkipSync on the protected Windows Release. All 1,884 tests passed. The initial UI gate flagged four new sky captures that needed review. They now use the same required bindings as the world fixture. Day, dusk, night with lamp and dawn renders show the radar control and the expected icon states. Checked the general settings capture and the eight switches. UI-AUDIT.html reported zero failures across 740 captures. 3,269 of 5,697 nodes were observed, 34 lookup only and 2,394 unobserved. The sky panel is a lookup drawn by the existing radar. The new lantern setting is a rendered role. There were no missing runtime lookups. The 16 generated occurrences remain in NPC, gear comparison, Discord and Merrick fixtures.
+
+The extracted installer passed a local 807 source preflight, an unchanged 808 rerun and rejection of a modified file. The .NET 9 fixture exercised clock boundaries, two SignalR listeners, concurrent changes, staff authorization and the rendering allowlist. A separate harness used the schedule validation and action guard code with simulated storage and combat. The full server checkout and database were unavailable locally.
+
+### What remains
+
+**Unfinished**. Window highlights use sprite coordinates and soft pools without wall shadows. Custom building art may need new window positions. Carried light remains local. The existing achievements, updater, phone layout follow-ups and deferred Discord messages are still open.
+
+**Awaiting verification**. Install on the separate GameServer PC. The package uses the last available map source snapshots and the 807 clock. A different checkout will stop at preflight. Full .NET 10 tests and live cross-client checks are pending. Test shared NPC movement, enemy engagement, harvesting and reconnects on a published test map. Check outdoor sound level, device performance and the overlays on a physical Android phone.
+
+### What's next
+
+Run Install-WorldHours808.ps1 on the server PC first without switches. If it verifies the checkout, use -Apply -RebuildApi. Confirm build 808 and worldHours 1. Trigger a staff sunset with Android and Windows in the same test map. Check the sky indicator, scheduled swap, in-progress combat and personal cooldown. Reverse at dawn. Return to the achievements and updater work after live verification.
+
+# Desktop 0.0.216 | Android Alpha 0.1.271 (804) | Game Editor 0.109.3 | GameServer 807
+
+### Android audit before port
+
+WorldPartyAssistantAdminController.openGameTools refreshes getMe. The verified MobileStaffLaunch session grants the World Bosses shortcut independently of AI and buff permissions. The staff ring has a common action list, angular hit testing and action-to-image mappings in RadialMenu.editor.json. Use one day_night action mapped to the existing time image. Present Start Day or Start Night and recheck staff access before submitting. Keep the same busy, ghost, session and staff opt-out restrictions. The desktop adaptation uses AssistantAccess.VerifiedStaff and the authenticated session. No extra panel, audio or native controls.
+
+SunClock drives WorldLight, village lamps, buildings, authored and procedural areas, carried lanterns and interiors. Fixed maps continue to ignore sky changes. Both platforms need the same server time anchor on the existing SocialHub, with a snapshot on join, reconnect and recovery. Reuse the world boss admin fixture and the editor Staff actions sample. Exercise the clock, authorization, disabled state, stale requests and the ring action. Preserve the existing renderer contract.
+
+### Result
+
+Verified staff can select their character, choose Admin and use one clock button. It reads Start Night in daylight or Start Day at night. GameServer 807 broadcasts a 30-second transition, then continues from minute 85 or 10 of the normal two-hour cycle. During natural twilight, the command targets the opposite side of the midpoint and starts from the current brightness. While a staff transition is active, reopening Admin shows a disabled Changing sky action. A stale or simultaneous request gets the current clock without another change.
+
+Install GameServer 807 over 806 on the separate GameServer PC and use updated clients. Updated clients read the saved clock when connecting or reconnecting, listen for WorldSkyChanged and refresh on the social schedule. Older clients continue following UTC. Fixed lighting, indoor influence, Brighter nights and gameplay timers are unchanged.
+
+### Verification
+
+The Android debug APK passed 25 targeted tests, including clock boundaries, late joins, resumed cycles, radial geometry and existing lighting tests. Checked build metadata, signature, route and SignalR event in the package. The editor Release staff preview passed the action artwork check. The editor source, installed layout, Android asset and synced Windows document matched byte for byte.
+
+Sync-Content.ps1 -UiOnly and Build-Desktop.ps1 -Test -SkipSync ran against the protected regular Release. All 1,875 tests passed. The boss-admin fixture exercised the actual clock segment with a mock POST, a disabled concurrent action, stale snapshot handling, night label, ordinary player, invalid session and revoked MFA. Reviewed the clock icon and labels in the staff preview and Windows capture. Existing long assistant labels are abbreviated in the crowded Windows ring. The radial document remains a shared data definition. Native button counts are unchanged. UI-AUDIT.html reported zero gate failures across 736 captures, with 3,268 of 5,695 nodes observed, 33 lookup only, 2,394 unobserved and 16 generated occurrences in NPC, gear comparison, Discord and Merrick fixtures.
+
+The server package passed source preflight on 806, an unchanged 807 rerun and rejection of a divergent build. The endpoint and migration definition compiled in a local .NET 9 fixture with mock identity and storage. Verified non-staff and non-MFA denial, one successful update from eight attempts, two SignalR listeners, a mid-transition join and a reverse transition after completion. Exercised the SQL row update and stale revision check in SQLite.
+
+### What remains
+
+**Unfinished** - Deferred furniture, window masks, achievements, updater and Discord work remains as recorded under 0.0.215 and 0.0.213.
+
+**Awaiting verification** - The real .NET 10 server build, PostgreSQL migration, role enforcement on the live server and physical phone comparison require the separate installation. Realtime delivery depends on a connected social hub. A missed event is recovered on reconnect or a later social refresh.
+
+### What's next
+
+On the server PC back up PostgreSQL, run Install-WorldSky807.ps1 against 806 and then use -Apply -RebuildApi. Verify build 807, trigger a sunset from Windows, join from Android mid-transition and check that night continues after a restart. Repeat with Android initiating sunrise. Return to the existing achievements and updater work after live verification.
+
+# Desktop 0.0.215 | Android Alpha 0.1.270 (803) | Game Editor 0.109.2
+
+### Android audit before port
+
+AuthoredDungeonMap.litProps uses prop.light or existing lamp presets, and lights supplies standalone sources. Both reach WorldLight.source after the sky pass with survey visibility, sprite offset and day/night strength applied. The old motion field selects both a two-frequency light pulse and zero, one or five procedural flames. Sprite animation has its own atlas clock. General (Windows.editor.json ui310, general_steadyLight, ui.steadyLight) sets the local Disable flicker preference through SystemSettingsModal. The native drawing pass has no interactive controls, audio, credentials or protocol calls.
+
+Keep motion as the compatibility field and add an optional flicker profile to the existing light object. Maintain the existing gradients, path geometry, time scale, colour, intensity, player settings and tile placement. Check Android and WPF profile values, drawing counts, legacy maps, independent editor changes and the existing General fixtures. No shared screen or UiContract change is needed.
+
+### Changes
+
+In Map Editor, select a prop or tile and open its light settings under Selection. Choose Candlelight only to add a flickering glow to existing artwork. For an existing light, change Light flicker directly to retain colour, radius, intensity and position. Steady, Pulse, Candle, Torch and Hearth control the brightness pattern. Flame animation independently adds None, Flame or Hearth. None leaves the original sprite and any atlas animation intact.
+
+The optional flicker field overrides glow timing. Motion still carries the overlay and a compatible fallback for older clients. Maps saved before this release keep the original pulse for Flame, Hearth and Pulse. No server update or draft migration is required.
+
+### Verification
+
+SceneCheck --lighting used the actual Selection controls for the ribbon lamp on a scratch Frostlight Forest. It checked all 15 combinations, ten frames apiece, and verified that changing the overlay alone leaves the light intensity sequence unchanged. The tile hearth used steady light. Both dungeon.json and authoring.json preserved the choices on export. Checked duplication, reload, inspector layout and two candle frames on the original sprite. Android passed 18 targeted tests. Verified the signed debug APK and version. Compared 750 values from the compiled Android profile functions against the regular Windows build and the installed editor with tolerance 1e-10. Both matched. This covers the light calculations only.
+
+The first Windows run found a clock dependency in FinderTests. Its original open gate test expected a daylight blue channel over 210 even at night. The fixture now requests fixed daylight, retains all original assertions and separately checks that at 45% brightness the open gate dims and the closed leaf still covers the light. The game clock and rendering are unchanged by this test fix.
+
+Build-Desktop.ps1 -Test -SkipSync passed all 1,873 tests against the protected Release with the existing synchronized content. UI-AUDIT.html recorded 736 captures and zero gate failures. Reviewed General, dense village and procedural dungeon captures. The steadyLight role was observed. SceneSun still has one rectangle, four ellipses and one image draw. Of 5,695 nodes, 3,268 were observed, 33 lookup only and 2,394 unobserved. The 16 generated occurrences were limited to NPC, gear comparison, Discord and Merrick fixtures. No new native control or baseline change. Production pack baseline unchanged.
+
+### What remains
+
+**Unfinished** - The furniture, window mask and local lantern limitations in 0.0.213 remain. The separate achievements, Discord and updater work is unchanged.
+
+**Awaiting verification** - Compare live rendering and frame pacing on a physical phone and Windows. Published multiplayer maps have not been changed. Server 806 is relevant to crafting the carried lantern only.
+
+### What's next
+
+Check the same exported candlelit prop and steady hearth on both devices with Disable flicker off and on. Continue the existing achievements and updater work after the live checks.
+
+# Desktop 0.0.214 | Android Alpha 0.1.269 (802) | Game Editor 0.109.1
+
+### Android audit before port
+
+SunClock.darkness already eases the two ten-minute transitions. WorldLight.shade draws a navy layer followed by a red or amber layer that peaks at mid-transition. SkyLayer and DungeonPresentationOverlayView alternate ownership of the world pass. AuthoredDungeonMap draws it over terrain before survey fog, and HomeSceneView uses it before furniture. PlayerVillageOverlayView tints buildings separately with SRC_ATOP. The street lamp sprite, animated fire and FurnitureArt use independent local gradients. Only ambient illumination and village tint change. No new controls, assets, gameplay actions, network data, sounds or inputs.
+
+Windows.editor.json scene ui310 still binds ui.brightNight to general_brightNight through SystemSettingsModal.renderGeneral and the WPF General switch. Tests retain the General actions, SunClockTest, the procedural and village captures and SceneCheck --lighting. The WPF building tint uses the sprite alpha as a mask so terrain cannot show through opaque walls. Removing the warm full-screen rectangle reduces the SceneSun.cs native rectangle count from two to one. Existing fixture requirements are unchanged.
+
+### Result
+
+Dawn and dusk fade directly between daylight and blue moonlight. Default outdoor night brightness drops from 66% to 45%. The editor allows night values down to 25%. Explicit map settings still take priority. Interiors keep 35% of the outdoor change. Brighter nights, local fire and lamp colours, and the 120-minute cycle remain available as before. This patch requires no server changes.
+
+Build-Desktop.ps1 -Test -SkipSync passed all 1,866 tests on the regular protected Release output using the previously synced content. The UI audit checked 36 documents and 736 captures with zero gate failures. Android passed 16 targeted tests and the debug APK signature and metadata checks. Editor SceneCheck --lighting passed export, reload, duplicate light, animation and identical midpoint dawn and dusk captures. Reviewed the Frostlight Forest day, twilight and night comparison before adding test lights.
+
+Reviewed the General settings controls, dense village, village relocation and procedural dungeon captures. The daytime fixtures cover layout and interaction. Separate phase tests exercise the shade and brightness values. The audit observed 3,268 of 5,695 nodes with 33 lookup only and 2,394 unobserved. The 16 generated occurrences are in NPC, gear comparison, Discord and Merrick fixtures. No new native controls or generated IDs were introduced.
+
+### What remains
+
+**Unfinished** - The furniture controls, building window masks, local lantern limitations and deferred features listed under 0.0.213 are unchanged.
+
+**Awaiting verification** - Test readability and frame pacing on a phone alongside Windows in a dense village and a dark dungeon. The multiplayer lantern checks still depend on the separate 806 recipe update.
+
+### What's next
+
+Compare the same scene on both clients with Brighter nights off and on, including a stretch outside lamp range. Continue the earlier achievements and updater work after the outstanding live checks.
+
+# Desktop 0.0.213 | Android Alpha 0.1.268 (801) | Game Editor 0.109.0
+
+The source audit counts two rectangles for moonlight and twilight, four ellipses for gradient, guide point, radius and flame core, and one image draw for the original fantasy_prop_lamp_post_01_s sprite in SceneSun.cs. These mirror the Android drawing primitives and introduce no interactive native overlay. The nameplate-settings and nameplate-sync captures each contained seven rendered switches. The original three controls remain required alongside four lighting switches. Added their five editor roles to each of the 23 captures where General is present and exercised both switch states.
+
+Procedural dungeon audit. Android DungeonPresentationOverlayView draws the floor in drawRegions, followed by recovery entrance and summary. It owns the light pass while visible, and SkyLayer defers to it. Windows draws the matching pass after DrawDungeonFloor and before sites, recovery text and actor layers. This changes no procedural geometry, inputs, or socket data.
+
+Android audit before port. WorldMapSceneController layers SkyLayer below PlayerVillageOverlayView and the character/HUD layers. VillageScenery.seed anchors lamps to the side opposite existing scenery. HomeSceneView shades shells before FurnitureArt, which uses glow, brightnessPercent, facing and wall lift. AuthoredDungeonMap.drawTerrain shades after tile and prop art and before survey fog, marker labels and actors. SnowArena uses the same terrain pass. Village lamps and animated flames are native drawing, independent of sprite sheet frame animation. WorldLight uses HTTP Date, 10/65/10/35 minutes from even UTC hours, with local UTC fallback, plus inventory entries for wayfarer_lantern. See SunClockTest and the existing housing brightness and dungeon fixtures.
+
+SystemSettingsModal.renderGeneral uses Windows.editor.json, ui310 General, after general_plateInfo. The new general_lightHeading, general_brightNight, general_softLight, general_steadyLight and general_carryLight nodes use ui.* bindings and the existing Text/switch style of general_plateHeading and general_showName. No replacement window. WPF uses WindowForm with those same roles. Lighting is visual only. Device settings are saved outside the character profile.
+
+The world now follows a two-hour cycle using the server HTTP date with a UTC fallback. Sunrise runs for ten minutes from each even UTC hour, daylight for 65, sunset for ten and night for 35. Settings → General includes brighter nights, reduced lamp intensity, steady light and a bag lantern switch. Street lamps use the existing south-facing lamp artwork. Housing yards follow the outdoor cycle. Interiors apply 35% of the change. Existing furniture keeps its original glow settings.
+
+Map Editor → Map Info → Day and night controls outdoor, indoor or fixed lighting. Select a prop or tile in Selection to add a light. Preview dawn, day, dusk or night, scrub the slider, play an accelerated cycle or show light guides. Flame and Hearth animate the visible fire and Pulse varies the glow. Existing Frostlight lamps and the looping flame atlas have defaults. The lighter blue editor surfaces are separate from the in-game theme.
+
+### Verification
+
+Build-Desktop.ps1 -Test ran against the regular protected Release output after content sync. All 1,862 checks passed. UI-AUDIT.html reported zero gate failures across 736 captures, with 3,268 of 5,695 nodes observed, 33 lookup-only, 2,394 unobserved and 16 generated occurrences. Reviewed the General controls, village and procedural dungeon fixtures. The initial audit identified new drawing primitives and two settings captures with four additional switches. Their reviewed expectations now include all seven switches, and the settings fixture toggles the lighting controls. The local pack preview left the production baseline unchanged.
+
+Android debug 801 passed 15 targeted tests. Checked the APK version, signature and procedural floor method. Editor Release, SceneCheck --lighting and --website-theme passed. Exported and reloaded a scratch Frostlight Forest, checked duplicate prop settings, inspected day and night rendering and verified that the animated frame changes. Opened a copy of the existing workspace for editor previews. Fixed hard-to-read inspector text identified in those previews.
+
+### What remains
+
+**Unfinished** — Furniture uses its original per-item brightness and has no separate day and night sliders. Map sources support both values. Lamps use gradual radial pools without wall shadows. The light from a carried lantern is local and follows confirmed inventory updates. Rendered buildings use a general warm glow without individual window masks. Previously deferred Discord messages, updater and achievements work remain separate.
+
+**Awaiting verification** — Compare Android and Windows together through dusk, verify physical phone readability and performance, and confirm published lighting in multiplayer. The separate server has not been changed. The 806 package passed installer preflight on 805 files and an 806 rerun. Its migration compiled against the server definition. A SQLite fixture checked ingredient references, one output and unlock eligibility. PostgreSQL, full server builds, the live recipe, and previous Discord voice follow-ups remain unverified.
+
+### What's next
+
+On the GameServer PC, back up the database and use Install-Lantern806.ps1 for the 805 to 806 upgrade. Check the level 45 Blacksmithing home anvil recipe using one Graveiron Lantern Frame, one Brocade Lantern Wick and one Astral Herbal Extract. The extract is consumed at craft time. Test the lantern in the bag and storage, then compare an exported night scene on both devices. The lighting cycle works independently of this server upgrade. Resume the existing achievements and updater roadmap after the live checks.
+
 # Desktop 0.0.212 | Android Alpha 0.1.267 (800) | Game Editor 0.108.0
 
 The standard UI uses a navy gradient, gold trim and gold primary actions. The gradient follows the reference image with its highlight about a third of the way down. Cards, text fields and secondary actions use lighter or darker shades for separation. Existing art, map backgrounds, custom colors outside the stock palette, health bars, item quality, danger and selection states keep their own colors. This is a rendering change. Existing layouts and saved drafts do not need a migration or re-export.

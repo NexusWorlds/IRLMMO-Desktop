@@ -133,6 +133,7 @@ internal sealed partial class IndoorView : FrameworkElement
                 snowyYard=source==null?null:WinterGround.Cover(source,true);
             }
             dc.DrawImage(snowyYard??shell,Project(room.Art));
+            SceneSun.Shade(dc,new Rect(0,0,w,h),WorldLight.Minute,room.Zone=="front_yard"?null:new MapLighting{Mode="Indoor"});
         }
         if(Editing)DrawPlacementGrid(dc,room,camera);
         if(!Tavern&&room.Dungeon==null)DrawHall(dc,room,Screen,camera.Scale,camera);
@@ -142,6 +143,7 @@ internal sealed partial class IndoorView : FrameworkElement
         IndoorScene.Fixture? bar=null;
         foreach(var f in room.Fixtures)if(f.Key=="tavern_bar_v1")bar=f;else Draw(f);
         var now=Environment.TickCount64;
+        if(room.Dungeon==null)WorldLight.Personal(dc,Screen(Local.DisplayLocation),camera.Scale*350);
         if(Tavern)DrawBoard(dc,Screen);
         player.From=player.To=Local.DisplayLocation;player.Right=!Local.Left;
         var space=new FollowerSpace();

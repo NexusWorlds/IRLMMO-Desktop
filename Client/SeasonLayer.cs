@@ -35,6 +35,8 @@ internal sealed class SeasonLayer : FrameworkElement
     long next,expires,frame;
     bool checking;
     bool contrast;
+    bool atmosphere;
+    internal bool Winter=>contrast||density>0;
     static readonly Brush Shade = new SolidColorBrush(Color.FromArgb(160,68,112,158));
     double seconds;
     int density;
@@ -63,14 +65,17 @@ internal sealed class SeasonLayer : FrameworkElement
     {
         var count=active?.FlakeCount(zone)??0;
         bool winter=active?.SnowCover(zone)==true;
-        var current=count>0?camera():(SnowCamera?)null;
+        double minute=WorldLight.Minute;
+        bool animateSky=zone!="" && (minute<12 || !winter&&count==0&&minute>75);
+        var current=count>0||animateSky?camera():(SnowCamera?)null;
         var shift=zone==lastZone&&lastCamera is {} previous&&current is {} next
             ? next.ShiftFrom(previous):default;
         lastCamera=current;
         lastZone=zone;
         if(!double.IsFinite(shift.X)||!double.IsFinite(shift.Y))shift=default;
         travel+=shift;
-        if(count!=density||contrast!=winter||count>0&&(now>=frame||shift!=default)){
+        if(count!=density||contrast!=winter||animateSky!=atmosphere||(animateSky||count>0)&&(now>=frame||shift!=default)){
+            atmosphere=animateSky;
             contrast=winter;
             density=count;
             seconds=now/1000d;
@@ -127,6 +132,26 @@ internal sealed class SeasonLayer : FrameworkElement
         static double Wrap(double value,double span){
             var remainder=value%span;
             return remainder<0?remainder+span:remainder;
+        }
+        if(atmosphere){
+            var m=WorldLight.Minute;
+            double elapsed=SceneSun.Steady?0:t;
+            if(m<12){
+                var mist=new RadialGradientBrush(Color.FromArgb((byte)(Math.Sin(m*Math.PI/12)*(Winter?18:34)),220,234,255),Color.FromArgb(0,220,234,255));
+                for(int i=0;i<6;i++){
+                    double x=Wrap(i*.61*w+elapsed*2+travel.X,w);
+                    double y=Wrap(i*.38*h+Math.Sin(i+elapsed*.1)*6+travel.Y,h);
+                    for(int j=-1;j<=1;j++)dc.DrawEllipse(mist,null,new Point(x+j*w,y),w*.54,25+i*5);
+                }
+            }
+            double phase=SceneSun.Darkness(m);
+            if(!Winter&&phase>0)for(int i=0;i<Math.Clamp((int)(w*h/26000),6,44);i++){
+                double x=Wrap(i*.618034*w+Math.Sin(i+elapsed*.56)*18+travel.X,w);
+                double y=Wrap(i*.373*h+Math.Sin(3*i+elapsed*.74)*10+travel.Y,h);
+                var strength=phase*(.5+.5*Math.Sin(i*1.37+elapsed*(.72+.13*(i%4))));
+                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb((byte)(44*strength),209,255,100)),null,new(x,y),3.5,3.5);
+                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb((byte)(214*strength),243,255,155)),null,new(x,y),1.15,1.15);
+            }
         }
         for(int i=0;i<density;i++){
             double x=Wrap(i*.618034*w+Math.Sin(t*.75+i)*12+t*7+travel.X,w);

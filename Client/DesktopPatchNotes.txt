@@ -1,3 +1,9 @@
+0.0.218|Look for the envelope beside the radar when you have unread mail or unclaimed items and Gold.
+0.0.217|Watch the sun turn into a moon beside the radar. The lamp shows when your lantern is lit. Choose Lantern only at night in General settings. Look for glowing windows, fireflies, mist and moonlit water. Outdoor sounds follow Game Sounds. Maps support scheduled NPCs, encounters and resources with GameServer 808. Furniture can use separate day and night brightness.
+0.0.216|Verified staff can start a 30-second sunrise or sunset for everyone from Admin. The two-hour cycle continues from the new phase. Requires GameServer 807.
+0.0.215|Map lights can now flicker like candles, torches or hearths independently of visible flames. Existing lamps can glow without a second flame.
+0.0.214|Dawn and dusk now fade directly between daylight and moonlight. Nights are darker. For extra visibility, turn on Brighter nights in Settings → General.
+0.0.213|Day and night cycle every two hours. Village lamps light the streets at dusk. Adjust lighting in Settings → General. Maps support animated flames. With Server 806, craft a Wayfarer's Lantern at the anvil and carry it in your bag.
 0.0.212|Menus, panels and dialogs now use the website's blue gradient and gold trim. Primary actions have a gold finish.
 0.0.211|In Social, Join Voice changes to Leave Voice while you are in party voice. Leave the call and stay in your party.
 0.0.210|With Discord linked, open Social and choose Join Voice directly below Party to join your party call.

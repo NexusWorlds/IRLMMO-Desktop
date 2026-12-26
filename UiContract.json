@@ -58,7 +58,7 @@
     "DungeonWallArt.cs / .DrawImage(": 1,
     "ProceduralTiles.cs / .DrawImage(": 1,
     "ProceduralMap.cs / .DrawEllipse(": 2,
-    "SeasonLayer.cs / .DrawEllipse(": 1,
+    "SeasonLayer.cs / .DrawEllipse(": 4,
     "FurnitureArt.cs / .DrawImage(": 1,
     "FurnitureArt.cs / .DrawRectangle(": 1,
     "ProceduralMap.cs / .DrawRoundedRectangle(": 4,
@@ -249,7 +249,10 @@
     "QuestPanels.cs / new CheckBox": 1,
     "QuestPanels.cs / new ScrollViewer": 2,
     "QuestPanels.cs / Label(": 4,
-    "RadarView.cs / .DrawEllipse(": 5,
+    "RadarView.cs / .DrawEllipse(": 13,
+    "RadarView.cs / .DrawRoundedRectangle(": 1,
+    "RadarView.cs / .DrawRectangle(": 3,
+    "FantasyMap.cs / .DrawEllipse(": 1,
     "RadarView.cs / .DrawText(": 1,
     "SharedAccount.cs / new Canvas": 1,
     "SharedAccount.cs / new StackPanel": 3,
@@ -318,8 +321,11 @@
     "VeilkeeperDialogue.cs / .Factories[\"ui.custom\"]": 1,
     "VeilkeeperDialogue.cs / new ScrollViewer": 1,
     "VeilkeeperDialogue.cs / new Grid": 1,
+    "SceneSun.cs / .DrawRectangle(": 1,
+    "SceneSun.cs / .DrawEllipse(": 4,
+    "SceneSun.cs / .DrawImage(": 1,
     "VillageOverlay.cs / Label(": 2,
-    "VillageOverlay.cs / .DrawEllipse(": 2,
+    "VillageOverlay.cs / .DrawEllipse(": 3,
     "VillageOverlay.cs / .DrawImage(": 1,
     "VillageOverlay.cs / .DrawRoundedRectangle(": 2,
     "VillageOverlay.cs / .DrawText(": 1,
@@ -462,8 +468,8 @@
   "switches": {
     "login": 1,
     "session-login": 1,
-    "nameplate-settings": 3,
-    "nameplate-sync": 3,
+    "nameplate-settings": 8,
+    "nameplate-sync": 8,
     "privacy": 2,
     "privacy-draft": 2,
     "quests": 3,
@@ -1230,6 +1236,90 @@
     "world-frostlight-pan": [
       "WorldHud.editor.json/hud_bar factory",
       "WorldHud.editor.json/hud_character shared"
+    ],
+    "sky-42": [
+      "WorldHud.editor.json/hud_bar factory",
+      "WorldHud.editor.json/hud_character shared",
+      "WorldHud.editor.json/hud_character_icon shared",
+      "WorldHud.editor.json/hud_character_label shared",
+      "WorldHud.editor.json/hud_inventory shared",
+      "WorldHud.editor.json/hud_inventory_icon shared",
+      "WorldHud.editor.json/hud_inventory_label shared",
+      "WorldHud.editor.json/hud_location shared",
+      "WorldHud.editor.json/hud_location_icon shared",
+      "WorldHud.editor.json/hud_location_label shared",
+      "WorldHud.editor.json/hud_objective shared",
+      "WorldHud.editor.json/hud_objective_icon shared",
+      "WorldHud.editor.json/hud_objective_label shared",
+      "WorldHud.editor.json/hud_social shared",
+      "WorldHud.editor.json/hud_social_icon shared",
+      "WorldHud.editor.json/hud_social_label shared",
+      "WorldHud.editor.json/hud_system shared",
+      "WorldHud.editor.json/hud_system_icon shared",
+      "WorldHud.editor.json/hud_system_label shared"
+    ],
+    "sky-80": [
+      "WorldHud.editor.json/hud_bar factory",
+      "WorldHud.editor.json/hud_character shared",
+      "WorldHud.editor.json/hud_character_icon shared",
+      "WorldHud.editor.json/hud_character_label shared",
+      "WorldHud.editor.json/hud_inventory shared",
+      "WorldHud.editor.json/hud_inventory_icon shared",
+      "WorldHud.editor.json/hud_inventory_label shared",
+      "WorldHud.editor.json/hud_location shared",
+      "WorldHud.editor.json/hud_location_icon shared",
+      "WorldHud.editor.json/hud_location_label shared",
+      "WorldHud.editor.json/hud_objective shared",
+      "WorldHud.editor.json/hud_objective_icon shared",
+      "WorldHud.editor.json/hud_objective_label shared",
+      "WorldHud.editor.json/hud_social shared",
+      "WorldHud.editor.json/hud_social_icon shared",
+      "WorldHud.editor.json/hud_social_label shared",
+      "WorldHud.editor.json/hud_system shared",
+      "WorldHud.editor.json/hud_system_icon shared",
+      "WorldHud.editor.json/hud_system_label shared"
+    ],
+    "sky-100": [
+      "WorldHud.editor.json/hud_bar factory",
+      "WorldHud.editor.json/hud_character shared",
+      "WorldHud.editor.json/hud_character_icon shared",
+      "WorldHud.editor.json/hud_character_label shared",
+      "WorldHud.editor.json/hud_inventory shared",
+      "WorldHud.editor.json/hud_inventory_icon shared",
+      "WorldHud.editor.json/hud_inventory_label shared",
+      "WorldHud.editor.json/hud_location shared",
+      "WorldHud.editor.json/hud_location_icon shared",
+      "WorldHud.editor.json/hud_location_label shared",
+      "WorldHud.editor.json/hud_objective shared",
+      "WorldHud.editor.json/hud_objective_icon shared",
+      "WorldHud.editor.json/hud_objective_label shared",
+      "WorldHud.editor.json/hud_social shared",
+      "WorldHud.editor.json/hud_social_icon shared",
+      "WorldHud.editor.json/hud_social_label shared",
+      "WorldHud.editor.json/hud_system shared",
+      "WorldHud.editor.json/hud_system_icon shared",
+      "WorldHud.editor.json/hud_system_label shared"
+    ],
+    "sky-5": [
+      "WorldHud.editor.json/hud_bar factory",
+      "WorldHud.editor.json/hud_character shared",
+      "WorldHud.editor.json/hud_character_icon shared",
+      "WorldHud.editor.json/hud_character_label shared",
+      "WorldHud.editor.json/hud_inventory shared",
+      "WorldHud.editor.json/hud_inventory_icon shared",
+      "WorldHud.editor.json/hud_inventory_label shared",
+      "WorldHud.editor.json/hud_location shared",
+      "WorldHud.editor.json/hud_location_icon shared",
+      "WorldHud.editor.json/hud_location_label shared",
+      "WorldHud.editor.json/hud_objective shared",
+      "WorldHud.editor.json/hud_objective_icon shared",
+      "WorldHud.editor.json/hud_objective_label shared",
+      "WorldHud.editor.json/hud_social shared",
+      "WorldHud.editor.json/hud_social_icon shared",
+      "WorldHud.editor.json/hud_social_label shared",
+      "WorldHud.editor.json/hud_system shared",
+      "WorldHud.editor.json/hud_system_icon shared",
+      "WorldHud.editor.json/hud_system_label shared"
     ],
     "world": [
       "WorldHud.editor.json/hud_bar factory",
@@ -2139,7 +2229,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "sounds": [
       "Windows.editor.json/ui198 shared",
@@ -2603,7 +2699,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "speakers": [
       "WorldHud.editor.json/hud_bar factory"
@@ -10163,7 +10265,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "training-modes": [
       "AdventurePrompts.editor.json/ui1233 collection",
@@ -10453,6 +10561,14 @@
       "AccountPrompts.editor.json/accountSessionTitle shared",
       "AccountPrompts.editor.json/accountSessionMessage shared",
       "AccountPrompts.editor.json/accountSessionOk shared"
+    ],
+    "world-mail-24": [
+      "WorldHud.editor.json/hud_radar control",
+      "WorldHud.editor.json/hud_mail control"
+    ],
+    "world-mail-cap": [
+      "WorldHud.editor.json/hud_radar control",
+      "WorldHud.editor.json/hud_mail control"
     ],
     "world-mail-value": [
       "WorldHud.editor.json/hud_radar control",
@@ -12025,7 +12141,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "discord-retry": [
       "Windows.editor.json/general_tutorialDescription role",
@@ -12049,7 +12171,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "discord-link": [
       "Windows.editor.json/general_tutorialDescription role",
@@ -12078,7 +12206,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "discord-share": [
       "Windows.editor.json/general_tutorialDescription role",
@@ -12108,7 +12242,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "discord-unlink": [
       "Windows.editor.json/general_tutorialDescription role",
@@ -12138,7 +12278,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "discord-active": [
       "Windows.editor.json/general_tutorialDescription role",
@@ -12163,7 +12309,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "discord-connect": [
       "Windows.editor.json/general_tutorialDescription role",
@@ -12193,7 +12345,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "discord-review": [
       "Windows.editor.json/general_tutorialDescription role",
@@ -12223,7 +12381,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "discord-review-link": [
       "Windows.editor.json/general_tutorialDescription role",
@@ -12252,7 +12416,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "discord-ready": [
       "Windows.editor.json/general_tutorialDescription role",
@@ -12277,7 +12447,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "discord-open-retry": [
       "Windows.editor.json/general_tutorialDescription role",
@@ -12302,7 +12478,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "discord-quick-link": [
       "Social.editor.json/back shared",
@@ -12734,7 +12916,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "discord-checking": [
       "Windows.editor.json/general_tutorialDescription role",
@@ -12757,7 +12945,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "discord-expired": [
       "Windows.editor.json/general_tutorialDescription role",
@@ -12782,7 +12976,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "discord-approval-error": [
       "Windows.editor.json/general_tutorialDescription role",
@@ -12807,7 +13007,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "discord-sdk-retry": [
       "Windows.editor.json/general_tutorialDescription role",
@@ -12832,7 +13038,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "discord-browser-prompt": [
       "Windows.editor.json/general_tutorialDescription role",
@@ -12862,7 +13074,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "discord-verifying": [
       "Windows.editor.json/general_tutorialDescription role",
@@ -12887,7 +13105,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "achievement-home": [
       "Progress.editor.json/awardBook shared",
@@ -13245,7 +13469,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ],
     "nameplate-sync": [
       "Windows.editor.json/general_tutorialDescription role",
@@ -13269,7 +13499,13 @@
       "Windows.editor.json/general_showName role",
       "Windows.editor.json/general_showTitle role",
       "Windows.editor.json/general_showTag role",
-      "Windows.editor.json/general_plateInfo role"
+      "Windows.editor.json/general_plateInfo role",
+      "Windows.editor.json/general_lightHeading role",
+      "Windows.editor.json/general_brightNight role",
+      "Windows.editor.json/general_softLight role",
+      "Windows.editor.json/general_steadyLight role",
+      "Windows.editor.json/general_carryLight role",
+      "Windows.editor.json/general_autoLight role"
     ]
   },
   "bindings": {
@@ -13299,6 +13535,7 @@
     "Windows.editor.json/styleRoom_apply": "styleRoom Text ui.apply",
     "Windows.editor.json/styleRoom_quality": "styleRoom Text ui.quality",
     "Windows.editor.json/styleRoom_remote": "styleRoom Text ui.remote",
+    "WorldHud.editor.json/hud_sky": "hud_radar Panel hud.sky",
     "WorldHud.editor.json/hud_radar": "hud_radar Panel hud.radar",
     "WorldHud.editor.json/hud_resource": "hud_resource Panel hud.resource",
     "WorldHud.editor.json/hud_gold": "hud_gold Panel hud.gold",
@@ -16588,6 +16825,12 @@
     "Windows.editor.json/general_showTitle": "ui310 Text ui.showTitle",
     "Windows.editor.json/general_showTag": "ui310 Text ui.showTag",
     "Windows.editor.json/general_plateInfo": "ui310 Text ui.plateInfo",
+    "Windows.editor.json/general_lightHeading": "ui310 Text ui.lightHeading",
+    "Windows.editor.json/general_brightNight": "ui310 Text ui.brightNight",
+    "Windows.editor.json/general_softLight": "ui310 Text ui.softLight",
+    "Windows.editor.json/general_steadyLight": "ui310 Text ui.steadyLight",
+    "Windows.editor.json/general_autoLight": "ui310 Text ui.autoLight",
+    "Windows.editor.json/general_carryLight": "ui310 Text ui.carryLight",
     "Character.editor.json/eqIcon2": "sheetFrame Text "
   }
 }

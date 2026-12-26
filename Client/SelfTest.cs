@@ -65,7 +65,67 @@ internal static class SelfTest
             FurnitureArt.Find("item.home.furniture.rug_runner").Str("rotation")=="rotate","wall height and flat rug rotation");
         Check(FurnitureArt.Facing(new JsonObject{["rotation"]="directional"},-90)==3,"directional furniture wraps negative rotation");
         Check(FurnitureArt.Find("item.home.furniture.frostlight_tree_grand").Str("scope")=="guild","guild scale Frostlight tree available all year");
+        Check(new[]{0,5,10,45,75,80,85,119,120}.Select(v=>SceneSun.Darkness(v)).SequenceEqual(new[]{1d,.5,0,0,0,.5,1,1,1}),"Sky transitions match the Android two-hour cycle");
+        System.Windows.Media.Color? SkyColor(int minute, MapLighting? sky=null){
+            var lightFrame=new System.Windows.Media.DrawingGroup();
+            using(var context=lightFrame.Open())SceneSun.Shade(context,new Rect(0,0,200,200),minute,sky);
+            if(lightFrame.Children.Count==0)return null;
+            var layer=(System.Windows.Media.GeometryDrawing)lightFrame.Children.Single();
+            return ((System.Windows.Media.SolidColorBrush)layer.Brush).Color;
+        }
+        Check(SkyColor(42)==null && SkyColor(100) is {A:140,R:9,G:20,B:66},"Unfiltered day and darker moonlit night");
+        Check(SkyColor(5) is {A:70,R:9,G:20,B:66} && Enumerable.Range(0,11).All(m=>SkyColor(m)==SkyColor(85-m)),"Dawn and dusk use identical cool light with no warm layer");
+        Check(SkyColor(100,new MapLighting{Mode="Indoor"}) is {A:49} && SkyColor(100,new MapLighting{Night=66}) is {A:87},"Indoor influence and explicit night brightness");
+        SceneSun.Bright=true;
+        Check(SkyColor(100) is {A:67},"Brighter nights softens the new moonlight");
+        SceneSun.Bright=false;
+        Check(DungeonMap.OffDuty(new JsonObject{["offDuty"]=new JsonArray("night-herb","watch")}).SetEquals(["night-herb","watch"]),"Off-duty marker strings from the server");
+        var dawn=new SkyPhase(1000,1,false);
+        var dusk=new SkyPhase(1000,0,true);
+        Check(dawn.Moving(30999)&&!dusk.Moving(31000)&&dawn.Minute(16000)==5&&dusk.Minute(16000)==80,"staff 30-second sunrise and sunset");
+        Check(dawn.Minute(31000)==10&&dusk.Minute(31000)==85&&dusk.Minute(2131000)==0&&dawn.Minute(3931000)==75&&dawn.Minute(7231000)==10,"cycle continues after staff transition");
+        var sceneTest=new System.Windows.Media.DrawingGroup();
+        using(var dc=sceneTest.Open()){
+            var area=new Rect(0,0,200,200);
+            Check(SceneSun.Shade(dc,area,100,new MapLighting{Mode="Fixed"})==0,"Fixed map uses day lamp power");
+            SceneSun.Source(dc,new SceneLight{Day=0},new(80,80),16,0,100,area);
+            Check(sceneTest.Bounds.IsEmpty,"Day-only suppression keeps lamp off");
+        }
+        using(var dc=sceneTest.Open())SceneSun.Source(dc,new SceneLight{Motion="Hearth"},new(80,80),16,1,100,new Rect(0,0,200,200));
+        Check(sceneTest.Children.Count==11,"Hearth has one light pool and five animated two-tone flames");
+        (int Count,byte Alpha,Rect Tip) LightFrame(SceneLight source,int ms) {
+            using(var dc=sceneTest.Open())SceneSun.Source(dc,source,new(80,80),48,1,ms,new Rect(0,0,240,240));
+            var pool=(System.Windows.Media.GeometryDrawing)sceneTest.Children[0];
+            var fill=(System.Windows.Media.RadialGradientBrush)pool.Brush;
+            return (sceneTest.Children.Count,fill.GradientStops[0].Color.A,sceneTest.Children.Count>1?sceneTest.Children[1].Bounds:Rect.Empty);
+        }
+        var candle=System.Text.Json.JsonSerializer.Deserialize<SceneLight>("""{"motion":"Pulse","flicker":"Candle"}""",new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
+        var originalSteady=SceneSun.Steady;
+        SceneSun.Steady=false;
+        var glow=LightFrame(candle,100);
+        Check(glow.Count==1&&glow.Alpha!=LightFrame(candle,0).Alpha,"Candlelight changes intensity without drawing a flame");
+        var visible=LightFrame(candle with {Motion="Flame"},100);
+        Check(visible.Count==3&&visible.Alpha==glow.Alpha,"Flame overlay preserves candlelight");
+        var fireplace=new SceneLight{Motion="Hearth",Flicker="Steady"};
+        var hearth=LightFrame(fireplace,100);
+        Check(hearth.Count==11&&hearth.Alpha==LightFrame(fireplace,0).Alpha&&hearth.Tip!=LightFrame(fireplace,0).Tip,"Hearth animation moves over a steady glow");
+        Check(hearth.Tip==LightFrame(fireplace with {Flicker="Torch"},100).Tip,"Changing flicker leaves the artwork unchanged");
+        Check(new[]{"Steady","Pulse","Candle","Torch","Hearth"}.Select(p=>SceneSun.Variation(p,1.2)).Distinct().Count()==5,"Distinct light flicker profiles");
+        Check(LightFrame(new SceneLight{Motion="Flame"},100).Alpha==LightFrame(new SceneLight{Motion="Pulse"},100).Alpha,"Legacy flame keeps its original pulse");
+        SceneSun.Steady=true;
+        Check(LightFrame(candle,0)==LightFrame(candle,100),"Disable flicker overrides the authored light effect");
+        SceneSun.Steady=originalSteady;
+        foreach(var setting in new[]{"brightNight","softLight","steadyLight","carryLight","autoLight"}){
+            var before=WorldLight.Enabled(setting);WorldLight.Toggle(setting,false);
+            Check(WorldLight.Enabled(setting)!=before,"Local lighting preference "+setting);
+            WorldLight.Toggle(setting,false);
+        }
         var lampLight=new JsonObject{["glow"]="firelight"};
+        
+        Check(CueMixer.Read("night_crickets").Length==88200 && CueMixer.Read("day_birds").Max()>1000,"Outdoor cues");
+        lampLight["nightBrightnessPercent"]=0;
+        Check(FurnitureArt.GlowAlpha(lampLight,0,1)==0 && FurnitureArt.GlowAlpha(lampLight,0,.5)==67,"Night and dusk power");
+        lampLight.AsObject().Remove("nightBrightnessPercent");
         Check(FurnitureArt.GlowAlpha(lampLight,0)==135,"unmodified furniture keeps original brightness");
         lampLight["brightnessPercent"]=0;
         Check(FurnitureArt.GlowAlpha(lampLight,942)==0,"off suppresses the glow even at peak pulse");
@@ -187,6 +247,7 @@ internal static class SelfTest
         Check(DiscordNative.CheckActivity(DiscordPresence.Lines["WORLD"][0]),"Windows SDK local activity round trip without a Discord session");
         await PresentationTests.RunAsync(Check,catalog);
         Check(ActorRadialMenu.Actions(creature,origin).Any(a=>a.Id=="assist"&&a.Enabled)&&!ActorRadialMenu.Actions(creature,origin.Offset(100,100)).Any(a=>a.Id=="assist"&&a.Enabled),"assist availability and range are gated");
+        Check(catalog.Node("WorldHud.editor.json","hud_sky")?.Str("binding")=="hud.sky","Sky icon editor binding");
         var radarNode=catalog.Node("WorldHud.editor.json","hud_radar")!;
         Check(UiCatalog.Frame(radarNode,1440,900,"Landscape")?.Width==146 && UiCatalog.Frame(radarNode,412,892,"Phone")?.Width==176,"Android responsive HUD rules are applied, not base-only geometry");
         var desktopRadar=MainWindow.DesktopHudFrame(catalog,"hud_radar",1440,900)!.Value;

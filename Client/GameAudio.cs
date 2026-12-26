@@ -46,6 +46,13 @@ internal sealed class GameAudio : IDisposable
         track=name;
         ApplyMusic();
     }
+    long nextWildlife=Environment.TickCount64+9000;
+    internal void Ambience(){
+        long now=Environment.TickCount64;
+        if(!enabled||disposed||!active||now<nextWildlife)return;
+        nextWildlife=now+Random.Shared.Next(18000,36001);
+        mixer.Play(SceneSun.Darkness(WorldLight.Minute)>=.5?"night_crickets":"day_birds",1,CueBus.World);
+    }
     internal void WorldEffect(string key,int delay=0){
         if(!enabled||disposed||!active||key is not ("class_switch_warp" or "level_up" or "ritual_cinder_awakening" or "ritual_hollow_muster" or "gather_herb_swipe" or "gather_pickaxe_strike" or
             "blacksmith_hammer_strike" or "forge_bellows" or "forge_pour" or "alchemy_grinding" or "alchemy_reaction_pop" or

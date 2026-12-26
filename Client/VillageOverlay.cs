@@ -99,6 +99,25 @@ internal sealed class VillageOverlay
         var center=project(house.Center);
         return new Rect(center.X-28,center.Y+HalfHeight(house,center,project)+4,56,74);
     }
+    static readonly Dictionary<string,(int,int)[]> WindowPoints=new(){
+        ["village_building_alchemy_v1"]=[(33,34),(61,40)],
+        ["village_building_auction_house_v1"]=[(25,73),(75,73)],
+        ["village_building_basic_equipment_v1"]=[(45,32),(45,67)],
+        ["village_building_blacksmith_v1"]=[(53,43)],
+        ["village_building_furniture_v1"]=[(40,32)],
+        ["village_building_general_goods_v1"]=[(48,29)],
+        ["village_building_home_starter_v1"]=[(25,67),(76,67),(50,38)],
+        ["village_building_leatherworking_v1"]=[(40,34)],
+        ["village_building_profession_hall_v1"]=[(23,37),(78,37)],
+        ["village_building_residence_01_v1"]=[(24,72),(73,72),(49,39)],
+        ["village_building_residence_02_v1"]=[(22,73),(57,73),(39,46),(79,57)],
+        ["village_building_residence_03_v1"]=[(28,69),(72,69),(50,43)],
+        ["village_building_residence_04_v1"]=[(30,38),(69,38)],
+        ["village_building_residence_05_v1"]=[(24,70),(41,37)],
+        ["village_building_residence_06_v1"]=[(25,72),(75,72),(51,40)],
+        ["village_building_residence_07_v1"]=[(42,40),(70,73)],
+        ["village_building_tailor_v1"]=[(39,36)]
+    };
     public void Draw(DrawingContext dc,UiCatalog catalog,Func<GeoPoint,Point> project,double viewWidth,double viewHeight,Rect? homeBadge=null,SeasonScene? season=null)
     {
         var occupied=new List<Rect>();
@@ -126,7 +145,32 @@ internal sealed class VillageOverlay
                     return target;
                 }
                 var bounds=rect;
+                var minute=WorldLight.Minute;
+                var phase=SceneSun.Darkness(minute);
                 rect=DrawSprite(image,bounds,.5);
+                if(!bramble && phase>0){
+                    dc.PushOpacityMask(new ImageBrush(image){Stretch=Stretch.Fill});
+                    SceneSun.Shade(dc,rect,minute);
+                    dc.Pop();
+                }
+                if(bramble)SceneSun.Pool(dc,new Point(rect.X+rect.Width/2,rect.Bottom),rect.Height*1.55,phase);
+                else if(phase>0 && plot.Art!=null && WindowPoints.TryGetValue(plot.Art,out var panes)){
+                    var light=new SolidColorBrush(Color.FromArgb((byte)(115*phase*SceneSun.Power),255,220,115));
+                    var radius=rect.Width*.048;
+                    foreach(var (x,y) in panes){
+                        var pane=new Point(rect.Left+x*rect.Width/100,rect.Top+y*rect.Height/100);
+                        SceneSun.Pool(dc,pane,radius*3,phase*1.5,0xffaf38);
+                        dc.DrawEllipse(light,null,pane,radius,radius);
+                    }
+                }
+                int lampSeed=0;
+                foreach(char c in Id+"|"+plot.Key)lampSeed=unchecked(lampSeed*31+c);
+                lampSeed&=int.MaxValue;
+                if(!bramble&&catalog.Art("fantasy_prop_lamp_post_01_s") is {} lamp&&(plot.Kind is "home" or "service_building"||lampSeed%2==0)){
+                    double h=bounds.Height*.47;
+                    WorldLight.Street(dc,lamp,(lampSeed&1)==1?bounds.Left+h*.27:bounds.Right-h*.27,bounds.Bottom,h,phase);
+                    SceneSun.Pool(dc,new Point(rect.X+rect.Width/2,rect.Bottom-rect.Height*.28),h*1.18,phase*.9);
+                }
                 var (key,right)=Scenery(Id,plot,winter);
                 if(key!=null&&catalog.Art(key) is {} prop){
                     double width=bounds.Width*.23,height=bounds.Height*.42;

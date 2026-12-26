@@ -138,6 +138,7 @@ internal sealed partial class IndoorView
         static HashSet<string> Ids(JsonArray ids)=>ids.Select(n=>n!.ToString()).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if(state.At("open") is JsonArray open)map.Open=Ids(open);
         if(state.At("defeated") is JsonArray defeated)map.Defeated=Ids(defeated);
+        if(state.At("offDuty") is JsonArray offDuty)map.Defeated.UnionWith(Ids(offDuty));
         if(partyFromRun&&state.At("assistants") is JsonArray)
             assistants=state.Rows("assistants").Where(m=>m.Str("memberKind").Equals("party_assistant",StringComparison.OrdinalIgnoreCase)&&m.Str("characterId")!=""&&m.Str("assistantSummonerCharacterId")!="")
                 .OrderBy(m=>m.Int("assistantFormationIndex")>0?m.Int("assistantFormationIndex"):int.MaxValue).ToArray();
@@ -222,6 +223,7 @@ internal sealed partial class IndoorView
     readonly List<(Rect Area,JsonNode Spawn)> dungeonTargets=[];
     void DrawDungeon(DrawingContext dc,DungeonMap map,IndoorScene.Projection camera){
         map.Draw(dc,camera,VisualTreeHelper.GetDpi(this).PixelsPerDip * (Scene?.WorldZoom??1),catalog);
+        WorldLight.Personal(dc,camera.Screen(Local.DisplayLocation),map.Tile*camera.Scale*3.4);
         dungeonTargets.Clear();
         if(map.Project.Claim is {} claim)dungeonTargets.Add((map.Project.ParcelHit,new JsonObject{["id"]="@gift:"+claim}));
         if(!map.Project.Hit.IsEmpty)dungeonTargets.Add((map.Project.Hit,new JsonObject{["id"]="@community"}));

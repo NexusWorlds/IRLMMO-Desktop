@@ -6,6 +6,7 @@ namespace IRLMMO.Desktop;
 
 internal sealed class RadarView : FrameworkElement
 {
+    internal UiCatalog? Catalog;
     internal WorldMap? World;
     public GeoPoint Position { get; set; }
     public IReadOnlyList<WorldActor> Actors { get; set; } = [];
@@ -17,6 +18,42 @@ internal sealed class RadarView : FrameworkElement
         var center = new Point(ActualWidth / 2, ActualHeight / 2);
         var r = PlotRadius(ActualWidth,ActualHeight);
         DrawCompass(dc,center,r,VisualTreeHelper.GetDpi(this).PixelsPerDip,DrawContacts);
+        if(Catalog!=null)DrawSky(dc,Catalog,new Rect(RenderSize));
+    }
+    internal static void DrawSky(DrawingContext dc,UiCatalog catalog,Rect parent,double? sample=null){
+        if(catalog.Node("WorldHud.editor.json","hud_sky") is not {} part ||
+            UiCatalog.Frame(part,parent.Width,parent.Height,"Tablet") is not {} b)return;
+        double t=sample??SceneSun.Darkness(WorldLight.Minute);
+        double unit=Math.Min(b.Width,b.Height)/30;
+        dc.PushTransform(new TranslateTransform(parent.X+b.X+b.Width/2,parent.Y+b.Y+b.Height/2));
+        dc.PushTransform(new ScaleTransform(unit,unit));
+        var sky=UiCatalog.Brush(part,"fill","#172849");
+        var sun=UiCatalog.Brush(part,"ink","#FFCC52");
+        var rim=UiCatalog.Brush(part,"stroke","#FFE4A3");
+        dc.DrawEllipse(sky,null,new(),14,14);
+        dc.DrawEllipse(sun,null,new(),7,7);
+        var ray=new Pen(sun,1.8);
+        for(int i=0;i<8;i++){
+            var v=new Vector(Math.Sin(i*Math.PI/4),Math.Cos(i*Math.PI/4));
+            dc.DrawLine(ray,(Point)(v*9),(Point)(v*12));
+        }
+        if(t>0){
+            dc.PushClip(new RectangleGeometry(new Rect(-14,14-28*t,28,28*t)));
+            dc.DrawEllipse(sky,null,new(),14,14);
+            dc.DrawEllipse(Brushes.AliceBlue,null,new(-1,0),9,9);
+            dc.DrawEllipse(sky,null,new(3,-3),8,8);
+            dc.DrawEllipse(Brushes.White,null,new(5,-5),1.35,1.35);
+            dc.DrawEllipse(Brushes.White,null,new(9,0),.9,.9);
+            dc.Pop();
+        }
+        dc.DrawEllipse(null,new Pen(rim,part.Num("line",1)),new(),14,14);
+        if(WorldLight.LampPower(t)>0){
+            dc.DrawRoundedRectangle(Brushes.Black,null,new Rect(-25,0,12,14),3,3);
+            dc.DrawRectangle(sun,null,new Rect(-22,4,6,6));
+            dc.DrawRectangle(sun,null,new Rect(-23,2,8,1));
+            dc.DrawRectangle(sun,null,new Rect(-23,11,8,1));
+        }
+        dc.Pop();dc.Pop();
     }
     private void DrawContacts(DrawingContext dc,Point center,double r)
     {

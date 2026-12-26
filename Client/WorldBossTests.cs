@@ -50,11 +50,18 @@ public sealed partial class MainWindow
         var winter=new{id="frostlight-test",boss=new{key="kragthorn",name="Kragthorn, the Bellbreaker"},closesAt=now.AddMinutes(5)};
         bool summoned=false;
         string state="outside";
+        var previousSky=WorldSky.Current;
+        int transitions=0;
         using var client=new GameApi("https://test.invalid",new SelfTest.FakeHandler{Handle=async request=>{
             string url=request.RequestUri!.AbsolutePath;
             if(url=="/api/auth/me")return SelfTest.Json(staffAccount.ToJsonString());
             if(url=="/api/auth/login")return SelfTest.Json("""{"accessToken":"mock","refreshToken":"mock","accessTokenExpiresAt":"2099-01-01T00:00:00Z","sessionId":"demo"}""");
             var body=request.Content==null?null:JsonNode.Parse(await request.Content.ReadAsStringAsync());
+            if(url=="/api/game/staff/sky"){
+                Check(request.Method==HttpMethod.Post&&body.Long("expectedStart")==0&&body.Bool("toNight"),"sky command follows displayed phase");
+                transitions++;
+                return SelfTest.Json("""{"changed":true,"startedMs":2521000,"serverMs":2521000,"from":0,"night":true}""");
+            }
             object reply=empty;
             switch(url){
                 case path+"/ritual-summon":
@@ -206,13 +213,29 @@ public sealed partial class MainWindow
             Check(assistantAccess.WorldBosses&&!AssistantAccess.From(staffAccount,"other").WorldBosses,"boss access bound to staff session");
             var player=staffAccount.DeepClone();player["isPrivileged"]=false;player["roles"]=new JsonArray("Player");
             Check(!AssistantAccess.From(player,assistantSession).WorldBosses,"ordinary account has no staff boss shortcut");
+            Check(!AssistantAccess.From(player,assistantSession).Sky&&!AssistantAccess.From(staffAccount,"old").Sky,"sky restricted to current staff session");
             staffAccount["currentSessionMfaSatisfied"]=false;
             await AssistantRequest(null);
-            Check(!assistantAccess.WorldBosses&&tradePrompt==null,"revoked MFA cannot open boss tools");
+            Check(!assistantAccess.WorldBosses&&!assistantAccess.Sky&&tradePrompt==null,"revoked MFA cannot open boss tools");
             staffAccount["currentSessionMfaSatisfied"]=true;
             assistantAccess=AssistantAccess.From(staffAccount,assistantSession);
             await AssistantRequest(null);
+            CloseTradePrompt();
+            WorldSky.Current=new(new(0,0,false),2520000,Environment.TickCount64);
+            ShowAssistantActions();
             Capture("admin");
+            var staffActions=SelfAccess.Actions(null,MyCharacterId,false);
+            var skySlot=staffActions.FindIndex(a=>a.Id=="day_night");
+            Check(staffActions.Single(a=>a.Id=="day_night") is {Label:"Start Night",Enabled:true}&&
+                !SelfAccess.Actions(null,MyCharacterId,true).Single(a=>a.Id=="day_night").Enabled,"single sky slot and busy guard");
+            ((ContractRing)tradePrompt!).Activate(skySlot);await permissionRequest;
+            Check(transitions==1&&WorldSky.Moving&&!SelfAccess.Actions(null,MyCharacterId,false).Single(a=>a.Id=="day_night").Enabled,"sky request locks during transition");
+            WorldSky.Accept(JsonNode.Parse("""{"startedMs":0,"serverMs":2520001,"from":0,"night":false}""")!);
+            Check(WorldSky.Current?.Phase.StartedMs==2521000,"ignore stale sky reply");
+            WorldSky.Accept(JsonNode.Parse("""{"startedMs":2521000,"serverMs":2552000,"from":0,"night":true}""")!);
+            Check(SelfAccess.Actions(null,MyCharacterId,false).Single(a=>a.Id=="day_night") is {Label:"Start Day",Enabled:true},"night offers sunrise");
+            WorldSky.Current=previousSky;
+            ShowAssistantActions();
             var ring=tradePrompt as ContractRing;
             var actions=SelfAccess.Actions(partyState.At("party"),MyCharacterId,false);
             var slot=actions.FindIndex(a=>a.Id=="world_bosses");
@@ -291,6 +314,7 @@ public sealed partial class MainWindow
         }finally{
             if(CombatOwnsInput)await StopCombatAsync();
             CloseTradePrompt();ClearSocialNotice();finder=oldFinder;api=oldApi;interactionNotice=null;
+            WorldSky.Current=previousSky;
             (assistantSession,assistantAccess)=oldTools;
             map!.BossMarker(null);map.Position=origin;map.CenterCamera();RefreshStatus();
         }

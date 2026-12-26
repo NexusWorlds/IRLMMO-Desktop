@@ -171,6 +171,7 @@ internal sealed partial class DungeonMap
         }
         Objects=permanent=map.Rows("objects").ToArray();
         StoryMap=map;
+        ReadLighting(map);
         Interactions=new(map,Objects);
         foreach(var route in Objects.Where(m=>m.Int("kind")==7 && !m.At("passage").Bool("automatic") &&
                 !string.IsNullOrWhiteSpace(m.At("passage").Str("toMap"))))
@@ -233,6 +234,7 @@ internal sealed partial class DungeonMap
             }
         }
         dc.DrawDrawing(terrain);
+        DrawLighting(dc,origin,size,width,height,hp!=null);
     }
 }
 

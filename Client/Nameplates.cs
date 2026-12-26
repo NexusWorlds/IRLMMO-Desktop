@@ -121,6 +121,15 @@ public sealed partial class MainWindow
         }
         var own=Toggle("showName");var title=Toggle("showTitle");var tag=Toggle("showTag");
         var info=form.Text("plateInfo",Caption("plateInfo"));list.Children.Add(info);
+        list.Children.Add(form.Text("lightHeading",Caption("lightHeading")));
+        foreach(var key in new[]{"brightNight","softLight","steadyLight","carryLight","autoLight"}){
+            var lamp=Toggle(key);
+            lamp.IsChecked=WorldLight.Enabled(key);
+            lamp.Click+=(_,_)=>{
+                try{WorldLight.Toggle(key,!preview);map?.InvalidateVisual();}
+                catch(Exception){info.Text="Lighting changed for this session only.";}
+            };
+        }
         own.IsChecked=dir.ShowName;
         own.Click+=(_,_)=>{
             try{dir.Local(own.IsChecked==true);map?.InvalidateVisual();}

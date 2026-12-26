@@ -23,10 +23,12 @@ internal sealed partial class DungeonMap
     readonly Dictionary<int,List<(int Left,int Right)>> wallArt=[];
     internal bool ShowTile(int x,int y,bool wall)=>Seen(x,y) || wall && wallArt.TryGetValue(y,out var caps) && caps.Any(r=>x>=r.Left&&x<=r.Right);
     internal bool Seen(int x,int y)=>!Survey.Bool("fog")||rows.TryGetValue(y,out var spans)&&spans.Any(r=>x>=r.Left&&x<=r.Right);
-    internal bool ApplySurvey(JsonNode? state,Action<string> sound){
+    internal static HashSet<string> OffDuty(JsonNode data)=>
+        (data.At("offDuty") as JsonArray??new JsonArray()).OfType<JsonValue>().Select(v=>v.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
+    internal bool ApplySurvey(JsonNode? state,Action<string> sound,HashSet<string>? hidden=null){
         bool warped=Survey!=null&&state!=null&&Survey.Int("warp")!=state.Int("warp");
         var old=Markers.ToDictionary(m=>m.Str("id"),m=>m.Long("revision"));
-        Survey=state;Markers=state.Rows("markers").Where(m=>m.Int("kind")!=10||!m.Bool("opening")).ToArray();received=Environment.TickCount64;
+        Survey=state;Markers=state.Rows("markers").Where(m=>hidden?.Contains(m.Str("id"))!=true).Where(m=>m.Int("kind")!=10||!m.Bool("opening")).ToArray();received=Environment.TickCount64;
         var sight=(state.At("sight") as JsonArray??new JsonArray()).OfType<JsonArray>().Where(s=>s.Count==3)
             .Select(s=>((int)s[0]!, (int)s[1]!, (int)s[2]!)).ToArray();
         var rooms=(state.At("clearRooms") as JsonArray??new JsonArray()).OfType<JsonArray>().Where(s=>s.Count==4)
@@ -204,6 +206,7 @@ internal sealed partial class DungeonMap
                     RadarView.DrawActorDot(canvas,actor.Int("kind")==1?"npc":"creature",c+delta*(r/10));
                 }
             });
+            RadarView.DrawSky(dc,catalog,box);
             return;
         }
         box=new Rect(.1*w,.15*h,.8*w,.65*h);

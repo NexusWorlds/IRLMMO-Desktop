@@ -8,9 +8,9 @@ namespace IRLMMO.Desktop;
 
 // WorldPartyAssistantAdminController and PartyAssistantAdminPresentationPolicy.
 // Windows uses the server's normal authenticated desktop session, never a mobile launch key.
-internal readonly record struct AssistantAccess(bool Summon,bool Dismiss,bool Reports=false,bool Buffs=false,bool WorldBosses=false)
+internal readonly record struct AssistantAccess(bool Summon,bool Dismiss,bool Reports=false,bool Buffs=false,bool WorldBosses=false,bool Sky=false)
 {
-    internal bool Any=>Summon||Dismiss||Buffs||WorldBosses;
+    internal bool Any=>Summon||Dismiss||Buffs||WorldBosses||Sky;
     // Verified staff may open the lobby. The server separately gates spawning and starting.
     internal static bool VerifiedStaff(JsonNode account,string session)=>
         !string.IsNullOrWhiteSpace(session)&&account.Str("currentSessionId")==session&&account.Bool("isPrivileged")&&
@@ -22,9 +22,10 @@ internal readonly record struct AssistantAccess(bool Summon,bool Dismiss,bool Re
         });
     internal static AssistantAccess From(JsonNode me,string session){
         if(session==""||session!=me.Str("currentSessionId")||!me.Bool("authenticatorEnabled")||!me.Bool("currentSessionMfaSatisfied"))return default;
-        if(me.At("gameAccess") is {} flags)return new(flags.Bool("canSummonPartyAssistants"),flags.Bool("canDismissPartyAssistants"),flags.Bool("canViewRaidReports"),flags.Bool("canManageWorldBuffs"),VerifiedStaff(me,session));
+        bool staff=VerifiedStaff(me,session);
+        if(me.At("gameAccess") is {} flags)return new(flags.Bool("canSummonPartyAssistants"),flags.Bool("canDismissPartyAssistants"),flags.Bool("canViewRaidReports"),flags.Bool("canManageWorldBuffs"),staff,staff);
         bool legacy=me.At("roles") is JsonArray roles&&roles.Any(r=>r?.ToString().ToLowerInvariant() is "administrator" or "owner");
-        return new(legacy,legacy,Buffs:legacy,WorldBosses:VerifiedStaff(me,session));
+        return new(legacy,legacy,Buffs:legacy,WorldBosses:staff,Sky:staff);
     }
     internal List<MapAction> Actions(JsonNode? party,string character,bool busy){
         bool leader=party==null||party.Str("leaderCharacterId").Equals(character,StringComparison.OrdinalIgnoreCase);
@@ -34,6 +35,7 @@ internal readonly record struct AssistantAccess(bool Summon,bool Dismiss,bool Re
         if(Summon)result.AddRange([new("tank","Summon Tank\n(Warrior)",canAdd),new("healer","Summon Healer\n(Priest)",canAdd),
             new("dps","Summon DPS\n(Mage)",canAdd),new("support","Summon Support\n(Bard)",canAdd)]);
         if(WorldBosses)result.Add(new("world_bosses","World Bosses",!busy));
+        if(Sky)result.Add(new("day_night",WorldSky.Moving?"Changing sky":WorldSky.ToNight?"Start Night":"Start Day",!busy&&!WorldSky.Moving));
         if(Buffs)result.Add(new("world_buffs","World Buffs",!busy));
         if(Dismiss)result.Add(new("dismiss_all","Dismiss All",leader&&!busy&&party.Rows("members").Any(m=>m.Str("memberKind")=="party_assistant")));
         result.Add(new("back","Back",!busy));
@@ -47,7 +49,7 @@ public sealed partial class MainWindow
     AssistantAccess assistantAccess;
     bool assistantBusy;
     bool CanManageAssistants=>assistantAccess.Any&&api?.SessionId==assistantSession&&indoor==null&&map is {Spectral:false}&&!CombatOwnsInput;
-    bool CanOpenGameTools=>CanManageAssistants||assistantAccess.Buffs&&api?.SessionId==assistantSession&&
+    bool CanOpenGameTools=>CanManageAssistants||indoor!=null&&(assistantAccess.Buffs||assistantAccess.Sky)&&api?.SessionId==assistantSession&&
         !changingRoom&&SelfAnchor()!=null;
     // An indoor staff ring may manage world settings without enabling indoor assistant commands.
     AssistantAccess SelfAccess=>indoor==null?assistantAccess:assistantAccess with {Summon=false,Dismiss=false,WorldBosses=false};
@@ -69,6 +71,8 @@ public sealed partial class MainWindow
         if(!CanOpenGameTools||tradePrompt!=null)return;
         var party=partyState.At("party");
         var actions=SelfAccess.Actions(party,MyCharacterId,assistantBusy||socialBusy);
+        long skyStart=WorldSky.Current?.Phase.StartedMs??0;
+        bool toNight=WorldSky.ToNight;
         if(hint&&(SelfAccess.Summon||SelfAccess.Dismiss)&&party!=null&&!party.Str("leaderCharacterId").Equals(MyCharacterId,StringComparison.OrdinalIgnoreCase))
             ShowInteractionNotice("Party leader authority is required to manage AI Players.");
         else if(hint&&party==null&&SelfAccess.Summon)ShowInteractionNotice("Summoning an AI Player starts a party.");
@@ -77,6 +81,7 @@ public sealed partial class MainWindow
         ShowRing(()=>CanOpenGameTools?SelfAnchor():null,actions,
             id=>{
                 if(id=="back")SelfActions();
+                else if(id=="day_night")permissionRequest=ChangeSky(skyStart,toNight);
                 else if(id=="world_buffs")OpenWorldBuffs();
                 else if(id=="world_bosses"){
                     if(CanOpenGameTools&&SelfAccess.WorldBosses&&!changingRoom&&!assistantBusy&&!socialBusy)

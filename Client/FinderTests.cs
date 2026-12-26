@@ -25,13 +25,15 @@ public sealed partial class MainWindow
             data.CopyTo(bytes);
             var tiles=from y in Enumerable.Range(0,2) from x in Enumerable.Range(0,3)
                 select new {cell=new{x,y},layer=1,assetId="stone",index=151+16*y+x};
-            var test=new DungeonMap(JsonSerializer.SerializeToNode(new{
+            // Pin the lighting for pixel comparisons so the live clock cannot change the fixture.
+            DungeonMap GateMap(int brightness)=>new DungeonMap(JsonSerializer.SerializeToNode(new{
                 assets=new{sheet=Convert.ToBase64String(bytes.ToArray())},linkedContentJson="{\"definitions\":[]}",
                 dungeonJson=JsonSerializer.Serialize(new{
                     assets=new[]{new{id="stone",file="sheet",tileWidth=64,tileHeight=64,columns=16}},
-                    dungeon=new{width=3,height=2,metersPerTile=1,tiles,objects=Array.Empty<object>()}
+                    dungeon=new{width=3,height=2,metersPerTile=1,lighting=new{mode="Fixed",day=brightness},tiles,objects=Array.Empty<object>()}
                 })
             }));
+            var test=GateMap(100);
             Check(test.StoneOpening(1,1,0)==0 && test.StoneOpening(1,1,3)<0 && test.StoneOpening(0,0,0)<0,"stone frame and trapdoor exclusion");
             Check(DungeonGateArt.Opening(2,(x,y,i)=>y==0&&i==216+x?"stone":null)==2,"south stone frame");
             byte[] RenderGate(string style,bool open){
@@ -106,6 +108,10 @@ public sealed partial class MainWindow
             int edge=(450*160+140)*4;
             Check(wood[edge]<125 && light[edge]>210,"leaf covers sloped light outside its cell only while closed");
             Check(!wood.SequenceEqual(RenderGate("Portcullis",false))&&!wood.SequenceEqual(RenderGate("Rock",false)),"independent gate materials");
+            test=GateMap(SceneSun.NightBrightness);
+            var nightLight=RenderGate("Wooden",true);
+            var nightWood=RenderGate("Wooden",false);
+            Check(nightLight[edge]<light[edge] && nightLight[edge]>nightWood[edge],"moonlight dims open doorway and closed leaf still covers light");
         }
         await TravelRoom(true);
         var oldApi=api;var access=assistantAccess;var oldSession=assistantSession;
