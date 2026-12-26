@@ -52,6 +52,15 @@ public sealed partial class MainWindow
         };
         if(name=="system"&&procedural!=null)
             choices=[choices[0],..procedural.Menu(),..choices.Skip(1)];
+        if(name=="social"&&PartyVoiceShortcut() is {} partyId){
+            var expected=voiceTarget;
+            bool leaving=expected is {Proximity:false};
+            choices=[..choices,(leaving?"Leave Voice":"Join Voice","party_voice",()=>{
+                if(voiceTarget!=expected||PartyVoiceShortcut()!=partyId)return;
+                if(leaving)_=LeaveVoice();
+                else ConfirmPartyVoice(partyId);
+            })];
+        }
         if(name=="social"&&run==null&&indoor?.Hall!=true&&(preview||CanEnterHall(guildState,MyCharacterId,SeasonLayer.GuildCourt)))
             choices=[..choices,("Guild Hall","guild_hall_castle_v1",()=>_=TravelRoom(true,hall:true))];
         if(name=="social"&&run==null&&indoor is not {Tavern:true}&&tavernUnlocked)
@@ -82,7 +91,7 @@ public sealed partial class MainWindow
             var row=rows[i];
             var ui=new SharedUi(catalog,doc,"Phone",social?"Social menu":row.Str("when"));
             ui.Values[social?"shortcutTitle"+i:"hud_title_"+i]=title;
-            ui.Images[social?"shortcutArt"+i:"hud_art_"+i]=art=="preferences"?SettingsIcon():art=="festival"?catalog.Graphic(SocialDoc,art):catalog.Graphic(worldDoc,art)??catalog.Art(art);
+            ui.Images[social?"shortcutArt"+i:"hud_art_"+i]=art=="party_voice"?PartyVoiceIcon():art=="preferences"?SettingsIcon():art=="festival"?catalog.Graphic(SocialDoc,art):catalog.Graphic(worldDoc,art)??catalog.Art(art);
             var button=new Button{Tag=title,Content=ui.Build(row,stack.Width,row.Num("h",50)),HorizontalContentAlignment=HorizontalAlignment.Stretch,
                 VerticalContentAlignment=VerticalAlignment.Stretch,Padding=new Thickness(0),BorderThickness=new Thickness(0),
                 Margin=new Thickness(0,i==0?0:row.Num("y",4),0,0),Template=SharedUi.RowTemplate()};
@@ -92,6 +101,11 @@ public sealed partial class MainWindow
         }
         var popup=new ScrollViewer{Tag=name,Content=stack,Width=stack.Width,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
         hudMenu=popup;PositionHudMenu(name,popup);hud.Children.Add(popup);
+    }
+    static ImageSource PartyVoiceIcon(){
+        var group=new DrawingGroup();
+        using(var dc=group.Open())WorldMap.DrawVoiceIcon(dc,new Point(11,11),Speaker.Connected);
+        return new DrawingImage(group);
     }
     static ImageSource SettingsIcon(){
         var icon=new System.Windows.Media.FormattedText("\uE713",System.Globalization.CultureInfo.CurrentCulture,FlowDirection.LeftToRight,new Typeface("Segoe MDL2 Assets"),32,Brushes.Wheat,1);

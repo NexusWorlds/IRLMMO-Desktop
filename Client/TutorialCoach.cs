@@ -61,7 +61,7 @@ public sealed partial class MainWindow
         if(advance!=null){ui.Values["ui.next"]=next;ui.Actions["ui.next"]=advance;}else ui.Hidden.Add("ui.next");
         ui.Controls["ui.portrait"]=new AnimatedAvatar(portrait??map?.Appearance??SpineAvatar.PreviewAppearance,"portrait");
         var text=SharedUi.Text(body,message);text.TextWrapping=TextWrapping.Wrap;
-        ui.Controls["ui.explanation"]=new ScrollViewer{Content=text,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        ui.Controls["ui.explanation"]=new ScrollViewer{Content=text,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden};
         // The shared nodes stay independent so the aperture tracks the actual control during reflow.
         template["children"]=new JsonArray();
         Rect? oldTarget=null;Size oldSize=default;FrameworkElement? panel=null;Size oldPanel=default;
@@ -105,7 +105,7 @@ public sealed partial class MainWindow
                 if(panel!=null){
                     ui.Controls["ui.portrait"]=new AnimatedAvatar(portrait??map?.Appearance??SpineAvatar.PreviewAppearance,"portrait");
                     text=SharedUi.Text(body,message);text.TextWrapping=TextWrapping.Wrap;
-                    ui.Controls["ui.explanation"]=new ScrollViewer{Content=text,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+                    ui.Controls["ui.explanation"]=new ScrollViewer{Content=text,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden};
                 }
                 panel=ui.Build(copy,r.Width,r.Height);if(panel is Panel surface)surface.Background=Brushes.Transparent;overlay.Children.Add(panel);oldPanel=r.Size;
             }

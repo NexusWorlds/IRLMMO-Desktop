@@ -66,7 +66,7 @@ public sealed partial class MainWindow : Window
         PreviewMouseDown+=(_,e)=>{if(sessionOverlay==null&&hudMenu!=null&&!hudMenu.IsMouseOver&&hudBar?.IsMouseOver!=true){CloseHudMenu();e.Handled=true;}};
         PreviewKeyDown += KeyDownHandler; PreviewKeyUp += (_, e) => {held.Remove(e.Key);if(e.Key==Key.V)SetVoice("release");};
         Activated += (_, _) => audio.Active(true);
-        Deactivated += (_, _) => {held.Clear();audio.Active(false);if(voice!=null)_=LeaveVoice();presence?.Dispose();presence=null;};
+        Deactivated += (_, _) => OnGameFocusLost();
         Closed += (_, _) => audio.Dispose();
         movementTimer.Tick += (_, _) => Tick();
         Closing += async (_, e) =>
@@ -93,7 +93,7 @@ public sealed partial class MainWindow : Window
     private static Button Button(string text, Action action, bool primary = false)
     {
         var b = new Button { Content = text, Margin = new Thickness(0, 4, 0, 4), MinHeight = 32 };
-        if (primary) { b.Background = new SolidColorBrush(Color.FromRgb(215,158,69)); b.Foreground = Brushes.Black; b.FontWeight = FontWeights.SemiBold; }
+        if (primary) { b.Background = WebsiteTheme.Fill(Color.FromRgb(215,158,69)); b.Foreground = Brushes.Black; b.FontWeight = FontWeights.SemiBold; }
         b.Click += (_, _) => action(); return b;
     }
     private static StackPanel Stack(params UIElement[] children)
@@ -109,7 +109,7 @@ public sealed partial class MainWindow : Window
     private void ClearView()
     {
         root.Children.Clear(); hudElements.Clear();partyVoices.Clear(); panels.Clear(); panelHosts.Clear(); panelData.Clear(); hudBar=null; hudMenu=null; floating = null; hud = null; questBody = null; questTracker = null; playerHud = null;
-        Background = new SolidColorBrush(Color.FromRgb(19,26,32));
+        Background = WebsiteTheme.Fill(Color.FromRgb(19,26,32));
     }
     private void AccountBackground()
     {
@@ -127,7 +127,7 @@ public sealed partial class MainWindow : Window
         else s.Children.Add(new TextBlock { Text = "IRLMMO", FontSize = 42, Foreground = gold, FontFamily = new FontFamily("Georgia"), HorizontalAlignment = HorizontalAlignment.Center });
         var inner = Stack(Label(title, 24, cream, true)); inner.Children[0].SetValue(FrameworkElement.MarginProperty, new Thickness(0, 0, 0, 13));
         s.Children.Add(Card(catalog.Node("Account.editor.json", "account9"), inner, 24));
-        var scroll = new ScrollViewer { Content = s, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalAlignment = VerticalAlignment.Center };
+        var scroll = new ScrollViewer { Content = s, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalAlignment = VerticalAlignment.Center };
         root.Children.Add(scroll); return inner;
     }
     public async Task StartAsync(bool offlinePreview)
@@ -329,7 +329,7 @@ public sealed partial class MainWindow : Window
         awardDue=Environment.TickCount64+2500;BeginLessons();
         audio.Music(InProcedural?"music_necropolis":"music_reborn");
         ClearView();
-        map = new WorldMap(catalog, preview) { OwnerId=MyCharacterId, Nameplate = character.Str("name", "Adventurer"), Position = movement!.Position, Appearance = preview ? SpineAvatar.PreviewAppearance : SpineAvatar.SheetAppearance(sheet,character) };
+        map = new WorldMap(catalog, preview) { Plates=new NameplateDirectory(MyCharacterId,preview?null:api,worldLifetime?.Token??default), OwnerId=MyCharacterId, Nameplate = character.Str("name", "Adventurer"), Position = movement!.Position, Appearance = preview ? SpineAvatar.PreviewAppearance : SpineAvatar.SheetAppearance(sheet,character) };
         ResetFieldActions();
         map.PetClicked=OpenPetCommands;
         map.HudObstacles=MarkerObstacles;
@@ -865,6 +865,16 @@ public sealed partial class MainWindow : Window
         }
         if(root.Children.Count!=beforeGhost)throw new InvalidOperationException("Item drag shadow remained after cleanup.");
         OpenPanel("Inventory"); OpenPanel("Character"); root.Measure(new Size(1440,900));root.Arrange(new Rect(0,0,1440,900));root.UpdateLayout(); foreach(var avatar in VisualAvatars(root))await avatar.PrimeAsync(); await Task.Delay(100); Render("smoke-character.png",1440,900);
+        var emptyKit=DemoData.For("Character").DeepClone();
+        emptyKit["equipment"]=new JsonArray();
+        RenderCharacter(emptyKit);
+        root.Measure(new Size(1440,900));root.Arrange(new Rect(0,0,1440,900));root.UpdateLayout();
+        foreach(var avatar in VisualAvatars(root))await avatar.PrimeAsync();
+        await Task.Delay(100);
+        Render("smoke-character-empty.png",1440,900);
+        if(!VisualAvatars(panelHosts["Character"]).Any(a=>a.HasFrame))
+            throw new InvalidOperationException("Empty gear must still show the avatar.");
+        RenderCharacter(panelData["Character"]);
         await StudioFixtures(async name=>{
             root.Measure(new Size(1440,900));root.Arrange(new Rect(0,0,1440,900));root.UpdateLayout();
             foreach(var avatar in VisualAvatars(root))await avatar.PrimeAsync();

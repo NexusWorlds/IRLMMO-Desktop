@@ -69,9 +69,9 @@ public sealed partial class MainWindow
                 Line(phrase.Str("displayName"),14,Brushes.White,true);Line("Notes: "+string.Join(" → ",GameplayActions.Strings(phrase,"noteDisplayNames")),12,Brushes.Gold,true);
                 double seconds=phrase.Num("cooldownMilliseconds")/1000;Line("Phrase cooldown: "+(seconds==0?"None":$"{seconds:0.#} seconds"),10,Brushes.LightGray);
                 foreach(string mode in new[]{"dissonant","concordant"}){var info=phrase.At(mode);Line(mode.ToUpperInvariant()+" • "+info.Str("role"),10.5,mode=="dissonant"?Brushes.Gold:Brushes.PaleGreen,true);if(info.Str("targetLine").Length>0)Line("Target: "+info.Str("targetLine"),10,Brushes.LightGray);foreach(var effect in GameplayActions.Strings(info,"effectLines"))Line("• "+effect,11,Brushes.White);}
-                list.Children.Add(new Border{Child=block,Background=new SolidColorBrush(Color.FromRgb(20,28,31)),BorderBrush=new SolidColorBrush(Color.FromRgb(83,105,110)),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),Margin=new Thickness(0,0,0,5)});
+                list.Children.Add(new Border{Child=block,Background=WebsiteTheme.Fill(Color.FromRgb(20,28,31)),BorderBrush=new SolidColorBrush(Color.FromRgb(83,105,110)),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),Margin=new Thickness(0,0,0,5)});
             }
-            return new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+            return new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden};
         };ShowSharedPanel(name,ui,"phrases");
     }
     private void TalentDetails(string name,JsonNode data,JsonNode node,int tree)

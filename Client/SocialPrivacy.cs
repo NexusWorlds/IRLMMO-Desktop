@@ -48,9 +48,9 @@ public sealed partial class MainWindow
         foreach(var (key,title,_,choices) in privacyOptions){
             list.Children.Add(Label(title,13,cream));
             var values=choices.Split(' ');
-            var picker=new Button{Tag=key,Height=36,Content=Caption(draft.Str(key))+"  \u25BE"};
+            var picker=new Button{Tag=key,Height=32,Content=Caption(draft.Str(key))+"  \u25BE"};
             SharedUi.StyleButton(picker,Node("ui180Body"));UiAudit.Mark(picker,PanelDocument("Settings"),Node("ui180Body"),"role");
-            picker.Margin=new Thickness(0,1,0,7);
+            picker.Margin=new Thickness(0,1,0,3);
             picker.Click+=(_,_)=>{
                 var menu=new ContextMenu{PlacementTarget=picker};
                 foreach(var value in values){
@@ -63,7 +63,7 @@ public sealed partial class MainWindow
             list.Children.Add(picker);
         }
         foreach(var (key,title) in new[]{("globalChatEnabled","Global chat"),("clientBadWordFilterEnabled","Language filter")}){
-            var toggle=new CheckBox{IsChecked=draft.Bool(key),Content=title,Foreground=cream,Margin=new Thickness(6,8,0,8)};
+            var toggle=new CheckBox{IsChecked=draft.Bool(key),Content=title,Margin=new Thickness(0,5,0,0)};
             toggle.Click+=(_,_)=>draft[key]=toggle.IsChecked==true;
             list.Children.Add(toggle);
         }

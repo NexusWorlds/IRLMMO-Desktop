@@ -33,11 +33,11 @@ public sealed partial class MainWindow
             var node=host.catalog.Node(doc,"hud_resource")!;
             if(UiCatalog.Frame(node,Math.Min(PhoneW,w),h,UiCatalog.Band(w,h)) is not {} box)return;
             if(details==null){
-                title=Label("",16,Ink("#204223"));status=Label("",13,Ink("#4E5734"));
-                description=Label("",12,Ink("#313A2A"));error=Label("",13,Ink("#A0362B"));
+                title=Label("",16,Ink("#FFDF98"));status=Label("",13,Ink("#D4DFF3"));
+                description=Label("",12,Ink("#D4DFF3"));error=Label("",13,Ink("#FFABA4"));
                 var ui=new SharedUi(host.catalog,doc,UiCatalog.Band(w,h));
                 ui.Controls["hud.resource"]=new Border{Child=Stack(title,status,description,error),Padding=new Thickness(16,9,16,9),
-                    CornerRadius=new CornerRadius(14),Background=Ink("#F2FAF6DE"),BorderBrush=Ink("#8B693A"),BorderThickness=new Thickness(2)};
+                    CornerRadius=new CornerRadius(14),Background=UiCatalog.Brush(null,"fill","#F2101D30"),BorderBrush=Ink("#C9A360"),BorderThickness=new Thickness(2)};
                 details=ui.Build(node,box.Width,box.Height);
                 host.hud.Children.Add(details);
             }
@@ -67,7 +67,7 @@ public sealed partial class MainWindow
         }
         void Mount(StackPanel body,bool mine,bool reward,Action closed){
             var card=new Border{Width=reward?370:390,Child=body,Padding=reward?new Thickness(18,16,18,16):new Thickness(10),
-                Background=Ink(mine?"#2B2725":"#442F20"),BorderBrush=Ink(mine?"#A1602E":"#8B673D"),
+                Background=UiCatalog.Brush(null,"fill",mine?"#2B2725":"#442F20"),BorderBrush=Ink(mine?"#A1602E":"#8B673D"),
                 BorderThickness=new Thickness(3),CornerRadius=new CornerRadius(18)};
             var screen=new Grid{Background=Ink(mine?"#9B000000":"#96000000")};
             screen.Children.Add(new Viewbox{Child=card,StretchDirection=StretchDirection.DownOnly,Margin=new Thickness(12)});
@@ -121,7 +121,7 @@ public sealed partial class MainWindow
                 var row=new DockPanel{Margin=new Thickness(6,4,6,4)};
                 var border=ItemFrameColor(new JsonObject{["itemDefinitionId"]=id,["iconKey"]=key,["category"]="crafting_material"});
                 row.Children.Add(new Border{Width=44,Height=44,CornerRadius=new CornerRadius(6),BorderThickness=new Thickness(2),
-                    BorderBrush=Ink(border),Background=Ink("#281E15"),Child=new Image{Source=host.catalog.Art(key)??host.catalog.Art("icon_inventory_fallback_material")}});
+                    BorderBrush=Ink(border),Background=UiCatalog.Brush(null,"fill","#281E15"),Child=new Image{Source=host.catalog.Art(key)??host.catalog.Art("icon_inventory_fallback_material")}});
                 var count=Centered($"x{qty}",17,gold,true);count.Width=54;DockPanel.SetDock(count,Dock.Right);row.Children.Add(count);
                 var text=Label(name,16,Brushes.White,true);text.Margin=new Thickness(10,0,8,0);row.Children.Add(text);
                 body.Children.Add(row);

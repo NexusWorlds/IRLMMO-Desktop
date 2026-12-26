@@ -201,6 +201,7 @@ internal sealed partial class CreatureSprites(Action? changed=null) : IDisposabl
         DrawWithEffect(dc,frame,destination,definition,animation!="dead");
         if(flip)dc.Pop();return true;
     }
+    internal readonly List<Rect> PlayerLabels=[];
     public void DrawPetNameplate(DrawingContext dc,WorldActor actor,Point p,double dpi,double zoom=1)
     {
         if(!definitions.TryGetValue(ResolveKey(actor.VisualAssetKey),out var definition)||string.IsNullOrWhiteSpace(actor.Name))return;
@@ -214,6 +215,21 @@ internal sealed partial class CreatureSprites(Action? changed=null) : IDisposabl
         var fill=cosmetic?Color.FromArgb(205,34,52,63):Color.FromArgb(220,54,38,22);
         var stroke=cosmetic?Color.FromArgb(220,153,211,230):Color.FromArgb(235,226,177,90);
         var r=new Rect(p.X-f.Width/2-(cosmetic?6:7),y,f.Width+(cosmetic?12:14),height);
+        // Keep the marker on the same vertical axis as the pet, outside the player plates.
+        // The label transform in zoomed dungeons independently scales and anchors badges.
+        if(zoom==1){
+            // Keep earlier companion badges clear too. Each pass moves strictly upward.
+            for(int i=0;i<PlayerLabels.Count;i++){
+                var plate=PlayerLabels[i];
+                if(!r.IntersectsWith(plate))continue;
+                var above=plate.Top-height-3;
+                if(above<0){r.Y=p.Y+5;break;}
+                r.Y=above;
+                i=-1;
+            }
+            PlayerLabels.Add(r);
+            y=r.Y;
+        }
         if(zoom!=1)dc.PushTransform(IndoorScene.LabelTransform(zoom,p.X,r.Bottom));
         if(actor.Ghost)dc.PushOpacity(.78);
         dc.DrawRoundedRectangle(new SolidColorBrush(fill),new Pen(new SolidColorBrush(stroke),1),r,8,8);

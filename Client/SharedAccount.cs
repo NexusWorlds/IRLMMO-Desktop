@@ -57,7 +57,7 @@ public sealed partial class MainWindow
             badge.Margin=new Thickness(0,footer.Y,0,8);
             page.Children.Add(badge);
         }
-        root.Children.Add(new ScrollViewer{Content=page,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
+        root.Children.Add(new ScrollViewer{Content=page,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
     }
     private static void Detach(UIElement item){if(LogicalTreeHelper.GetParent(item) is Panel p)p.Children.Remove(item);else if(LogicalTreeHelper.GetParent(item) is ContentControl c)c.Content=null;else if(LogicalTreeHelper.GetParent(item) is Decorator d)d.Child=null;}
     private void RenderRoster(JsonNode roster,JsonNode account,List<(JsonNode Character,Button Select)> entries,TextBlock status,Action back)

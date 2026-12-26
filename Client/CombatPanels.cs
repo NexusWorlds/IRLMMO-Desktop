@@ -133,9 +133,9 @@ public sealed partial class MainWindow
         combatTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(100)};combatTimer.Tick+=(_,_)=>CombatTick();combatTimer.Start();CombatTick();
     }
     void MountCombat(){
-        var rim=new Border{Child=combatView!,BorderThickness=new Thickness(2),BorderBrush=new SolidColorBrush(Color.FromRgb(210,166,83)),Background=new SolidColorBrush(Color.FromRgb(21,28,32)),CornerRadius=new CornerRadius(10),Padding=new Thickness(2)};
+        var rim=new Border{Child=combatView!,BorderThickness=new Thickness(2),BorderBrush=new SolidColorBrush(Color.FromRgb(210,166,83)),Background=WebsiteTheme.Fill(Color.FromRgb(21,28,32)),CornerRadius=new CornerRadius(10),Padding=new Thickness(2)};
         var panel=new Viewbox{Child=rim,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly,MaxWidth=PhoneW,MaxHeight=PhoneH,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6)};
-        var overlay=new Grid{Background=new SolidColorBrush(Color.FromArgb(122,111,111,111)),Focusable=true};overlay.Children.Add(panel);combatOverlay=overlay;root.Children.Add(overlay);Panel.SetZIndex(overlay,2000);overlay.Focus();
+        var overlay=new Grid{Background=WebsiteTheme.Fill(Color.FromArgb(122,111,111,111)),Focusable=true};overlay.Children.Add(panel);combatOverlay=overlay;root.Children.Add(overlay);Panel.SetZIndex(overlay,2000);overlay.Focus();
         // Drag the original Android header, leaving the combat controls and
         // target selection untouched. Clamp to the available desktop viewport.
         var translation=new TranslateTransform();panel.RenderTransform=translation;Point? dragStart=null;double startX=0,startY=0;

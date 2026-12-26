@@ -176,13 +176,14 @@ public sealed partial class MainWindow
         var caption = quests == null ? "Quests · loading" : $"Tracked {quests.Tracked.Count}/{quests.MaximumTracked}";
         if (questStale) caption = "Quests · unavailable";
         if(dungeonRows.Length>0)caption=$"Dungeon quests · {tracked.Length}";
+        if(pinnedGoals.Length>0)caption+="  ★ "+pinnedGoals.Length;
         var button = Button(caption + (trackerCollapsed ? "  ▾" : "  ▴"), () => { trackerCollapsed = !trackerCollapsed; LayoutHud(); RenderTracker(); });
         button.Margin = new Thickness(0); button.Padding = new Thickness(1); button.FontSize = design.Num("font", 12); button.Background = Brushes.Transparent; button.BorderThickness = new Thickness(0);
         Place(button, design, surface, width, height);
         if (trackerCollapsed) return;
         var listDesign = catalog.Node("WorldHud.editor.json", "hud_questList");
         var list = new StackPanel();
-        var scroll = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        var scroll = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         Place(scroll, listDesign, surface, width, height);
         if (tracked.Length > 0)
         {
@@ -200,7 +201,19 @@ public sealed partial class MainWindow
                 list.Children.Add(open);
             }
         }
-        else list.Children.Add(Button(quests == null ? "Open quest log" : "Track quests in log", () => { if (!panels.ContainsKey("Quests")) OpenPanel("Quests"); else BringFront(panels["Quests"]); }));
+        else if(pinnedGoals.Length==0)list.Children.Add(Button(quests == null ? "Open quest log" : "Track quests in log", () => { if (!panels.ContainsKey("Quests")) OpenPanel("Quests"); else BringFront(panels["Quests"]); }));
+        foreach(var goal in pinnedGoals){
+            var row=catalog.Node("WorldHud.editor.json","hud_quest_4");
+            var title=catalog.Node("WorldHud.editor.json","hud_questName_4");
+            var detail=catalog.Node("WorldHud.editor.json","hud_questDetail_4");
+            var pin=Button("",()=>BrowseGoal(goal.Str("key")));
+            pin.Content=Stack(Label("★ "+goal.Str("name"),title.Num("font",13),UiCatalog.Brush(title,"ink","#FFE099"),true),
+                Label(LifetimeProgress.Caption(goal),detail.Num("font",11),UiCatalog.Brush(detail,"ink","#FFF4DE")));
+            pin.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+            pin.Padding=new Thickness(6,3,3,3);pin.Margin=new Thickness(0,1,0,1);
+            pin.Background=UiCatalog.Brush(row,"fill","#332C23");pin.BorderBrush=UiCatalog.Brush(row,"stroke","#806039");
+            pin.MinHeight=Math.Max(32,row.Num("h",45));list.Children.Add(pin);
+        }
     }
     private static void Place(FrameworkElement element, JsonNode? node, Canvas canvas, double width, double height)
     {

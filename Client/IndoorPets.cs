@@ -12,6 +12,7 @@ internal sealed partial class WorldMap
             ActiveClassPet=SheetPet(sheet);
     }
     internal Task<bool> PrimePet(string asset)=>creatures.PrimeIdleAsync(asset);
+    internal List<Rect> IndoorPlayerLabels=>creatures.PlayerLabels;
     internal bool DrawIndoorPet(DrawingContext dc,WorldActor actor,Point foot,double dpi,double zoom){
         if(!DrawActorVisual(dc,actor,foot))return false;
         creatures.DrawPetNameplate(dc,actor,foot,dpi,zoom);

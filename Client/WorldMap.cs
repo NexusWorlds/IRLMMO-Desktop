@@ -82,6 +82,7 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
     private bool dragging;
     public bool Preview { get; }
     public int Zoom { get; private set; } = 18;
+    internal NameplateDirectory? Plates {get;init;}
     public string Nameplate { get; set; } = "Adventurer";
     public IReadOnlyList<WorldActor> Actors { get=>liveActors; set=>ApplyActorRoster(value); }
     public GeoPoint Position
@@ -203,7 +204,7 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
         double width=Math.Min(maxWidth,Math.Max(primary.Width,secondary?.Width??0))+14;
         return new(new Rect(foot.X-width/2,NameplateY(actor,foot),width,40),name,role,primary,secondary);
     }
-    Rect LabelHit(WorldActor actor,Point p){if(actor.Kind=="npc")return NpcNameplate(actor,p).Bounds;if(actor.Kind=="creature")return creatures.CreaturePlate(actor,p,VisualTreeHelper.GetDpi(this).PixelsPerDip).Bounds;var f=new FormattedText(ActorLabel(actor),CultureInfo.CurrentCulture,FlowDirection.LeftToRight,new Typeface("Segoe UI"),10,Brushes.White,VisualTreeHelper.GetDpi(this).PixelsPerDip);return new(p.X-f.Width/2-9,NameplateY(actor,p)-2,f.Width+18,26);}
+    Rect LabelHit(WorldActor actor,Point p){if(actor.Kind=="npc")return NpcNameplate(actor,p).Bounds;if(actor.Kind=="creature")return creatures.CreaturePlate(actor,p,VisualTreeHelper.GetDpi(this).PixelsPerDip).Bounds;if(actor.Kind=="player")return PlayerPlateBounds(actor.Name,p,actor.Id);var f=new FormattedText(ActorLabel(actor),CultureInfo.CurrentCulture,FlowDirection.LeftToRight,new Typeface("Segoe UI"),10,Brushes.White,VisualTreeHelper.GetDpi(this).PixelsPerDip);return new(p.X-f.Width/2-9,NameplateY(actor,p)-2,f.Width+18,26);}
     internal Point PlayerEffectPoint=>Project(DisplayPosition,MapFocus())-new Vector(0,144*(.82-.52));
     internal Point ActorScreenPoint(WorldActor actor)=>Project(DrawPosition(actor),MapFocus());
     internal Point RadialScreenCenter(WorldActor actor)=>ActorCenter(actor,ActorScreenPoint(actor));
@@ -356,6 +357,12 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
         var visible=dungeonZoom||deaths.Count==0?presentedActors:presentedActors.Concat(deaths.Values.Select(d=>d.Actor));
         var actors = visible.Select(a => (Actor:a,Point:Project(DrawPosition(a),center))).Where(a=>a.Point.X>-100&&a.Point.X<w+100&&a.Point.Y>-150&&a.Point.Y<h+150).ToList();
         var player = Project(DisplayPosition,center);
+        creatures.PlayerLabels.Clear();
+        if(actors.Any(a=>a.Actor.Kind is "class_pet" or "companion")){
+            if(Plates?.Visible("")!=false)creatures.PlayerLabels.Add(PlayerPlateBounds(Nameplate,player,""));
+            foreach(var (peer,foot) in actors)
+                if(peer.Kind=="player")creatures.PlayerLabels.Add(PlayerPlateBounds(peer.Name,foot,peer.Id));
+        }
         var sorted=actors.Select(a=>(Actor:(WorldActor?)a.Actor, a.Point)).Append((Actor:(WorldActor?)null,Point:player)).OrderBy(a=>a.Point.Y);
         foreach(var a in sorted)
         {
@@ -378,9 +385,8 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
             bool creatureDrawn=DrawActorVisual(dc,a.Actor,q);
             if(ghost)dc.Pop();
             if(a.Actor?.Kind=="player"){
-                var label=string.IsNullOrWhiteSpace(a.Actor.GuildTag)?a.Actor.Name:a.Actor.Name+" ["+a.Actor.GuildTag+"]";
-                NameplateText(dc,(a.Actor.Ghost?"◈ ":"")+label,q.X,q.Y-144*.82+54,a.Actor.Id);
-                if(a.Actor.InCombat)Text(dc,"In combat",q.X,q.Y-144*.82+32,10,Brushes.Orange);
+                NameplateText(dc,(a.Actor.Ghost?"◈ ":"")+a.Actor.Name,q.X,q.Y-144*.82+54,a.Actor.Id);
+                if(a.Actor.InCombat)Text(dc,"In combat",q.X,q.Y-144*.82+32-PlateExtra(a.Actor.Id),10,Brushes.Orange);
             }
             else if(a.Actor?.Kind=="assistant"){
                 var placement=assistantTracks[a.Actor.Id].Placement;
@@ -567,31 +573,57 @@ internal sealed partial class WorldMap : FrameworkElement, IDisposable
         dc.DrawImage(icon,new Rect(foot.X-14,foot.Y-110,28,28));if(state=="quest_active")dc.Pop();
     }
     FormattedText PlayerLabel(string name)=>new FormattedText(name,CultureInfo.CurrentCulture,FlowDirection.LeftToRight,new Typeface("Roboto, Arial"),10,Brushes.White,VisualTreeHelper.GetDpi(this).PixelsPerDip){MaxTextWidth=146,MaxLineCount=1,Trimming=TextTrimming.CharacterEllipsis};
-    internal Rect PlayerPlateBounds(string name,Point foot){
-        double width=PlayerLabel(name).Width+14;
-        return new Rect(foot.X-width/2,foot.Y-144*.82+54,width,22);
+    internal double PlateExtra(string id)=>Plates?.Visible(id)!=false && Plates?.Get(id).Title.Length>0?12:0;
+    internal Rect PlayerPlateBounds(string name,Point foot,string id){
+        var details=Plates?.Get(id)??PlateInfo.Empty;
+        var width=Math.Max(PlayerLabel(details.Caption(name)).Width,TitleLine(details.Title)?.Width??0)+14;
+        double lift=details.Title.Length>0?12:0;
+        return new Rect(foot.X-width/2,foot.Y-144*.82+54-lift,width,22+lift);
     }
-    internal void NameplateText(DrawingContext dc,string name,double x,double y,string? player=null)
+    FormattedText? TitleLine(string title){
+        if(title.Length==0)return null;
+        var line=PlayerLabel(title);
+        line.SetFontSize(9.25);
+        line.SetForegroundBrush(new SolidColorBrush(Color.FromRgb(232,205,145)));
+        return line;
+    }
+    internal void NameplateText(DrawingContext dc,string name,double x,double y,string? player=null,bool below=false)
     {
         if(string.IsNullOrWhiteSpace(name))return;
-        var f=PlayerLabel(name);
-        var r=new Rect(x-f.Width/2-7,y,f.Width+14,22);
+        if(Plates?.Visible(player)==false){
+            if(SpeakerFor?.Invoke("") is {} voice)DrawVoiceIcon(dc,new Point(x,y+11),voice);
+            return;
+        }
+        var details=Plates?.Get(player)??PlateInfo.Empty;
+        var caption=details.Caption(name);
+        var f=PlayerLabel(caption);
+        if(caption.Length>name.Length)f.SetForegroundBrush(new SolidColorBrush(Color.FromRgb(255,207,100)),name.Length,caption.Length-name.Length);
+        var title=TitleLine(details.Title);
+        var width=Math.Max(f.Width,title?.Width??0);
+        double extra=title==null?0:12;
+        if(!below)y-=extra;
+        var r=new Rect(x-width/2-7,y,width+14,22+extra);
         dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(205,24,35,29)),new Pen(new SolidColorBrush(Color.FromArgb(210,188,216,176)),1),r,9,9);
-        dc.DrawText(f,new Point(x-f.Width/2,y+(22-f.Height)/2));
-        if(player!=null&&SpeakerFor?.Invoke(player) is {} speaker)DrawVoiceIcon(dc,new Point(r.Right+14,y+11),speaker);
+        dc.DrawText(f,new Point(x-f.Width/2,y+(22-f.Height)/2-(title==null?0:1)));
+        if(title!=null)dc.DrawText(title,new Point(x-title.Width/2,y+23-title.Height/2));
+        if(player!=null&&SpeakerFor?.Invoke(player) is {} speaker)DrawVoiceIcon(dc,new Point(r.Right+14,y+r.Height/2),speaker);
     }
     static readonly Geometry SpeakerCone=Geometry.Parse("M6,11.5 L9.5,11.5 14,7.8 14,20.2 9.5,16.5 6,16.5 Z");
     static readonly Geometry SpeakerWaves=Geometry.Parse("M17.36,10.93 A4.25,4.5 0 0 1 17.36,17.07 M19.73,8.34 A7.75,8 0 0 1 19.73,19.66");
     internal static void DrawVoiceIcon(DrawingContext dc,Point center,Speaker state){
         if(state==Speaker.Hidden)return;
         bool waves=state==Speaker.Talking;
-        var ink=new SolidColorBrush(waves?Color.FromRgb(89,255,171):Color.FromRgb(255,204,95));
+        var ink=new SolidColorBrush(state switch{
+            Speaker.Muted=>Color.FromRgb(255,109,109),Speaker.Deafened=>Color.FromRgb(170,180,190),
+            Speaker.Talking=>Color.FromRgb(89,255,171),_=>Color.FromRgb(255,204,95)});
         dc.PushTransform(new TranslateTransform(center.X-11,center.Y-11));
         dc.PushTransform(new ScaleTransform(22d/28,22d/28));
         dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(10,23,30)),null,new Point(14,14),13.7,13.7);
         dc.DrawEllipse(null,new Pen(ink,1.8),new Point(14,14),11.9,11.9);
         if(!waves)dc.PushTransform(new TranslateTransform(3.8,0));
         dc.DrawGeometry(waves?Brushes.White:ink,null,SpeakerCone);
+        if(state is Speaker.Muted or Speaker.Deafened)dc.DrawLine(new Pen(ink,2),new Point(3.5,21),new Point(17,7));
+        if(waves&&Environment.TickCount64/250%2==0)ink=new SolidColorBrush(Color.FromArgb(155,89,255,171));
         if(waves)dc.DrawGeometry(null,new Pen(ink,2){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round},SpeakerWaves);
         else dc.Pop();
         dc.Pop();dc.Pop();

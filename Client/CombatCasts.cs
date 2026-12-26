@@ -96,7 +96,7 @@ internal sealed partial class CombatView
     }
 
     FrameworkElement CastBar(Func<CastInfo?> current,bool header,List<Action> changes){
-        var grid=new Grid{Background=new SolidColorBrush(Color.FromRgb(12,20,26))};
+        var grid=new Grid{Background=WebsiteTheme.Fill(Color.FromRgb(12,20,26))};
         var row=new DockPanel{Margin=new Thickness(2,0,3,2)};
         var icon=new Image{Width=header?15:13,Height=header?15:13,Stretch=Stretch.UniformToFill,Margin=new Thickness(0,0,3,0)};
         TextBlock Line()=>new(){FontSize=header?11:9,Foreground=Brushes.White,FontWeight=FontWeights.Bold,TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center};

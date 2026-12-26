@@ -65,6 +65,8 @@ public sealed partial class MainWindow
             ComboBox Picker(string role,string[] items,int position){
                 var box=new ComboBox{Tag="ui."+role,ItemsSource=items,SelectedIndex=position,VerticalContentAlignment=VerticalAlignment.Center,
                     Background=UiCatalog.Brush(null,"","#E0E8ED"),Foreground=Brushes.Black,MaxDropDownHeight=360};
+                ScrollViewer.SetVerticalScrollBarVisibility(box,ScrollBarVisibility.Hidden);
+                ScrollViewer.SetHorizontalScrollBarVisibility(box,ScrollBarVisibility.Hidden);
                 ui.Controls["ui."+role]=box;
                 return box;
             }

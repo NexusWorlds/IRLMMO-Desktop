@@ -9,7 +9,7 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        if(e.Args.Length>0&&e.Args[0]=="--discord-callback"){if(e.Args.Length==2)await DiscordAuthorization.Forward(e.Args[1]);Shutdown(0);return;}
+        if(e.Args.Length>0&&e.Args[0]=="--discord-callback"){Shutdown(0);return;} // Ignore old protocol launches.
         if (e.Args.Contains("--credential-vault-test"))
         {
             try { SelfTest.TestCredentialVault(); File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "credential-vault-test.txt"), "Windows Credential Manager write/read/delete passed."); Shutdown(0); }

@@ -258,7 +258,7 @@ internal sealed partial class IndoorView
                     WorldMap.PaintSpeech(dc,patrol.Line,foot,plateTop-12,Environment.TickCount64,patrol.SpokeAt,patrol.SpokeAt+5000,
                         VisualTreeHelper.GetDpi(this).PixelsPerDip,camera.Width,camera.Height);
                 dc.PushTransform(IndoorScene.LabelTransform(IndoorScene.DungeonZoom,foot.X,plateTop+22));
-                labels.NameplateText(dc,n.Str("name"),foot.X,plateTop,id);
+                labels.NameplateText(dc,n.Str("name"),foot.X,plateTop);
                 dc.Pop();
                 labels.DrawQuestIndicator(dc,DungeonQuestIndicator(n.Str("contentId")),new Point(foot.X,plateTop+80));
             }
@@ -320,7 +320,7 @@ internal sealed partial class IndoorView
             }
             double top=namesBelow.Contains(g.Id)?q.Y+5:q.Y-144*.82+54;
             if(zoom!=1)dc.PushTransform(IndoorScene.LabelTransform(zoom,q.X,top>q.Y?top:top+22));
-            labels.NameplateText(dc,g.Name,q.X,top,g.Id);
+            labels.NameplateText(dc,g.Name,q.X,top,g.Id,namesBelow.Contains(g.Id));
             if(zoom!=1)dc.Pop();
             labels.DrawBubble(dc,g.Id,q,top);
         }

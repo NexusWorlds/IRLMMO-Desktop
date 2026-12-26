@@ -73,13 +73,13 @@ public sealed partial class MainWindow
                 var row=new DockPanel{Margin=new Thickness(0,14,0,0)};
                 row.Children.Add(new Image{Width=48,Height=48,Source=host.catalog.Art(buff.Icon)});
                 var check=new CheckBox{Tag=buff.Id,IsChecked=buff.Enabled,VerticalAlignment=VerticalAlignment.Center,
-                    VerticalContentAlignment=VerticalAlignment.Center,Background=UiCatalog.Brush(null,"","#FFE4A4"),
+                    VerticalContentAlignment=VerticalAlignment.Center,
                     Margin=new Thickness(8,0,0,0),Content=new TextBlock{Text=buff.Label,FontWeight=FontWeights.Bold,
                         Foreground=Brushes.White,FontSize=16,TextWrapping=TextWrapping.Wrap}};
                 check.Click+=(_,_)=>{if(pass==version)Load(buff,check.IsChecked==true);};
                 row.Children.Add(check);column.Children.Add(row);Message(buff.Description);
             }
-            ui.Controls["ui.custom"]=new ScrollViewer{Content=column,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+            ui.Controls["ui.custom"]=new ScrollViewer{Content=column,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden,
                 HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
             // Keep editor margins, button alignment and spacing, collapsing the unused message.
             JsonNode Part(string role)=>frame.Rows("children").Single(p=>p.Str("binding")=="ui."+role);

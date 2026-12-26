@@ -56,7 +56,7 @@ internal sealed partial class CombatView
         var close=catalog.Node(file,"abilityInfoActions")!.Rows("children").First(n=>n.Str("binding")=="skill.back").DeepClone();
         close["wp"]=100;close["w"]=0;close["x"]=0;
         ui.Collections["abilityInfoActions"]=()=>[close];ui.Actions["skill.back"]=CloseInspection;
-        var surface=new Canvas{Background=new SolidColorBrush(Color.FromArgb(176,0,0,0))};
+        var surface=new Canvas{Background=WebsiteTheme.Fill(Color.FromArgb(176,0,0,0))};
         SharedUi.Put(surface,ui.Render("abilityInfo",box.Width,box.Height),box);
         inspection=surface;SharedUi.Put(this,surface,new Rect(0,0,W,H));Panel.SetZIndex(surface,150);
     }
@@ -137,13 +137,13 @@ internal sealed partial class CombatView
                     var tile=new Grid{Width=size,Height=size};System.Windows.Automation.AutomationProperties.SetName(tile,def.Str("shortLabel",def.Str("displayName",EquipmentRequirements.Humanize(e.Id))));
                     var source=e.Id=="consumable_fortitude_elixir"&&e.Power>=8?catalog.Art("icon_inventory_major_fortitude_elixir"):
                         e.Id=="consumable_offensive_elixir"&&e.Power>=4?catalog.Art("icon_inventory_major_prowess_elixir"):catalog.EffectGraphic(e.Id);
-                    tile.Children.Add(new Border{Background=new SolidColorBrush(Color.FromArgb(218,12,18,21)),CornerRadius=new CornerRadius(size/2),BorderThickness=new Thickness(1),
+                    tile.Children.Add(new Border{Background=WebsiteTheme.Fill(Color.FromArgb(218,12,18,21)),CornerRadius=new CornerRadius(size/2),BorderThickness=new Thickness(1),
                         BorderBrush=new SolidColorBrush(Good(e.Id)?Color.FromRgb(91,219,165):Color.FromRgb(255,133,103))});
                     tile.Children.Add(new Image{Source=source,Width=Math.Min(size,24),Height=Math.Min(size,24),Opacity=.96,Stretch=Stretch.UniformToFill});
                     TextBlock Badge(bool stack){
                         var text=new TextBlock{FontSize=stack?7:6,FontWeight=FontWeights.Bold,Foreground=Brushes.White,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
                         bool split=size<26&&e.Stacks>1&&e.End!=DateTimeOffset.MaxValue;
-                        tile.Children.Add(new Border{Background=new SolidColorBrush(Color.FromArgb(235,10,14,17)),Height=split?10:stack?13:11,MinWidth=stack?(split?10:13):0,Padding=new Thickness(2,0,2,0),Child=text,
+                        tile.Children.Add(new Border{Background=WebsiteTheme.Fill(Color.FromArgb(235,10,14,17)),Height=split?10:stack?13:11,MinWidth=stack?(split?10:13):0,Padding=new Thickness(2,0,2,0),Child=text,
                             HorizontalAlignment=stack?HorizontalAlignment.Right:HorizontalAlignment.Left,VerticalAlignment=split&&stack?VerticalAlignment.Top:VerticalAlignment.Bottom,CornerRadius=new CornerRadius(stack?7:4)});
                         return text;
                     }

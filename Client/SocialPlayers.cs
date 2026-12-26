@@ -14,25 +14,62 @@ public sealed partial class MainWindow
     void StartTell(TellAddress address){
         ClosePanel("Social");ClosePanel("Guild");chat?.Tell(address);
     }
-    void RenderFindPlayer(bool guild=false,bool byCode=false){
+    void RenderFindPlayer(bool guild=false,bool byCode=false,bool discordSearch=false){
+        if(discordSearch&&(!DiscordReady||Guest)){ShowDiscordFriends();return;}
         string name=guild?"Guild":"Social",prefix=guild?"guild.":"social.";
-        if(guild)guildScene="Find player";else socialScene="Find player";
+        if(guild)guildScene="Find player";else socialScene=discordSearch?"Discord search":"Find player";
         string doc=PanelDocument(name);
-        var ui=guild?GuildUi("Find player","Invite a player"):SocialUi("Find player","Add friend");
+        var ui=guild?GuildUi("Find player","Invite a player"):discordSearch?SocialUi("Find player","Discord friends","Use a Discord username"):SocialUi("Find player","Add friend");
         ui.Selected.Add(prefix+(byCode?"codeMode":"nameMode"));
-        Action back=()=>{if(guild)RenderGuild("Guild management");else RenderSocial("Friends");};
-        ui.Values[prefix+"back"]="Back";ui.Actions[prefix+"back"]=back;
-        EnableAction(ui,prefix+"nameMode","Name",byCode,()=>RenderFindPlayer(guild));
-        EnableAction(ui,prefix+"codeMode","Social code",!byCode,()=>RenderFindPlayer(guild,true));
-        var input=new TextBox{MaxLength=byCode?8:64};ui.Controls[prefix+"query"]=input;ui.Values[prefix+"query"]=byCode?"Social code":"Character name";
+        Action back=()=>{if(discordSearch)ShowDiscordFriends();else if(guild)RenderGuild("Guild management");else RenderSocial("Friends");};
+        ui.Values[prefix+"back"]=discordSearch?"Back to Discord":"Back";ui.Actions[prefix+"back"]=back;
+        EnableAction(ui,prefix+"nameMode",discordSearch?"Find friend":"Name",byCode,()=>RenderFindPlayer(guild,false,discordSearch));
+        EnableAction(ui,prefix+"codeMode",discordSearch?"Add friend":"Social code",!byCode,()=>RenderFindPlayer(guild,true,discordSearch));
+        var input=new TextBox{MaxLength=byCode&&!discordSearch?8:64};ui.Controls[prefix+"query"]=input;ui.Values[prefix+"query"]=discordSearch?(byCode?"Discord username":"Name or username"):byCode?"Social code":"Character name";
         var help=SharedUi.Text(catalog.Node(doc,"searchHelpBody")!,byCode?"Enter the eight-character social code.":"Enter at least two letters, then choose a player.");
         help.ToolTip=null;ui.Controls[prefix+"searchHelp"]=help;
         string? selected=null;
-        var results=new StackPanel();ui.Factories["match0"]=(_,_)=>new ScrollViewer{Content=results,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        var results=new StackPanel();ui.Factories["match0"]=(_,_)=>new ScrollViewer{Content=results,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden};
         var original=catalog.Node(doc,"findPlayer")!.Rows("children").Where(c=>!c.Str("id").StartsWith("match")||c.Str("id")=="match0").ToArray();
         ui.Collections["findPlayer"]=()=>original;ui.Heights["match0"]=220;
         if(byCode)ui.Hidden.Add("match0");ui.Hidden.Add("change");
         var send=new Button{Content=guild?"Send invitation":"Send friend request",IsEnabled=false};ui.Controls[prefix+"send"]=send;
+        void Match(string title,Action select){
+            var button=new Button{Content=title,Height=44};
+            SharedUi.StyleButton(button,catalog.Node(doc,"match0")!);
+            button.Click+=(_,_)=>select();results.Children.Add(button);
+        }
+        // Discord search stays local and returns before registering game search and tell handlers.
+        if(discordSearch){
+            bool add=byCode;
+            ui.Hidden.Add("tellCode");send.Content="Send Discord friend request";
+            if(!add)ui.Hidden.Add("send");
+            void Update(){
+                var username=DiscordUsername(input.Text);
+                if(add){
+                    var taken=username!=null&&discordPeers.Any(p=>p.Handle.Equals(username,StringComparison.OrdinalIgnoreCase));
+                    help.Text=taken?"Already on your list.":"Enter the exact username, not their display name.";
+                    send.IsEnabled=username!=null&&!taken;
+                    return;
+                }
+                results.Children.Clear();
+                var q=input.Text.Trim().TrimStart('@');
+                foreach(var p in discordPeers.Where(p=>p.Name.Contains(q,StringComparison.OrdinalIgnoreCase)||p.Handle.Contains(q,StringComparison.OrdinalIgnoreCase)).Take(10)){
+                    string title=SafeName(p.Name[..Math.Min(16,p.Name.Length)])+"  ·  @"+p.Handle[..Math.Min(18,p.Handle.Length)];
+                    Match(title,()=>{pickedDiscord=p.Id;ShowDiscordFriends();});
+                }
+                help.Text=results.Children.Count==0?"No match. Use Add friend to send a request.":"Select a friend, or narrow your search.";
+            }
+            send.Click+=(_,_)=>{
+                var username=DiscordUsername(input.Text);
+                if(username==null||!add||!DiscordReady||Guest||DiscordWorking||discordPeers.Any(p=>p.Handle.Equals(username,StringComparison.OrdinalIgnoreCase)))return;
+                if(preview||socialClient==null)return;
+                ShowDiscordFriends();socialClient.AddFriend(username);
+                WaitDiscord(ok=>DiscordFeedback(ok?"Friend request sent to @"+username+".":"Couldn’t send request. Check the username and privacy settings."));
+            };
+            input.TextChanged+=(_,_)=>Update();
+            ShowSharedPanel(name,ui);Update();input.Focus();return;
+        }
         var tell=new Button{Content="Send Tell",IsEnabled=false};if(!guild&&byCode)ui.Controls["social.tellCode"]=tell;else ui.Hidden.Add("tellCode");
         tell.Click+=(_,_)=>StartTell(new(input.Text.Trim(),Code:input.Text.Trim()));
         send.Click+=(_,_)=>{
@@ -60,9 +97,7 @@ public sealed partial class MainWindow
                 help.Text=matches.Length==0?"No matches. Try a social code.":"Choose a player from the results.";
                 foreach(var m in matches){
                     string title=SafeName(m.Str("displayName"))+(m.Str("codeSuffix") is {Length:>0} suffix?"  #"+suffix:"");
-                    var b=new Button{Content=title,Height=44};SharedUi.StyleButton(b,catalog.Node(doc,"match0")!);
-                    b.Click+=(_,_)=>{if(rev!=searchRevision)return;selected=m.Str("characterId");help.Text="Selected  "+title;send.IsEnabled=true;};
-                    results.Children.Add(b);
+                    Match(title,()=>{if(rev!=searchRevision)return;selected=m.Str("characterId");help.Text="Selected  "+title;send.IsEnabled=true;});
                 }
             }catch(OperationCanceledException){}catch(Exception ex){if(rev==searchRevision)help.Text=ex.Message;}
         };

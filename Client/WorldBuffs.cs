@@ -114,7 +114,7 @@ public sealed partial class MainWindow
                 line.Children.Add(new TextBlock{Text=e.Text,FontSize=12,FontWeight=FontWeights.Bold,Foreground=Brushes.White,
                     TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=34,
                     Margin=new Thickness(7,0,0,0),VerticalAlignment=VerticalAlignment.Center});
-                var row=new Border{Background=UiCatalog.Brush(null,"","#E0111816"),BorderBrush=UiCatalog.Brush(null,"","#C49D43"),
+                var row=new Border{Background=UiCatalog.Brush(null,"fill","#E0101D30"),BorderBrush=UiCatalog.Brush(null,"","#C49D43"),
                     BorderThickness=new Thickness(1),Padding=new Thickness(4,2,7,2),CornerRadius=new CornerRadius(7),
                     Margin=new Thickness(0,stack.Children.Count>0?3:0,0,0),HorizontalAlignment=HorizontalAlignment.Left,Child=line};
                 AutomationProperties.SetName(row,e.Description+(badge==""?"":", "+badge+" remaining"));

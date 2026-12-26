@@ -139,8 +139,14 @@ internal sealed class UiCatalog
     }
     public static Brush Brush(JsonNode? node, string property, string fallback)
     {
-        try { return new SolidColorBrush((Color)ColorConverter.ConvertFromString(node.Str(property, fallback))); }
-        catch (Exception) { return new SolidColorBrush((Color)ColorConverter.ConvertFromString(fallback)); }
+        Color color;
+        try { color = (Color)ColorConverter.ConvertFromString(node.Str(property, fallback)); }
+        catch { color = (Color)ColorConverter.ConvertFromString(fallback); }
+        return property switch {
+            "fill" => WebsiteTheme.Fill(color),
+            "stroke" => WebsiteTheme.Rim(color),
+            _ => new SolidColorBrush(color)
+        };
     }
     public static Rect Bounds(JsonNode? node, double width, double height, double fallbackW = 200, double fallbackH = 100)
     {

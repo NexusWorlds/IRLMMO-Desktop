@@ -1,95 +1,137 @@
-using System.Diagnostics;
-using System.IO;
-using System.IO.Pipes;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
-using Microsoft.Win32;
+using static IRLMMO.Desktop.DiscordNative;
+using NativeText = IRLMMO.Desktop.DiscordNative.Buffer;
 
 namespace IRLMMO.Desktop;
 
-// Reuse the redirect URI registered for the game. Only handle a callback while
-// the player has an outstanding request. Never replace another protocol owner.
-internal sealed class DiscordAuthorization(bool voice)
+// The desktop SDK owns the overlay/browser, loopback listener and OAuth state comparison.
+// The verifier never leaves the game until the authenticated GameServer exchange.
+internal sealed partial class DiscordAuthorization(bool voice)
 {
-    internal const string Scheme="discord-1578606018185924701";
-    internal const string Redirect=Scheme+":/authorize/callback";
-    private const string Key=@"Software\Classes\"+Scheme;
+    internal const string Waiting="Approve in Discord or your browser. Return here when done.";
+    internal const string Checking="Approval received. Checking your Discord account…";
+    internal const string Expired="No reply from Discord. Close the old tab and try again.";
+    internal const string Redirect="http://127.0.0.1/callback";
     private static string RandomValue()=>Base64(RandomNumberGenerator.GetBytes(32));
     static string Base64(byte[] data)=>Convert.ToBase64String(data).TrimEnd('=').Replace('+','-').Replace('/','_');
-    private readonly string verifier=RandomValue();
-    internal readonly string State=RandomValue();
-    private readonly long started=Environment.TickCount64;
-    private bool used;
-    internal string Url=>"https://discord.com/oauth2/authorize?client_id="+DiscordNative.AppId+
-        "&response_type=code&scope=openid%20sdk.social_layer"+(voice?"":"_presence")+
-        "&redirect_uri="+Uri.EscapeDataString(Redirect)+"&state="+State+"&code_challenge_method=S256&code_challenge="+Base64(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
-    private static Dictionary<string,string>? Parse(string uri){
-        if(uri.Length>4096||!uri.StartsWith(Redirect+"?",StringComparison.Ordinal)||uri.Contains('#'))return null;
-        Dictionary<string,string> result=new();
-        foreach(var part in uri[(Redirect.Length+1)..].Split('&')){
-            var pair=part.Split('=',2);
-            if(pair.Length!=2||pair[0].Length==0||!result.TryAdd(Uri.UnescapeDataString(pair[0]),Uri.UnescapeDataString(pair[1])))return null;
-        }
-        return result;
+    readonly string verifier=RandomValue(),state=RandomValue();
+    string Challenge=>Base64(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+    string Scopes=>voice?"openid sdk.social_layer":"openid sdk.social_layer_presence";
+    static readonly AuthorizationCallback callback=Returned;
+    static DiscordAuthorization? pending;
+    static int sequence;
+    readonly nint attempt=Interlocked.Increment(ref sequence);
+    readonly TaskCompletionSource<JsonObject> reply=new(TaskCreationOptions.RunContinuationsAsynchronously);
+    readonly long started=Environment.TickCount64;
+
+    internal static bool DesktopRedirect(string? value){
+        if(value==Redirect)return true;
+        const string prefix="http://127.0.0.1:",suffix="/callback";
+        if(value==null||value.Length<=prefix.Length+suffix.Length||!value.StartsWith(prefix,StringComparison.Ordinal)||
+           !value.EndsWith(suffix,StringComparison.Ordinal))return false;
+        var port=value[prefix.Length..^suffix.Length];
+        return port.Length<=5&&port[0]!='0'&&port.All(char.IsAsciiDigit)&&ushort.TryParse(port,out _);
     }
-    internal JsonObject? Accept(string uri){
-        var p=Parse(uri);
-        if(p==null||used||p.GetValueOrDefault("state")!=State||p.GetValueOrDefault("iss","https://discord.com")!="https://discord.com"||
-            p.ContainsKey("error")==p.ContainsKey("code")||Environment.TickCount64-started>300000)return null;
-        if(p.ContainsKey("error")){used=true;throw new InvalidOperationException("Discord authorization cancelled.");}
-        var code=p["code"];if(string.IsNullOrWhiteSpace(code)||code.Any(char.IsControl))return null;
-        used=true;return new(){["code"]=code,["codeVerifier"]=verifier,["redirectUri"]=Redirect};
+    static void Text(string value,Action<NativeText> use){
+        var text=new NativeText{Data=Marshal.StringToCoTaskMemUTF8(value),Size=(nuint)Encoding.UTF8.GetByteCount(value)};
+        try{use(text);}finally{Marshal.FreeCoTaskMem(text.Data);}
     }
-    internal static async Task Forward(string uri){
+    static string Read(NativeText value){
+        if(value.Data==0)return "";
+        try{return value.Size>4096?"":Marshal.PtrToStringUTF8(value.Data,(int)value.Size)??"";}
+        finally{Discord_Free(value.Data);}
+    }
+
+    // Exercise the real SDK arguments in offline tests without opening an authorization session.
+    void Arguments(Action<nint> use){
+        nint args=0,proof=0;
         try{
-            var state=Parse(uri)?.GetValueOrDefault("state");
-            if(state==null||state.Length!=43||state.Any(c=>!char.IsAsciiLetterOrDigit(c)&&c!='-'&&c!='_'))return;
-            using var pipe=new NamedPipeClientStream(".","IRLMMO-Discord-"+state,PipeDirection.Out,PipeOptions.Asynchronous|PipeOptions.CurrentUserOnly);
-            await pipe.ConnectAsync(2000);
-            await pipe.WriteAsync(Encoding.UTF8.GetBytes(uri));
-        }catch{ /* An unsolicited or expired callback has no receiver. */ }
+            Discord_AuthorizationArgs_Init(ref args);
+            Discord_AuthorizationArgs_SetClientId(ref args,AppId);
+            Text(Scopes,t=>Discord_AuthorizationArgs_SetScopes(ref args,t));
+            Text(state,t=>Discord_AuthorizationArgs_SetState(ref args,ref t));
+            Discord_AuthorizationCodeChallenge_Init(ref proof);
+            Discord_AuthorizationCodeChallenge_SetMethod(ref proof,0); // S256
+            Text(Challenge,t=>Discord_AuthorizationCodeChallenge_SetChallenge(ref proof,t));
+            Discord_AuthorizationArgs_SetCodeChallenge(ref args,ref proof);
+            use(args);
+        }finally{
+            if(proof!=0)Discord_AuthorizationCodeChallenge_Drop(ref proof);
+            if(args!=0)Discord_AuthorizationArgs_Drop(ref args);
+        }
+    }
+    internal bool CheckArguments(){
+        bool ok=false;
+        Arguments(args=>{
+            Discord_AuthorizationArgs_Scopes(ref args,out var scope);
+            if(Read(scope)!=Scopes||Discord_AuthorizationArgs_ClientId(ref args)!=AppId||
+               Discord_AuthorizationArgs_State(ref args,out var saved)==0||Read(saved)!=state||state.Length!=43||
+               Discord_AuthorizationArgs_CodeChallenge(ref args,out var proof)==0)return;
+            try{
+                Discord_AuthorizationCodeChallenge_Challenge(ref proof,out var value);
+                ok=Read(value)==Challenge&&Discord_AuthorizationCodeChallenge_Method(ref proof)==0;
+            }finally{Discord_AuthorizationCodeChallenge_Drop(ref proof);}
+        });
+        return ok;
+    }
+
+    static void Returned(nint result,NativeText code,NativeText uri,nint tag){
+        try{
+            string value=Read(code),redirect=Read(uri);
+            bool success=result!=0&&Discord_ClientResult_Successful(result)!=0;
+            int error=result==0?-1:Discord_ClientResult_Type(result);
+            pending?.Complete(tag,success,error,value,redirect);
+        }finally{if(result!=0)Discord_ClientResult_Drop(result);}
+    }
+    void Complete(nint tag,bool success,int error,string code,string redirect){
+        if(tag!=attempt||reply.Task.IsCompleted)return;
+        if(Environment.TickCount64-started>=300000)reply.TrySetException(new InvalidOperationException(Expired));
+        else if(!success)reply.TrySetException(new InvalidOperationException(error==7?"Discord authorization cancelled.":
+            $"Discord did not approve sign-in (SDK {error}). Try again."));
+        else if(!DesktopRedirect(redirect)||code.Length is 0 or >2048||code.Any(c=>char.IsControl(c)||char.IsWhiteSpace(c)))
+            reply.TrySetException(new InvalidOperationException("Unexpected Discord reply. Start a new sign-in."));
+        else reply.TrySetResult(new JsonObject{["code"]=code,["codeVerifier"]=verifier,["redirectUri"]=redirect});
+    }
+    internal bool CheckReturn(){
+        const string local="http://127.0.0.1:54321/callback";
+        Complete(attempt+1,true,0,"stale",local);
+        if(reply.Task.IsCompleted)return false;
+        Complete(attempt,true,0,"fixture",local);
+        Complete(attempt,true,0,"replay",Redirect);
+        if(!reply.Task.IsCompletedSuccessfully)return false;
+        var result=reply.Task.Result;
+        return result.Str("code")=="fixture"&&result.Str("codeVerifier")==verifier&&verifier.Length==43&&
+            result.Str("redirectUri")==local&&result.Count==3;
     }
     internal async Task<JsonObject> Run(CancellationToken token){
-        var exe=Environment.ProcessPath;
-        if(!string.Equals(Path.GetFileName(exe),"IRLMMO.Desktop.exe",StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Start the desktop launcher before linking Discord.");
-        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);timeout.CancelAfter(TimeSpan.FromMinutes(5));
-        var ct=timeout.Token;var marker=Guid.NewGuid().ToString();
-        using var pipe=new NamedPipeServerStream("IRLMMO-Discord-"+State,PipeDirection.In,1,PipeTransmissionMode.Byte,PipeOptions.Asynchronous|PipeOptions.CurrentUserOnly);
-        const string command=@"shell\open\command";
-        string launch=$"\"{exe}\" --discord-callback \"%1\"";
-        using(var existing=Registry.ClassesRoot.OpenSubKey(Scheme)){
-            if(existing!=null)throw new InvalidOperationException("Another app is registered to handle this game's Discord sign-in.");
-        }
+        token.ThrowIfCancellationRequested();
+        if(pending!=null)throw new InvalidOperationException("Finish the current Discord request first.");
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromMinutes(5));
+        nint client=0;
+        pending=this;
         try{
-            using(var registration=Registry.CurrentUser.CreateSubKey(Key,true,RegistryOptions.Volatile)){
-                registration.SetValue("","URL:IRLMMO Discord authorization");registration.SetValue("URL Protocol","");registration.SetValue("Attempt",marker);
-                using var cmd=registration.CreateSubKey(command,true,RegistryOptions.Volatile);cmd.SetValue("",launch);
+            Discord_Client_Init(ref client);
+            if(client==0)throw new InvalidOperationException("Could not start Discord sign-in.");
+            Discord_Client_SetApplicationId(ref client,AppId);
+            Arguments(args=>Discord_Client_Authorize(ref client,ref args,callback,0,attempt));
+            // The game may have no active social client yet and can be behind a browser.
+            while(!reply.Task.IsCompleted){
+                await Task.Delay(50,timeout.Token);
+                Discord_RunCallbacks();
             }
-            Process.Start(new ProcessStartInfo(Url){UseShellExecute=true})?.Dispose();
-            while(true){
-                await pipe.WaitForConnectionAsync(ct);
-                var data=new byte[4097];int size=0;
-                while(size<data.Length){
-                    int read=await pipe.ReadAsync(data.AsMemory(size),ct);if(read==0)break;size+=read;
-                }
-                pipe.Disconnect();
-                if(size<=4096&&Accept(Encoding.UTF8.GetString(data,0,size)) is {} grant)return grant;
-            }
+            timeout.Token.ThrowIfCancellationRequested();
+            return await reply.Task;
+        }catch(OperationCanceledException) when(!token.IsCancellationRequested){
+            throw new InvalidOperationException(Expired);
         }finally{
-            // Only remove our own transient registration and its empty parent keys.
-            using var root=Registry.CurrentUser.OpenSubKey(Key,true);
-            if(root?.GetValue("Attempt") as string==marker){
-                using(var action=root.OpenSubKey(command,true)){
-                    if(action?.GetValue("") as string==launch)action.DeleteValue("",false);
-                }
-                foreach(string path in new[]{command,@"shell\open","shell"}){
-                    using var entry=root.OpenSubKey(path);
-                    if(entry is {ValueCount:0,SubKeyCount:0})root.DeleteSubKey(path,false);
-                }
-                foreach(string name in new[]{"Attempt","URL Protocol",""})root.DeleteValue(name,false);
-                if(root.SubKeyCount==0&&root.ValueCount==0)Registry.CurrentUser.DeleteSubKey(Key,false);
+            pending=null;
+            if(client!=0){
+                if(!reply.Task.IsCompleted)Discord_Client_AbortAuthorize(ref client);
+                Discord_Client_Drop(ref client);
             }
         }
     }

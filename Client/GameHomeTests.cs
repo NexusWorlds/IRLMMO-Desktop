@@ -36,12 +36,21 @@ public sealed partial class MainWindow
             var texts=body.Children.OfType<TextBlock>().Select(t=>t.Text).ToArray();
             var releases=texts.Where(s=>s.StartsWith("Desktop 0.")).Select(s=>Version.Parse(s[8..])).ToArray();
             Check(releases[0]==UpdateCheck.Current && releases.Zip(releases.Skip(1)).All(p=>p.First>p.Second),"installed version first, no duplicates");
-            Check(Enumerable.Range(48,145).All(n=>releases.Contains(new Version(0,0,n))),"retained Windows release history");
+            Check(Enumerable.Range(48,UpdateCheck.Current.Build-47).All(n=>releases.Contains(new Version(0,0,n))),"retained Windows release history");
             var form=new WindowForm(catalog,"ui266");
             var installed=form.Part("status").Str("text");
             Check(texts[1]==installed&&texts.Count(t=>t==installed)==1&&
                 texts[2]==(WindowsPacks.Active is {} packs?$"Pack revision {packs.Revision}":"Bundled game packs"),"only installed release shows pack information");
             string Note(string version)=>texts[Array.IndexOf(texts,"Desktop "+version)+(version==UpdateCheck.Current.ToString()?3:1)];
+            Check(Note("0.0.202").Contains("volume")&&Note("0.0.202").Contains("Discord block"),"Discord voice update appears in patch history");
+            Check(Note("0.0.201").Contains("Server 799")&&Note("0.0.201").Contains("Ignore"),"Discord friends update appears in patch history");
+            Check(Note("0.0.200").Contains("Server 798")&&Note("0.0.200").Contains("guest"),"Discord quick setup appears in patch history");
+            Check(Note("0.0.199").Contains("Invite new player"),"Discord download appears in patch history");
+            Check(Note("0.0.198").Contains("Server 796"),"Discord permission review appears in patch notes");
+            Check(Note("0.0.197").Contains("Retry in browser"),"Discord approval retry appears in patch notes");
+            Check(Note("0.0.196").Contains("desktop SDK"),"Discord desktop sign-in repair appears in patch notes");
+            Check(Note("0.0.195").Contains("Ask to Join"),"Discord party update appears in patch notes");
+            Check(Note("0.0.194").Contains("Discord Social Experience")&&Note("0.0.193").Contains("Alt+Tab"),"both Discord releases appear in Game Home");
             Check(Note("0.0.191").Contains("wallet")&&Note("0.0.118").Contains("Wanted Board")&&Note("0.0.77").Contains("launcher"),"correct historical summaries");
             history.ScrollToEnd();history.UpdateLayout();
             Check(history.VerticalOffset>0&&texts[^2]=="Desktop 0.0.48","scroll to earliest note");

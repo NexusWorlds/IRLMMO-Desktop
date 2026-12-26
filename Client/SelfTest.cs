@@ -32,7 +32,15 @@ internal static class SelfTest
     public static async Task RunAsync()
     {
         var tests = new List<string>();
+        var panel = UiCatalog.Brush(null,"fill","#F8101D30") as System.Windows.Media.LinearGradientBrush;
+        Check(panel is { IsFrozen:true } && panel.GradientStops.Count==3 && panel.GradientStops[1].Color.ToString()=="#F81D2946" &&
+            panel.GradientStops[1].Offset==.32,"website panel uses blue highlight and preserves opacity");
+        Check(UiCatalog.Brush(null,"stroke","#50718B").ToString()=="#FFC9A360" &&
+            UiCatalog.Brush(null,"fill","#B4000000").ToString()=="#B4000000" &&
+            UiCatalog.Brush(null,"ink","#EDB253").ToString()=="#FFEDB253" &&
+            UiCatalog.Brush(null,"fill","#932F49").ToString()=="#FF932F49","gold trim preserves shades, text and warning fills");
         ClientData.Test(Check);
+        await DiscordAuthorization.CheckBrowser(Check);
         await SeasonTests.Run(Check);
         await IndoorPresenceTests.Run(Check);
         var decor=JsonNode.Parse(MediaArchive.Read("furniture/catalog.json")).Rows("entries").ToArray();
@@ -577,6 +585,27 @@ internal static class SelfTest
         for(int i=0;i<60;i++)move.Advance(0,1,1.0/60,speed);
         check(Math.Abs(move.Position.Distance(origin)-2.4/.180)<.01,"desktop keyboard movement matches Android's 2.4 m / 180 ms joystick cadence");
         check(Math.Abs(Movement.SpeedForZoom(19)*2-speed)<.00001&&Math.Abs(Movement.SpeedForZoom(20)*4-speed)<.00001,"movement halves in geographic distance per Android zoom level");
+        foreach(var (width,height) in new[]{(320,640),(360,720),(436,834)}){
+            var band=UiCatalog.Band(width,height);
+            Rect Box(string id,double w,double h)=>UiCatalog.Frame(catalog.Node("Character.editor.json",id)!,w,h,band)!.Value;
+            var frame=Box("sheetFrame",width,height);
+            var body=Box("sheetViewport",frame.Width,frame.Height);
+            var gear=Box("sheetGear",body.Width,body.Height);
+            var stage=Box("sheetStage",gear.Width,gear.Height);
+            var tiles=Enumerable.Range(0,14).Select(i=>Box("equipment"+i,stage.Width,stage.Height)).ToArray();
+            var hero=Box("sheetAvatar",stage.Width,stage.Height);var studio=Box("sheetBadge",stage.Width,stage.Height);
+            check(Box("sheetIdentity",body.Width,body.Height).Bottom+gear.Bottom+8<=body.Height &&
+                tiles.Select((slot,i)=>!slot.IntersectsWith(hero)&&!slot.IntersectsWith(studio)&&
+                    !tiles.Take(i).Any(slot.IntersectsWith)).All(x=>x),$"Character layout fits {width}x{height} with clear avatar, gear and studio targets");
+        }
+        var plates=new NameplateDirectory("preview",null,default);
+        check(plates.Get("").Caption("Reeman")=="Reeman [LK]" && plates.Get("").Title=="Silver Hunter","plate name, tag and earned title");
+        plates.Local(false);
+        check(!plates.Visible("") && plates.Visible("preview-visitor") && plates.Visible(null),"local name visibility never hides guests or NPCs");
+        plates.Options("showTitle",false).GetAwaiter().GetResult();
+        check(plates.Get("").Title==""&&plates.Get("").Tag=="LK","title and guild tag visibility are independent");
+        plates.Options("showTag",false).GetAwaiter().GetResult();
+        check(plates.Get("").Caption("Reeman")=="Reeman"&&plates.Get("preview-visitor").Tag=="AI","public toggles only apply to the wearer");
         using(var map=new WorldMap(catalog,true))
         {
             map.SetInputFacing(1);check(map.FacingRight,"right direction is available immediately without waiting for a Spine frame");

@@ -204,7 +204,7 @@ public sealed partial class MainWindow
         FrameworkElement Table(string key,JsonNode template,double w,double h,string scene){
             bool player=key=="players";
             var table=new StackPanel();
-            var scroll=new ScrollViewer{Content=table,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+            var scroll=new ScrollViewer{Content=table,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
             int i=0;
             var portraits=new List<(Grid frame,string json,double y)>();
             foreach(var entry in book.Rows(key)){
@@ -225,7 +225,7 @@ public sealed partial class MainWindow
                     portraits.Add((frame,entry.Str("portrait","{}"),(pos-1)*row.Num("h")));
                     return frame;
                 };
-                table.Children.Add(local.Build(row,w-SystemParameters.VerticalScrollBarWidth,row.Num("h")));
+                table.Children.Add(local.Build(row,w,row.Num("h")));
             }
             if(i==0)table.Children.Add(new TextBlock{Text=player?"Be the first to contribute!":"No guild contributions yet",TextAlignment=TextAlignment.Center,Margin=new Thickness(0,22,0,0),Foreground=Brushes.Gold});
             void Faces(){

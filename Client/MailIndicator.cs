@@ -31,7 +31,7 @@ public sealed partial class MainWindow
         var design=catalog.Node("WorldHud.editor.json","hud_mail")!;
         var circle=new Grid();
         circle.Children.Add(new Border {
-            Background=new SolidColorBrush(Color.FromArgb(238,20,28,23)),
+            Background=WebsiteTheme.Fill(Color.FromArgb(238,20,28,23)),
             BorderBrush=new SolidColorBrush(Color.FromRgb(210,175,87)),BorderThickness=new Thickness(2),
             CornerRadius=new CornerRadius(100),
             Child=new Image{Source=catalog.Art("home_service_mailbox_v1"),Stretch=Stretch.Uniform,Margin=new Thickness(5,3,5,3)}
@@ -39,7 +39,7 @@ public sealed partial class MainWindow
         mailCount=new TextBlock {FontSize=10,FontWeight=FontWeights.Bold,Foreground=new SolidColorBrush(Color.FromRgb(34,24,12)),
             VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
         circle.Children.Add(new Border {Width=21,Height=21,CornerRadius=new CornerRadius(11),
-            Background=new SolidColorBrush(Color.FromRgb(239,187,66)),BorderBrush=new SolidColorBrush(Color.FromRgb(84,57,22)),
+            Background=WebsiteTheme.Fill(Color.FromRgb(239,187,66)),BorderBrush=new SolidColorBrush(Color.FromRgb(84,57,22)),
             BorderThickness=new Thickness(1),VerticalAlignment=VerticalAlignment.Top,HorizontalAlignment=HorizontalAlignment.Right,
             Margin=new Thickness(0,-3,-3,0),Child=mailCount});
         mailIndicator=new Button{Content=circle,Template=SharedUi.RowTemplate(),Cursor=System.Windows.Input.Cursors.Hand,

@@ -66,7 +66,7 @@ internal sealed class WindowForm
     internal TextBox Input(StackPanel list,string role,string hint,int max,string value="",bool multiline=false){
         var n=Part(role);var ui=new SharedUi(catalog,Doc,"Phone",root.Str("when"));
         var input=new TextBox{MaxLength=max,Text=value.Length<=max?value:value[..max],AcceptsReturn=multiline,
-            TextWrapping=multiline?TextWrapping.Wrap:TextWrapping.NoWrap,VerticalScrollBarVisibility=multiline?ScrollBarVisibility.Auto:ScrollBarVisibility.Hidden,
+            TextWrapping=multiline?TextWrapping.Wrap:TextWrapping.NoWrap,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden,
             Foreground=UiCatalog.Brush(n,"ink","#FFFFFF"),CaretBrush=Brushes.White};
         ui.Controls[n.Str("id")]=input;ui.Values[n.Str("id")]=hint;
         var field=ui.Build(n,1,n.Num("h")*(multiline?3:1));field.Width=double.NaN;

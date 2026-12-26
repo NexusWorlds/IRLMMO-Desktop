@@ -81,7 +81,19 @@ public sealed partial class MainWindow
             menu.HorizontalAlignment=HorizontalAlignment.Center;menu.VerticalAlignment=VerticalAlignment.Center;
             owner.root.Children.Add(menu);Panel.SetZIndex(menu,1600);render("smoke-channel-menu.png",1440,900);
             owner.root.Children.Remove(menu);
-            Filter();render("smoke-chat-filter.png",1440,900);ClosePrompt();
+            Filter();render("smoke-chat-filter.png",1440,900);
+            var filters=TutorialParts(prompt).OfType<CheckBox>().ToArray();
+            var prior=shown.ToHashSet();
+            void FilterButton(string caption)=>TutorialParts(prompt).OfType<Button>().First(b=>Equals(b.Content,caption))
+                .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            FilterButton("Only");
+            if(filters.Count(b=>b.IsChecked==true && !Equals(b.Content,"Show timestamps"))!=1)
+                throw new InvalidOperationException("Only should select one chat channel");
+            render("smoke-chat-filter-only.png",1440,900);
+            FilterButton("Show all");
+            if(filters.Any(b=>b.IsChecked!=true && !Equals(b.Content,"Show timestamps")) || !shown.SetEquals(prior))
+                throw new InvalidOperationException("Chat filter draft leaked or failed to select all");
+            ClosePrompt();
             full=true;Resize();render("smoke-chat-full.png",1440,900);full=false;Resize();
             Select("tell");target=reply;input.Text="private draft";party="";available=[];Changed();
             if(channel!="tell")throw new InvalidOperationException("Party change redirected a private draft.");
@@ -100,7 +112,21 @@ public sealed partial class MainWindow
         ClearSocialNotice();dismissedNotices.Add("friend:q");
         tetherState=JsonNode.Parse("""{"targets":[{"characterId":"preview-visitor","canTeleport":true}]}""");
         if(!CanVisitMember(member))throw new InvalidOperationException("Valid party teleport blocked.");
-        OpenPanel("Settings");RenderSettings(privacy:true);Capture("privacy");ClosePanel("Settings");
+        OpenPanel("Settings");RenderSettings(privacy:true);Capture("privacy");
+        var privacySwitches=descendants(panelHosts["Settings"]).OfType<CheckBox>().ToArray();
+        foreach(var toggle in privacySwitches){
+            toggle.IsChecked=toggle.IsChecked!=true;
+            toggle.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        }
+        Capture("privacy-draft");
+        if(socialState.At("settings").Bool("globalChatEnabled") || !socialState.At("settings").Bool("clientBadWordFilterEnabled"))
+            throw new InvalidOperationException("Privacy switch applied before save");
+        RenderSettings(privacy:true);
+        var restored=descendants(panelHosts["Settings"]).OfType<CheckBox>().ToArray();
+        if(restored.Single(x=>Equals(x.Content,"Global chat")).IsChecked!=false ||
+           restored.Single(x=>Equals(x.Content,"Language filter")).IsChecked!=true)
+            throw new InvalidOperationException("Discarded privacy changes were retained");
+        ClosePanel("Settings");
         OpenSocial("Party roster");RenderMember(member);Capture("party-travel");
         var original=movement!;var start=map!.Position;
         var visit=JsonNode.Parse("""{"sessionId":"active","anchorCharacterId":"preview-visitor","anchorDisplayName":"Fellow adventurer","anchorLatitude":48,"anchorLongitude":-123,"currentLatitude":48,"currentLongitude":-123,"stateVersion":7,"status":"active"}""")!;

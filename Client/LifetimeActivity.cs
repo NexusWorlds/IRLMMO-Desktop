@@ -24,6 +24,7 @@ public sealed partial class MainWindow
     void ProgressCharacter(string id){
         if(id==playedBy&&playedSession==api?.SessionId)return;
         FlushTime();visibleMillis=0;playedBy=id;playedSession=api?.SessionId??"";
+        pinnedGoals=[];sheetTitle="";shelfRevision=-1;titlePage=-1;
         achievements.Clear();acknowledgedAwards.Clear();
         ProgressPulse();
     }
@@ -64,6 +65,7 @@ public sealed partial class MainWindow
         finally{fetchingAwards=false;}
     }
     void SyncAwards(JsonNode data){
+        SyncBook(data);
         achievements.Clear();
         var pending=new HashSet<string>();
         foreach(var n in data.Rows("pendingAchievementUnlocks")){
@@ -75,8 +77,7 @@ public sealed partial class MainWindow
             var id=$"achievement-unlock:{scope}:{owner}:{key}:v{version}";
             if(!pending.Add(id)||acknowledgedAwards.Contains(id))continue;
             achievements[id]=new(id,"ui509","Achievement Unlocked",LifetimeProgress.FieldText(n,"name","Achievement"),
-                n.Str("description"),null,()=>{if(!panels.ContainsKey("Progress"))OpenPanel("Progress");
-                    else{BringFront(panels["Progress"]);_=LoadProgress(true);}},Primary:"View",
+                n.Str("description"),null,()=>BrowseGoal(key),Primary:"View",
                 OnClose:()=>_=AcknowledgeAward(id,key,scope,version));
         }
         acknowledgedAwards.IntersectWith(pending);

@@ -19,8 +19,8 @@ public sealed partial class MainWindow
         readonly Border frame=new(){ClipToBounds=true,BorderThickness=new Thickness(1),Padding=new Thickness(4)};
         readonly DockPanel layout=new();
         readonly StackPanel lines=new();
-        readonly ScrollViewer scroll=new(){VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-        readonly TextBox input=new(){Background=UiCatalog.Brush(null,"","#151D24"),Foreground=Brushes.White,CaretBrush=Brushes.White,Padding=new Thickness(5),FontSize=14,VerticalContentAlignment=VerticalAlignment.Center};
+        readonly ScrollViewer scroll=new(){VerticalScrollBarVisibility=ScrollBarVisibility.Hidden};
+        readonly TextBox input=new(){Background=WebsiteTheme.Field,Foreground=Brushes.White,CaretBrush=Brushes.White,Padding=new Thickness(5),FontSize=14,VerticalContentAlignment=VerticalAlignment.Center};
         readonly TextBlock latest=new(){TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center};
         readonly Grid head=new(){Height=38};
         readonly DockPanel compose=new(){Height=34};
@@ -44,7 +44,7 @@ public sealed partial class MainWindow
         void Style(Button b,string caption,Action click){
             SharedUi.StyleButton(b,Skin);b.HorizontalContentAlignment=HorizontalAlignment.Center;
             b.Content=caption;b.Margin=new Thickness(1);b.MinHeight=0;b.Padding=new Thickness(4,0,4,0);b.FontSize=12;
-            b.Foreground=Brushes.Wheat;b.Background=UiCatalog.Brush(null,"","#392F20");
+            b.Foreground=Brushes.Wheat;b.Background=WebsiteTheme.Control;
             b.BorderBrush=UiCatalog.Brush(Skin,"stroke","#B38A4B");b.BorderThickness=new Thickness(1);
             b.Click+=(_,_)=>{owner.audio.Play("SELECT");click();};
         }
@@ -162,13 +162,13 @@ public sealed partial class MainWindow
                 contents.Children.Add(new TextBlock{Width=25,Text=active?"\u2713":"\u25CF",Foreground=active?Brushes.Wheat:ink,FontSize=active?17:10,VerticalAlignment=VerticalAlignment.Center});
                 contents.Children.Add(new TextBlock{Text=caption,Foreground=ink,TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center,FontSize=14,FontWeight=FontWeights.SemiBold});
                 row.Content=contents;
-                var normal=UiCatalog.Brush(null,"",active?"#493B25":"#201E1B");
+                var normal=active?WebsiteTheme.Control:WebsiteTheme.Card;
                 row.Background=normal;row.BorderBrush=active?Brushes.Goldenrod:Brushes.Transparent;
-                row.MouseEnter+=(_,_)=>row.Background=UiCatalog.Brush(null,"","#57472F");
+                row.MouseEnter+=(_,_)=>row.Background=WebsiteTheme.Control;
                 row.MouseLeave+=(_,_)=>row.Background=normal;
                 System.Windows.Automation.AutomationProperties.SetName(row,caption);menu.Children.Add(row);
             }
-            channelPicker.Child=new Border{Background=UiCatalog.Brush(null,"","#191916"),BorderThickness=new Thickness(1),BorderBrush=UiCatalog.Brush(Skin,"stroke","#B38A4B"),Padding=new Thickness(5),CornerRadius=new CornerRadius(10),Child=menu};
+            channelPicker.Child=new Border{Background=WebsiteTheme.Panel,BorderThickness=new Thickness(1),BorderBrush=UiCatalog.Brush(Skin,"stroke","#B38A4B"),Padding=new Thickness(5),CornerRadius=new CornerRadius(10),Child=menu};
             channelPicker.PlacementTarget=select;if(show)channelPicker.IsOpen=true;
         }
         void ClosePrompt(){if(prompt!=null)owner.root.Children.Remove(prompt);prompt=null;}
@@ -179,13 +179,14 @@ public sealed partial class MainWindow
             var list=new StackPanel();var checks=new Dictionary<string,CheckBox>();
             var all=new Button{Height=32};Style(all,"Show all",()=>{foreach(var c in checks.Values)c.IsChecked=true;});list.Children.Add(all);
             foreach(var (k,spec) in ChatProtocol.Channels){
-                var row=new DockPanel{Height=35};var only=new Button{Width=68};
+                var row=new DockPanel{Height=34};var only=new Button{Width=68};
                 Style(only,"Only",()=>{foreach(var pair in checks)pair.Value.IsChecked=pair.Key==k;});
+                only.Margin=new Thickness(5,1,0,1);
                 DockPanel.SetDock(only,Dock.Right);row.Children.Add(only);
-                var check=new CheckBox{Content=spec.Title,IsChecked=shown.Contains(k),Foreground=UiCatalog.Brush(null,"",spec.Ink),VerticalAlignment=VerticalAlignment.Center};
+                var check=new CheckBox{MinHeight=31,Content=spec.Title,IsChecked=shown.Contains(k),Foreground=UiCatalog.Brush(null,"",spec.Ink),VerticalAlignment=VerticalAlignment.Center};
                 checks[k]=check;row.Children.Add(check);list.Children.Add(row);
             }
-            var time=new CheckBox{Content="Show timestamps",Foreground=Brushes.White,IsChecked=timestamps,Margin=new Thickness(0,9,0,0)};list.Children.Add(time);
+            var time=new CheckBox{MinHeight=36,Content="Show timestamps",IsChecked=timestamps,Margin=new Thickness(0,5,0,0)};list.Children.Add(time);
             foreach(var child in node.Rows("children")){
                 if(child.Str("binding")=="ui.custom")child["h"]=350;
                 if(child.Str("binding") is "ui.negative" or "ui.positive")child["y"]=488;

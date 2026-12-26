@@ -19,7 +19,7 @@ public sealed partial class MainWindow
     private string FrameId(string name) => name switch { "Appearance"=>"styleRoom","Progress"=>"ui40","Classes"=>"ui198","Inventory"=>"bagFrame","Character"=>"sheetFrame","Quests"=>"questFrame","Talents" or "Abilities"=>"skillsFrame","Auction"=>"marketFrame","NPC"=>"npcFrame","Social"=>"socialWindow","Guild"=>"guildWindow","Trade"=>"ui246",_=>"ui310" };
     private Rect PanelBox(string name,string? id=null) => UiCatalog.Frame(catalog.Node(PanelDocument(name),id??FrameId(name))!,PhoneW,PhoneH,"Phone")!.Value;
     private SharedUi PanelUi(string name,string scene="Always")=>new(catalog,PanelDocument(name),"Phone",scene);
-    private void OpenPanel(string name,int? requestedPage=null,bool journal=false,string? focusPage=null)
+    private void OpenPanel(string name,int? requestedPage=null,bool journal=false,string? focusPage=null,string goal="",bool titles=false)
     {
         if(floating==null)return;
         if(panels.TryGetValue(name,out var existing)){RemovePanel(name,existing);return;}
@@ -30,7 +30,7 @@ public sealed partial class MainWindow
         var start=positions.GetValueOrDefault(name,new Point((root.ActualWidth-frame.Width)/2+panels.Count*16,(root.ActualHeight-frame.Height)/2));
         Canvas.SetLeft(frame,start.X);Canvas.SetTop(frame,start.Y);floating.Children.Add(frame);BringFront(frame);ClampPanel(frame);
         frame.PreviewMouseDown+=(_,_)=>BringFront(frame);
-        if(name=="Progress"){_=LoadProgress(true,journal,focusPage);return;}
+        if(name=="Progress"){_=LoadProgress(true,journal,focusPage,goal,titles);return;}
         if(name=="Classes"){OpenClasses();return;}
         if(name=="Quests"){OpenQuestLog(host);return;}
         if(name is "Appearance" or "NPC" or "Social" or "Guild" or "Trade" or "Housing")return;
@@ -64,7 +64,7 @@ public sealed partial class MainWindow
         title.MouseLeftButtonUp+=(_,_)=>{dragging=false;title.ReleaseMouseCapture();positions[name]=new(Canvas.GetLeft(frame),Canvas.GetTop(frame));layoutPreferences?.Save(positions);};title.LostMouseCapture+=(_,_)=>dragging=false;
     }
     private void BringFront(Border frame){foreach(var other in panels.Values)Panel.SetZIndex(other,ReferenceEquals(other,frame)?1000:Math.Min(999,Panel.GetZIndex(other)));}
-    private void RemovePanel(string name,Border frame){audio.Play("CLOSE");positions[name]=new(Canvas.GetLeft(frame),Canvas.GetTop(frame));floating?.Children.Remove(frame);panels.Remove(name);panelHosts.Remove(name);panelData.Remove(name);if(name=="Housing"){openEquipmentService=null;mailRefresh=null;CloseTradePrompt();}if(name=="Guild")bank=null;if(name=="Quests")questBody=null;layoutPreferences?.Save(positions);Focus();}
+    private void RemovePanel(string name,Border frame){if(name=="Settings")settingsDiscord=null;if(name=="Social")presencePreview=null;audio.Play("CLOSE");positions[name]=new(Canvas.GetLeft(frame),Canvas.GetTop(frame));floating?.Children.Remove(frame);panels.Remove(name);panelHosts.Remove(name);panelData.Remove(name);if(name=="Housing"){openEquipmentService=null;mailRefresh=null;CloseTradePrompt();}if(name=="Guild")bank=null;if(name=="Quests")questBody=null;layoutPreferences?.Save(positions);Focus();}
     private void ClosePanel(string name){if(panels.TryGetValue(name,out var frame))RemovePanel(name,frame);}
     private void ClampPanel(Border frame){Canvas.SetLeft(frame,Math.Clamp(Canvas.GetLeft(frame),0,Math.Max(0,root.ActualWidth-frame.Width)));Canvas.SetTop(frame,Math.Clamp(Canvas.GetTop(frame),0,Math.Max(0,root.ActualHeight-frame.Height-80)));}
     private void ClampAllPanels(){foreach(var f in panels.Values){ScalePanel(f);ClampPanel(f);}}
@@ -156,9 +156,13 @@ public sealed partial class MainWindow
         };
         return tool==""?p.Str("iconKey"):"icon_inventory_basic_"+tool;
     }
-    private void RenderCharacter(JsonNode data,int page=0)
+    private void RenderCharacter(JsonNode data,int page=0,bool refreshTitle=true)
     {
-        const string name="Character";string[] pages=["Avatar & Gear","Primary Stats","Combat Stats","Progression"];var ui=PanelUi(name,pages[page]);ui.Actions["sheet.close"]=()=>ClosePanel(name);ui.Actions["sheet.prev"]=()=>RenderCharacter(data,(page+3)%4);ui.Actions["sheet.next"]=()=>RenderCharacter(data,(page+1)%4);ui.Values["sheet.page"]=$"{pages[page]}  ({page+1}/4)";ui.Values["sheet.name"]=data.At("character").Str("name",character.Str("name"));ui.Values["sheetClass"]=ClassLabel(data);ui.Values["sheetBadge"]=ClassLabel(data);ui.Values["sheet.hint"]="Select equipment to inspect";
+        const string name="Character";string[] pages=["Avatar & Gear","Primary Stats","Combat Stats","Progression"];var ui=PanelUi(name,pages[page]);ui.Actions["sheet.close"]=()=>ClosePanel(name);ui.Actions["sheet.prev"]=()=>RenderCharacter(data,(page+3)%4);ui.Actions["sheet.next"]=()=>RenderCharacter(data,(page+1)%4);ui.Values["sheet.page"]=$"{pages[page]}  ({page+1}/4)";ui.Values["sheetTitle"]=data.At("character").Str("name",character.Str("name"));ui.Values["sheetClass"]=ClassLabel(data);ui.Values["sheetBadge"]=ClassLabel(data);ui.Values["sheet.hint"]=ui.Values["sheet.name"]="";
+        titlePage=page;
+        ui.Values["sheet.honor"]=(sheetTitle==""?"Choose title":sheetTitle)+"  ▾";
+        ui.Actions["sheet.honor"]=()=>BrowseGoal(titles:true);
+        if(page==0&&refreshTitle)_=LoadSheetTitle();
         var cl=data.At("currentClass");var xp=cl.Num("experienceIntoCurrentLevel");var needed=cl.Num("experienceNeededWithinCurrentLevel");ui.Meters["sheet.xp"]=needed>0?xp/needed:0;ui.Values["sheetProgress"]=needed>0?$"{xp:N0} / {needed:N0} XP":cl.Str("experience","0")+" XP";
         string[] slots=["head","face","chest","hands","legs","feet","mainhand","neck","back","waist","offhand","ring1","ring2","pet"];
         string Normal(string s)=>s.Replace("_","").Replace(" ","").Replace("-","").ToLowerInvariant();
@@ -207,11 +211,14 @@ public sealed partial class MainWindow
     private void RenderSettings(bool sounds=false,bool privacy=false)
     {
         const string name="Settings";
+        settingsDiscord=null;
         string id=sounds?"ui314":privacy?"ui306":"ui310";
         var node=catalog.Node(PanelDocument(name),id)!;var ui=PanelUi(name,node.Str("when"));
         var form=new WindowForm(catalog,id);
         ui.Actions["ui.close"]=()=>ClosePanel(name);ui.Values["ui.heading"]="Settings";
         ui.Factories["ui.list"]=(w,h)=>{
+            // The linked Discord action can make General scroll. Keep the rightmost tab accessible.
+            if(!sounds&&!privacy)w=Math.Max(1,w-10);
             var list=new StackPanel();var tabs=form.Part("tabs");
             foreach(var t in tabs.Rows("children")){
                 var key=t.Str("binding");
@@ -221,8 +228,10 @@ public sealed partial class MainWindow
                 ui.Controls[key]=tab;
             }
             if(ui.Box(tabs,w,h) is {} r)list.Children.Add(ui.Build(tabs,r.Width,r.Height));
-            if(privacy){AddPrivacyControls(list,ui,w);return new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};}
-            if(sounds){AddSoundControls(list,form);return new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};}var title=catalog.Node(PanelDocument(name),"ui189Body")!;list.Children.Add(ui.Build(title,w,31));var text=form.Text("tutorialDescription","WASD / arrows to move\nRight drag to pan   •   Wheel to zoom\nHome to recenter   •   F11 for fullscreen\nC Character   •   I Inventory\nJ Quests   •   T Talents   •   K Abilities");
+            if(privacy){AddPrivacyControls(list,ui,w);return new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden};}
+            if(sounds){AddSoundControls(list,form);return new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden};}var title=catalog.Node(PanelDocument(name),"ui189Body")!;list.Children.Add(ui.Build(title,w,31));var text=form.Text("tutorialDescription","WASD / arrows to move\nRight drag to pan   •   Wheel to zoom\nHome to recenter   •   F11 for fullscreen\nC Character   •   I Inventory\nJ Quests   •   T Talents   •   K Abilities");
+            AddNameplateSettings(list,form);
+            AddDiscordSettings(list,form);
             list.Children.Add(text);
             ui.Actions["ui.tutorialReset"]=ResetLessons;
             ui.Values["ui.tutorialDescription"]="Replay adventure lessons for this adventurer on this computer.";
@@ -234,6 +243,10 @@ public sealed partial class MainWindow
                 list.Children.Add(element);
             }
             void Add(string caption,Action action)=>list.Children.Add(form.Action("secondary",caption,action));
-            Add("Discord account",OpenDiscordFromSettings);Add("Reset window positions",()=>{positions.Clear();foreach(var p in panels.Values){Canvas.SetLeft(p,(root.ActualWidth-p.Width)/2);Canvas.SetTop(p,(root.ActualHeight-p.Height)/2);ClampPanel(p);}layoutPreferences?.Save(positions);});Add(preview?"Return to login":"Change adventurer",async()=>{await ExitWorldAsync();if(preview)ShowLogin();else try{await ShowGameHomeAsync(choose:true);}catch{ShowLogin();}});if(!preview)Add("Sign out",async()=>await ExplicitSignOutAsync());return new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};};ShowSharedPanel(name,ui,id);
+            Add("Reset window positions",()=>{positions.Clear();foreach(var p in panels.Values){Canvas.SetLeft(p,(root.ActualWidth-p.Width)/2);Canvas.SetTop(p,(root.ActualHeight-p.Height)/2);ClampPanel(p);}layoutPreferences?.Save(positions);});Add(preview?"Return to login":"Change adventurer",async()=>{await ExitWorldAsync();if(preview)ShowLogin();else try{await ShowGameHomeAsync(choose:true);}catch{ShowLogin();}});if(!preview)Add("Sign out",async()=>await ExplicitSignOutAsync());
+            return new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden};
+        };
+        ShowSharedPanel(name,ui,id);
+        if(!sounds&&!privacy&&!preview)_=DiscordRequest("");
     }
 }

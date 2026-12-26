@@ -1,3 +1,23 @@
+0.0.212|Menus, panels and dialogs now use the website's blue gradient and gold trim. Primary actions have a gold finish.
+0.0.211|In Social, Join Voice changes to Leave Voice while you are in party voice. Leave the call and stay in your party.
+0.0.210|With Discord linked, open Social and choose Join Voice directly below Party to join your party call.
+0.0.209|Fixed a Discord setting that could silence both sides of Party, Guild Hall and Tavern calls. Voice now shows verified callers in gold, speech in green and a separate mic check when alone.
+0.0.208|The Android-style switches from General now appear throughout Desktop, including sign-in, quest tracking, chat filters, privacy settings and world buffs.
+0.0.207|Settings → General now uses full-width nameplate switches like Android. Click anywhere on a row to toggle it. Desktop windows now hide scrollbars. Use your mouse wheel or trackpad to scroll.
+0.0.206|Settings → General now lets you hide your own overhead name locally and choose whether everyone sees your title and guild tag with Server 803. Avatar & Gear uses a compact five-row layout with your name at the top.
+0.0.205|Find dungeon, exploration, story and home goals with Server 802. Categories now show unfinished goals closest to completion first. A clear requires combat participation. AI helpers don’t count as teammates for co-op goals.
+0.0.204|Explore 19 new goals with Server 801. Open a linked achievement to see what is left and tap a requirement to jump to it. Search for prizes, equip earned titles or collect gold and items through Mail.
+0.0.203|Browse achievements by category, search rewards and jump straight to a goal from an unlock. With Server 800, track up to three goals beside quests and choose an earned title under your name on the Character Sheet.
+0.0.202|Adjust each player’s voice in Party, Guild Hall and Tavern calls. Tap their name for half volume, mute or full volume. A Discord block ends your call for privacy. Hold to talk stays off while voice reconnects.
+0.0.201|Find or add Discord friends by username, cancel requests and remove friends. With Server 799, Ignore in IRLMMO follows your account, hosting shows live party size, and available invites appear first when you return to the game.
+0.0.200|With Server 798, link or resume Discord right in Friends. Confirm the age requirement once per game account. Where enabled, try Discord friends as a guest and link later. Party invites and voice need a full link.
+0.0.199|Discord profiles can now show Download IRLMMO. Copy the download link from a friend’s actions. On Server 797, Invite new player gives them up to 30 minutes to install, link Discord and recover the invite from your name.
+0.0.198|With Server 796, review any extra Discord Social permissions before saving them. Choose Allow and retry to approve again, or cancel to leave your game account unchanged.
+0.0.197|Discord keeps sign-in errors visible when Settings refreshes. Retry in browser starts a new approval if the Discord app fails. Check for Connected beside your account name.
+0.0.196|Discord sign-in now returns through the desktop SDK. Settings shows when approval arrives and lets you cancel or retry. New sign-ins require Server 794.
+0.0.195|Open Social → Friends for Discord friends, requests, blocking and session invite controls. Share linked activity or host a party for five minutes. Server 793 supports invitations and Ask to Join with confirmation.
+0.0.194|Open Discord Social Experience in Settings → General on supported servers. Approve an existing link once. Access renews automatically and unlinking requests revocation. Rich Presence now requests the IRLMMO compass.
+0.0.193|Settings → General shows your linked Discord name, link and unlink controls, and a Rich Presence preview. Activity survives Alt+Tab and retries after a Discord restart. Switching windows still stops voice.
 0.0.192|Patch notes now show the missing Windows updates. The Installed label stays with the release you are running.
 0.0.191|Shop prices use a coin or snowflake icon. The larger wallet keeps both balances visible.
 0.0.190|Shops can price each item in gold or Frostlight Tokens. Check the currency and remaining balance before buying.

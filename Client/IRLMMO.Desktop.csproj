@@ -6,7 +6,7 @@
     <PlatformTarget>x64</PlatformTarget>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.0.192</Version>
+    <Version>0.0.212</Version>
     <ApplicationIcon>IRLMMO.ico</ApplicationIcon>
     <AssemblyName>IRLMMO.Desktop</AssemblyName>
     <RootNamespace>IRLMMO.Desktop</RootNamespace>
@@ -15,6 +15,7 @@
     <DesktopVerificationKey Condition="'$(DesktopReleaseKey)' != ''">$(DesktopReleaseKey)</DesktopVerificationKey>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../IRLMMO.GameEditor/Source/WebsiteTheme.cs" Link="Theme/WebsiteTheme.cs" />
     <Resource Include="IRLMMO.ico" />
     <EmbeddedResource Include="DesktopPatchNotes.txt" LogicalName="DesktopPatchNotes.txt" />
     <None Include="../Fixtures/workshop-public.zip" Link="workshop-public.zip" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />

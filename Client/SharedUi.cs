@@ -78,6 +78,10 @@ internal sealed partial class SharedUi(UiCatalog catalog, string document, strin
             var value=Get(Values,n);
             var text=value ?? n.Str("text").Replace("{value}","");
             var label=Text(n,text);
+            if(document=="Character.editor.json"&&(id=="sheetTitle"||id.StartsWith("eqValue")||id.StartsWith("eqName"))){
+                label.TextWrapping=TextWrapping.NoWrap;
+                label.TextTrimming=TextTrimming.CharacterEllipsis;
+            }
             if(document=="Npcs.editor.json")MoneyLabel(label,binding,text,w);
             if(selected&&binding.StartsWith("security."))label.Foreground=UiCatalog.Brush(state,"ink","#FFFFFF");
             inner=label;
@@ -137,6 +141,12 @@ internal sealed partial class SharedUi(UiCatalog catalog, string document, strin
             {
                 if(!Visible(child) || Box(child,w,h) is not { } box) continue;
                 if(Heights.TryGetValue(Key(child),out var height)) box.Height=height;
+                // The Android tile remains square when a short window compresses the row.
+                if(document=="Character.editor.json" && id.StartsWith("equipment") &&
+                    (Key(child).StartsWith("gearArt")||Key(child).StartsWith("eqIcon"))){
+                    double size=Math.Min(box.Width,box.Height);
+                    box=new Rect(box.X+(box.Width-size)/2,box.Y+(box.Height-size)/2,size,size);
+                }
                 if(stack) box.Y+=offset;
                 if(BoundPage&&stack&&child.Str("kind")=="Text"&&Get(Controls,child)==null&&!Heights.ContainsKey(Key(child))){
                     var measure=Text(child,Get(Values,child)??child.Str("text").Replace("{value}",""));
@@ -190,6 +200,8 @@ internal sealed partial class SharedUi(UiCatalog catalog, string document, strin
             // Android's drawable stroke is an overlay, not layout padding.
             var grid=new Grid { ClipToBounds=true };
             grid.Children.Add(new Border { Background=UiCatalog.Brush(state,"fill","#00000000"), CornerRadius=new CornerRadius(state.Num("radius")), IsHitTestVisible=false });
+            if(document=="Character.editor.json" && id is "sheetScene" or "sheetShade" or "sheetStage")
+                inner.Clip=new RectangleGeometry(new Rect(0,0,w,h),state.Num("radius"),state.Num("radius"));
             grid.Children.Add(inner);
             grid.Children.Add(new Border { BorderBrush=UiCatalog.Brush(state,"stroke","#FFFFFF"), BorderThickness=new Thickness(state.Num("line")), CornerRadius=new CornerRadius(state.Num("radius")), IsHitTestVisible=false });
             inner=grid;
@@ -197,7 +209,7 @@ internal sealed partial class SharedUi(UiCatalog catalog, string document, strin
         if (n.Str("kind")!="Text" && Get(Actions,n) is { } click)
         {
             var b=new Button { Content=inner, Tag=binding, Background=Brushes.Transparent, BorderThickness=new Thickness(0), Padding=new Thickness(0), Margin=new Thickness(0), MinHeight=0, HorizontalContentAlignment=HorizontalAlignment.Stretch, VerticalContentAlignment=VerticalAlignment.Stretch };
-            if(document is "WorldHud.editor.json" or "Social.editor.json" or "Guild.editor.json" or "AuctionHouse.editor.json" or "Crafting.editor.json" or "Projects.editor.json")b.Template=RowTemplate();
+            if(document is "Progress.editor.json" or "WorldHud.editor.json" or "Social.editor.json" or "Guild.editor.json" or "AuctionHouse.editor.json" or "Crafting.editor.json" or "Projects.editor.json")b.Template=RowTemplate();
             b.Click+=(_,_)=>click(); inner=b;
         }
         inner.Width=w; inner.Height=h; inner.Opacity=Math.Clamp(state.Num("opacity",1),0,1);

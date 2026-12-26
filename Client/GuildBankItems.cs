@@ -18,7 +18,7 @@ public sealed partial class MainWindow
         for(int i=0;i<slots;i++){
             int slot=i;var item=entries[i].FirstOrDefault();
             var tile=new Border{Height=76,CornerRadius=new CornerRadius(8),Margin=new Thickness(2),BorderThickness=new Thickness(1),
-                Background=UiCatalog.Brush(null,"","#352C22"),BorderBrush=UiCatalog.Brush(null,"","#91734C")};
+                Background=WebsiteTheme.Card,BorderBrush=WebsiteTheme.Gold};
             grid.Children.Add(tile);
             if(item!=null){
                 string name=item.Str(bag?"name":"displayName");
@@ -33,7 +33,7 @@ public sealed partial class MainWindow
             DropTarget<ItemDrag>(tile,bag?"bank.vault":"bank.bag",d=>!b.Busy&&BankHere(b)&&ReferenceEquals(d.Data,bag?b.Storage:b.Bag),
                 d=>BankQuantity(b,d.Item,!bag,slot));
         }
-        return new ScrollViewer{Content=grid,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        return new ScrollViewer{Content=grid,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden};
     }
     void ShowBankDetail(BankSession b,SharedUi ui,JsonNode item,bool deposit){
         var reason=deposit?b.Rights.Bool("canDeposit")?DepositRestriction(item):"Your guild rank cannot deposit items.":

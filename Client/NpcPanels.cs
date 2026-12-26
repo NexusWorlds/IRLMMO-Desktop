@@ -230,7 +230,7 @@ public sealed partial class MainWindow
         identity.Children.Add(Txt(npc?r.Str("role"):$"Level {r.Int("level",actor.Level)} {r.Str("currentClassName")}   •   {r.Str("role")}",15,accent));
         if(npc)identity.Children.Add(Txt(r.Str("description"),14,dim));
         var appearance=Section();appearance.Children.Add(Txt("Appearance",15,accent,true));
-        var stage=new Grid{Height=248,ClipToBounds=true,Background=B("#070C12")};
+        var stage=new Grid{Height=248,ClipToBounds=true,Background=UiCatalog.Brush(null,"fill","#070C12")};
         if(catalog.Art("character_backdrop_dungeon_placeholder") is {} backdrop)stage.Children.Add(new Image{Source=backdrop,Stretch=Stretch.UniformToFill});
         stage.Children.Add(new AnimatedAvatar(r.At("effectiveAppearance")??actor.Appearance??new JsonObject(),"sheet"));appearance.Children.Add(stage);
         var info=Section();
@@ -244,11 +244,11 @@ public sealed partial class MainWindow
                 var icon=new Image{Source=catalog.Art(item.Str("iconKey")),Width=42,Height=42,Margin=new Thickness(4)};
                 DockPanel.SetDock(icon,Dock.Left);row.Children.Add(icon);
                 var labels=new StackPanel();labels.Children.Add(Txt(item.Str("name"),15,light,true));labels.Children.Add(Txt(item.Str("slotName")+"   •   "+item.Str("rarity"),12,dim));row.Children.Add(labels);
-                info.Children.Add(new Border{Child=row,Background=B("#121C21"),BorderBrush=line,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),Margin=new Thickness(0,0,0,6)});
+                info.Children.Add(new Border{Child=row,Background=UiCatalog.Brush(null,"fill","#121C21"),BorderBrush=line,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),Margin=new Thickness(0,0,0,6)});
             }
             if(!r.Rows("equipment").Any())info.Children.Add(Txt("No publicly visible equipment is currently equipped.",13,dim));
         }
-        host.Children.Clear();host.Children.Add(new Border{Width=box.Width,Height=box.Height,Background=bg,CornerRadius=new CornerRadius(12),Child=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled}});
+        host.Children.Clear();host.Children.Add(new Border{Width=box.Width,Height=box.Height,Background=bg,CornerRadius=new CornerRadius(12),Child=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled}});
     }
     private static JsonNode PreviewInspection(WorldActor actor)=>new JsonObject{
         ["npcSpawnId"]=actor.Id,["characterId"]=actor.Id,["displayName"]=actor.Name,["role"]=actor.Npc?.Role??"Adventurer",["description"]=actor.Npc?.Description??"",

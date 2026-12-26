@@ -138,7 +138,7 @@ public sealed partial class MainWindow
                     string presence=assistant?"AI "+EquipmentRequirements.Humanize(member.Str("assistantRoleKey","assistant")):
                         member.Str("worldState")=="in_home"?"In Home":EquipmentRequirements.Humanize(member.Str("connectionState","online"));
                     string label=SafeName(member.Str("displayName"))+(selfRow?"   ·   You":"");
-                    if(!assistant&&voiceTarget?.Proximity==false&&voice?.Room.People.Any(p=>p.Character==member.Str("characterId"))==true)
+                    if(!assistant&&voiceTarget?.Proximity==false&&voice is {Live:true} v&&v.Room.People.Any(p=>p.Character==member.Str("characterId")&&v.InCall(p)))
                         label+=voice.Indicator(member.Str("characterId"))==Speaker.Talking?"   ·   Speaking":"   ·   In voice";
                     ui.Values[Id("memberName")]=label;
                     ui.Values[Id("memberInfo")]=ClassLevel(member)+"   ·   "+presence+(member.Str("role")=="leader"?"   ·   Leader":"");
@@ -172,9 +172,30 @@ public sealed partial class MainWindow
         else if(scene=="Private messages")RenderMessages(ui);
         else if(scene=="Safety")RenderSafety(ui);
         else if(scene=="Friends"){
+            string entry=DiscordEntry();
+            ui.Values["social.discordFriends"]=entry;
+            ui.Actions["social.discordFriends"]=()=>{
+                pickedDiscord=0;discordPage=0;nextPeople=0;ShowDiscordFriends();
+                if(entry!=DiscordEntry())return;
+                if(entry=="Link Discord for invites")AccountAction();
+                else if(entry=="Resume Discord")SocialAction();
+            };
             ui.Values["social.add"]="+  Add a friend";ui.Actions["social.add"]=()=>RenderFindPlayer();var list=socialState.Rows("friends").Select(f=>f.At("identity")).Where(f=>f!=null).OrderBy(f=>f.Str("displayName"),StringComparer.OrdinalIgnoreCase).ToArray();ui.Values["social.friendsCount"]=$"FRIENDS   ·   {list.Length}";ui.Values["social.empty"]=socialState==null?"Loading friends…":"Find your first friend by name or social code.";if(list.Length>0)ui.Hidden.Add("friendsEmptyBody");
-            var rows=catalog.Node(SocialDoc,"friendsList")!.Rows("children").Where(n=>!n.Str("id").StartsWith("friendRow")).ToList();int insert=2;
-            for(int i=0;i<list.Length;i++){var f=list[i]!;var suffix=".runtime."+i;var row=RepeatNode(SocialDoc,"friendRow0",suffix,ui,()=>RenderFriend(f));ui.Images["friendArt0"+suffix]=ClassArt(SocialDoc,f);ui.Values["friendName0"+suffix]=SafeName(f.Str("displayName"));ui.Values["friendInfo0"+suffix]=ClassLevel(f);rows.Insert(insert++,row);}ui.Collections["friendsList"]=()=>rows;
+            var rows=catalog.Node(SocialDoc,"friendsList")!.Rows("children").Where(n=>!n.Str("id").StartsWith("friendRow")).ToList();int insert=3;
+            for(int i=0;i<list.Length;i++){var f=list[i]!;var suffix=".runtime."+i;var row=RepeatNode(SocialDoc,"friendRow0",suffix,ui,()=>RenderFriend(f));ui.Images["friendArt0"+suffix]=ClassArt(SocialDoc,f);ui.Values["friendName0"+suffix]=SafeName(f.Str("displayName"));ui.Values["friendInfo0"+suffix]=ClassLevel(f);rows.Insert(insert++,row);}
+            if(DiscordReady&&!Guest){
+                foreach(var peer in discordPeers.Where(p=>p.Kind==1&&!p.Muted&&(p.Playing||p.Invite!=0||p.Status is 0 or 3 or 4 or 6)).Take(3)){
+                    var suffix=".runtime."+insert;
+                    var row=RepeatNode(SocialDoc,"friendRow0",suffix,ui,()=>{pickedDiscord=peer.Id;discordPage=0;ShowDiscordFriends();});
+                    ui.Images["friendArt0"+suffix]=catalog.Graphic(SocialDoc,"friends");
+                    ui.Values["friendName0"+suffix]=SafeName(peer.Name);
+                    ui.Values["friendInfo0"+suffix]="Discord   ·   "+peer.Summary;
+                    rows.Insert(insert++,row);ui.Hidden.Add("friendsEmptyBody");
+                }
+            }
+            int shown=insert-3-list.Length;
+            if(shown>0)ui.Values["social.friendsCount"]=$"IRLMMO   ·   {list.Length}      FROM DISCORD   ·   {shown}";
+            ui.Collections["friendsList"]=()=>rows;
         }else if(scene=="Friend requests"){
             var incoming=socialState.Rows("incomingRequests").ToArray();var sent=socialState.Rows("outgoingRequests").ToArray();ui.Values["social.incoming"]="INCOMING   ·   "+incoming.Length;ui.Values["social.outgoing"]="SENT";ui.Values["social.empty"]="No incoming requests.";
             var rows=new List<JsonNode>{catalog.Node(SocialDoc,"incomingTitle")!};

@@ -256,7 +256,7 @@ public sealed partial class MainWindow
             label.Measure(new Size(area.Width,double.PositiveInfinity));
             double extra=Math.Clamp(Math.Ceiling(label.DesiredSize.Height)-area.Height,0,PhoneH-box.Height);
             if(label.DesiredSize.Height>area.Height+extra)
-                ui.Controls["ui.message"]=new ScrollViewer{Content=label,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+                ui.Controls["ui.message"]=new ScrollViewer{Content=label,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden};
             else ui.Values["ui.message"]=message;
             body["h"]=area.Height+extra;frame["h"]=box.Height+extra;
             foreach(var n in frame.Rows("children").Where(n=>n.Num("y")>area.Y))n["y"]=n.Num("y")+extra;

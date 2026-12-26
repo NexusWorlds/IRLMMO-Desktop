@@ -55,7 +55,7 @@ public sealed partial class MainWindow
         }
         Row("pack_scroll_magic1_b4a46f18ea2eaeb0",status=="claimed"?"Learned Veilkeeper's Lantern":"Recipe for Veilkeeper's Lantern","#FFD78A");
         Row("pack_crystal_t_ad1a8373515607d3",$"{data.Int("quantity")} Lantern Shards"+(data.Bool("mailed")?" (sent by mail)":""),"#FFD78A");
-        ui.Factories["ui.custom"]=(w,h)=>new ScrollViewer{Content=rows,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        ui.Factories["ui.custom"]=(w,h)=>new ScrollViewer{Content=rows,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden};
         ui.Values["ui.negative"]=status=="claimed"?"Farewell":"Leave";ui.Actions["ui.negative"]=CloseLantern;
         if(status is "offer" or "completed"){
             ui.Values["ui.positive"]=status=="offer"?"Accept quest":"Bind the flame";

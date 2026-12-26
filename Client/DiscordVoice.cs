@@ -19,7 +19,31 @@ internal sealed record VoiceTarget(string User,string Session,string Character,s
         party.Str("partyId")==GroupId&&party.Rows("members").Any(m=>m.Str("characterId")==Character&&m.Str("memberKind")!="party_assistant"));
 }
 internal sealed record VoiceMember(ulong Discord,string Character,bool Muted);
-internal enum Speaker { Hidden, Open, Talking }
+internal sealed class VoiceMix
+{
+    readonly Dictionary<(string,ulong),int> levels=new();
+    internal int Level(VoiceMember p)=>p.Muted?0:levels.GetValueOrDefault((p.Character,p.Discord),100);
+    internal void Cycle(VoiceMember p){
+        if(!p.Muted)levels[(p.Character,p.Discord)]=Level(p) switch{100=>50,50=>0,_=>100};
+    }
+    internal int Apply(VoiceMember p,int gain)=>(Math.Clamp(gain,0,100)*Level(p)+50)/100;
+    internal void Retain(List<VoiceMember> members){
+        foreach(var key in levels.Keys.Where(k=>!members.Any(p=>p.Character==k.Item1&&p.Discord==k.Item2)).ToArray())levels.Remove(key);
+    }
+}
+
+internal enum Speaker { Hidden, Connected, Open, Talking, Muted, Deafened }
+
+internal readonly record struct VoiceGates(bool Listen,bool Send,bool Automatic) {
+    internal int Mode=>Automatic?1:2;
+    internal bool Ptt=>Send&&!Automatic;
+    internal static VoiceGates For(bool live,bool deaf,bool muted,bool held,bool automatic){
+        bool listen=live&&!deaf;
+        return new(listen,listen&&!muted&&(held||automatic),automatic);
+    }
+    internal bool Matches(bool globalDeaf,bool globalMute,bool deaf,bool mute,int mode,bool ptt)=>
+        globalDeaf==!Listen&&globalMute==!Send&&deaf==!Listen&&mute==!Send&&mode==Mode&&(Automatic||ptt==Ptt);
+}
 internal sealed class VoiceRoom
 {
     internal readonly ulong Lobby,Self;
@@ -65,9 +89,48 @@ internal sealed class DiscordVoice : IDisposable
     private long meterUntil,verifyAt;
     private volatile bool meter;
     private int lastVolume=-1;
-    private (bool listen,bool send,bool automatic)? lastAudio;
+    private VoiceGates? lastAudio;
+    private long recheckAudio;
+    private readonly HashSet<ulong> present=[];
+    internal int RosterRevision {get;private set;}
+    internal bool AudioReady {get;private set;}=true;
+    internal bool PendingPeer {get;private set;}
+    internal bool InCall(VoiceMember member)=>Live&&!member.Muted&&(member.Discord==Room.Self||present.Contains(member.Discord));
+    internal int PeerCount=>Live?present.Count:0;
+    internal string RosterLabel(bool nearby)=>PendingPeer?"Waiting for Discord":
+        PeerCount==0?(nearby?"No one nearby":"Only you in voice"):$"In voice with {PeerCount} player{(PeerCount==1?"":"s")}";
+    void SetPeers(HashSet<ulong> peers,bool pending){
+        PendingPeer=pending;
+        if(present.SetEquals(peers))return;
+        present.Clear();present.UnionWith(peers);
+        voices.RemoveWhere(id=>id!=Room.Self&&!present.Contains(id));
+        RosterRevision++;
+    }
     internal bool Muted,Deaf,Held,Automatic;
-    internal bool Live=>connected&&verified&&!disposed;
+    internal readonly VoiceMix Mix=new();
+    internal bool PrivacyStop {get;private set;}
+    internal void Cycle(VoiceMember p){
+        if(!InCall(p)||p.Discord==Room.Self||!Room.People.Contains(p))return;
+        Mix.Cycle(p);
+        verifyAt=0;
+        if(Mix.Level(p)==0){silenced.Add(p.Discord);voices.Remove(p.Discord);}
+        else if(call==0)silenced.Remove(p.Discord);
+    }
+    internal void Hold(bool pressed,bool focused){
+        Held=pressed&&Live&&focused&&!Muted&&!Deaf&&!Automatic;
+    }
+    internal void PauseForRoster(){
+        Held=false;verified=false;voices.Clear();Audio();
+    }
+    internal void StopForBlock(){
+        PrivacyStop=true;PauseForRoster();
+    }
+    // The offline fixture does not start an SDK client or register a callback.
+    internal DiscordVoice(VoiceRoom previewRoom,bool waitingForPeers=false){
+        Room=previewRoom;connected=verified=true;
+        SetPeers(waitingForPeers?[]:Room.People.Where(m=>m.Discord!=Room.Self&&!m.Muted).Select(m=>m.Discord).ToHashSet(),waitingForPeers);
+    }
+    internal bool Live=>connected&&verified&&!disposed&&!PrivacyStop;
     internal bool Waiting=>connected&&!verified;
     internal readonly long Started=Environment.TickCount64;
     internal long VerifiedAt=Environment.TickCount64;
@@ -93,7 +156,7 @@ internal sealed class DiscordVoice : IDisposable
         if(active is not {} v||tag!=v.generation)return;
         v.verifyAt=0;
         if(added==0)v.voices.Remove(id);
-        else {v.verified=false;v.Audio();}
+        else v.PauseForRoster();
     }
     static void Speaking(ulong id,byte talking,nint tag){
         if(active is not {} v||tag!=v.generation)return;
@@ -107,57 +170,84 @@ internal sealed class DiscordVoice : IDisposable
     }
     internal Speaker Indicator(string character){
         var peer=Room.People.FirstOrDefault(m=>m.Character==character);
-        if(!Live||Deaf||peer==null||peer.Muted||silenced.Contains(peer.Discord))return Speaker.Hidden;
+        if(peer==null||!InCall(peer)||silenced.Contains(peer.Discord))return Speaker.Hidden;
         bool self=peer.Discord==Room.Self;
-        if(self&&(Muted||!Held&&!Automatic))return Speaker.Hidden;
+        if(Deaf)return self?Speaker.Deafened:Speaker.Hidden;
+        if(self&&Muted)return Speaker.Muted;
+        if(self&&!AudioReady)return Speaker.Hidden;
+        if(self&&!Held&&!Automatic)return Speaker.Connected;
         if(voices.Contains(peer.Discord)||self&&meter&&Environment.TickCount64<Interlocked.Read(ref meterUntil))return Speaker.Talking;
-        return self&&Held?Speaker.Open:Speaker.Hidden;
+        return self&&Held?Speaker.Open:Speaker.Connected;
     }
+    bool Matches(VoiceGates gates)=>gates.Matches(
+        Discord_Client_GetSelfDeafAll(ref client)!=0, Discord_Client_GetSelfMuteAll(ref client)!=0,
+        Discord_Call_GetSelfDeaf(ref call)!=0, Discord_Call_GetSelfMute(ref call)!=0,
+        Discord_Call_GetAudioMode(ref call), Discord_Call_GetPTTActive(ref call)!=0);
+
     internal void Audio(){
         if(call==0)return;
-        bool listen=Live&&!Deaf,send=listen&&!Muted&&(Automatic||Held);
-        meter=send&&Room.People.Count==1;
-        if(!send){voices.Remove(Room.Self);Interlocked.Exchange(ref meterUntil,0);}
-        if(lastAudio==(listen,send,Automatic))return;
+        var gates=VoiceGates.For(Live,Deaf,Muted,Held,Automatic);
+        meter=gates.Send&&Room.People.Count==1;
+        if(!gates.Send){voices.Remove(Room.Self);Interlocked.Exchange(ref meterUntil,0);}
+        long now=Environment.TickCount64;
+        if(lastAudio==gates&&now<recheckAudio)return;
+        recheckAudio=now+800;
+        if(lastAudio==gates&&Matches(gates)){AudioReady=true;return;}
+        // The SDK's client overrides survive per-call changes. Close the mic
+        // before changing mode and only release the override after configuring PTT.
+        Discord_Client_SetSelfMuteAll(ref client,1);
         Discord_Call_SetSelfMute(ref call,1);
         Discord_Call_SetPTTActive(ref call,0);
-        if(lastAudio?.automatic!=Automatic)Discord_Call_SetAudioMode(ref call,Automatic?1:2);
-        Discord_Call_SetSelfDeaf(ref call,(byte)(listen?0:1));
-        if(send&&!Automatic)Discord_Call_SetPTTActive(ref call,1);
-        if(send)Discord_Call_SetSelfMute(ref call,0);
-        lastAudio=(listen,send,Automatic);
+        if(!gates.Listen)Discord_Client_SetSelfDeafAll(ref client,1);
+        if(Discord_Call_GetAudioMode(ref call)!=gates.Mode)Discord_Call_SetAudioMode(ref call,gates.Mode);
+        Discord_Call_SetSelfDeaf(ref call,(byte)(gates.Listen?0:1));
+        if(gates.Listen)Discord_Client_SetSelfDeafAll(ref client,0);
+        if(gates.Ptt)Discord_Call_SetPTTActive(ref call,1);
+        if(gates.Send){
+            Discord_Call_SetSelfMute(ref call,0);
+            Discord_Client_SetSelfMuteAll(ref client,0);
+        }
+        lastAudio=gates;
+        AudioReady=Matches(gates);
     }
     internal void Refresh(VoiceRoom room){
         if(room.Self!=Room.Self||room.Lobby!=Room.Lobby)throw new InvalidOperationException();
-        Room=room;VerifiedAt=Environment.TickCount64;verifyAt=0;
+        Mix.Retain(room.People);Room=room;VerifiedAt=Environment.TickCount64;verifyAt=0;
     }
     void Verify(int volume,HashSet<string> allowed,IndoorView? proximity){
         Discord_Call_GetParticipants(ref call,out var peers);
         bool ok=true;silenced.Clear();
+        HashSet<ulong> confirmed=[];
         try{
             if(peers.Size>64)throw new InvalidOperationException();
             for(int i=0;i<(int)peers.Size;i++){
                 ulong id=(ulong)Marshal.ReadInt64(peers.Data,i*8);
                 if(id==Room.Self)continue;
                 var member=Room.People.FirstOrDefault(p=>p.Discord==id);
-                if(member==null||!allowed.Contains(member.Character)){ok=false;continue;}
+                if(member==null||!allowed.Contains(member.Character)){
+                    PauseForRoster();ok=false;continue;
+                }
                 int level=proximity==null?volume:(int)Math.Round(proximity.Hearing(member.Character)*volume/100d,MidpointRounding.AwayFromZero);
-                bool mute=member.Muted||level==0;
+                if(!member.Muted&&(proximity==null||level>0))confirmed.Add(id);
+                level=Mix.Apply(member,level);
+                bool mute=level==0;
                 Discord_Client_GetRelationshipHandle(ref client,id,out var relationship);
                 if(relationship!=0){
-                    mute|=Discord_RelationshipHandle_DiscordRelationshipType(ref relationship)==2||Discord_RelationshipHandle_GameRelationshipType(ref relationship)==2;
+                    bool blocked=Discord_RelationshipHandle_DiscordRelationshipType(ref relationship)==2||Discord_RelationshipHandle_GameRelationshipType(ref relationship)==2;
                     Discord_RelationshipHandle_Drop(ref relationship);
+                    if(blocked){StopForBlock();return;}
                 }
                 if(mute)silenced.Add(id);
                 Discord_Call_SetLocalMute(ref call,id,(byte)(mute?1:0));
                 Discord_Call_SetParticipantVolume(ref call,id,mute?0:level);
             }
         }finally{if(peers.Data!=0)Discord_Free(peers.Data);}
+        SetPeers(confirmed,proximity==null&&Room.People.Any(m=>!m.Muted&&m.Discord!=Room.Self&&!confirmed.Contains(m.Discord)));
         verified=ok;verifyAt=Environment.TickCount64+(proximity==null?800:120);lastVolume=volume;
     }
     internal bool Pump(int volume,HashSet<string> allowed,IndoorView? proximity){
         long now=Environment.TickCount64;
-        if(failed||disposed||now-VerifiedAt>=15000||!connected&&now-Started>25000)return false;
+        if(PrivacyStop||failed||disposed||now-VerifiedAt>=15000||!connected&&now-Started>25000)return false;
         if(!ready)return true;
         int state=Discord_Client_GetStatus(ref client);
         if(state!=3)return !connected&&state!=5;
@@ -176,6 +266,8 @@ internal sealed class DiscordVoice : IDisposable
         var status=Discord_Call_GetStatus(ref call);
         if(status!=4)return !connected&&status!=6;
         if(now>=verifyAt||volume!=lastVolume||Room.People.Any(p=>!allowed.Contains(p.Character)))Verify(volume,allowed,proximity);
+        if(PrivacyStop)return false;
+        if(!connected)lastAudio=null;
         connected=true;Audio();return true;
     }
     public void Dispose(){

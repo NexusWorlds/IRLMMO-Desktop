@@ -1,8 +1,338 @@
 # IRLMMO Desktop
 
+## Desktop 0.0.212 | Android Alpha 0.1.267 (800) | Game Editor 0.108.0
+
+The standard UI uses a navy gradient, gold trim and gold primary actions. The gradient follows the reference image with its highlight about a third of the way down. Cards, text fields and secondary actions use lighter or darker shades for separation. Existing art, map backgrounds, custom colors outside the stock palette, health bars, item quality, danger and selection states keep their own colors. This is a rendering change. Existing layouts and saved drafts do not need a migration or re-export.
+
+Also included from Windows 0.0.211 and Android 799, Social changes Join Voice to Leave Voice directly below Party. The option requires a linked Discord account and membership in the selected character's party. A nearby call still offers Join with a switch confirmation. Leaving a party call keeps the party intact. Voice controls and individual levels remain in Party.
+
+### Verification
+
+Android passed 151 targeted tests with no skips. Checked the APK version and signing certificate. Windows ran Build-Desktop.ps1 -Test on the regular Release output after content sync. All 1,854 checks passed, plus the separate launcher and bundle check. The NuGet advisory feed was unavailable. In the first leave fixture, WPF had not laid out the reopened popup. The test now updates layout before walking the visual tree. The new finder-party-voice-leave expectation uses the same seven existing Social rows as Join. No previous checks or production baselines were removed.
+
+Reviewed sign-in, character selection, inventory, Social, Join, Leave, voice levels, chat, General, Discord, radial menus, guild bank, Auction House, achievements and combat results. Review caught older chat controls and the separate auction and combat result palette. UI-AUDIT reports zero gate failures in 736 captures, 3,263 observed nodes of 5,690, 33 lookup-only and 2,394 unobserved. There are still 16 generated occurrences in NPC, equipment comparison, Discord and Merrick fixtures. Fixture coverage does not prove every visual state.
+
+Editor Release and SceneCheck --website-theme passed. The editor opened 16 sheet collections and rendered the NPC workspace, native fields, Wanted Board, Progress, Achievements, Fine placement and Auction browse. Registered two missing scene names after the initial Progress preview failed. Verified a scratch copy of the current draft offline, then checked that the original draft hash was unchanged. No GameServer install or publication.
+
+### What remains
+
+**Unfinished** - Discord messages remain deferred. Existing updater, achievements and phone layout follow-ups carry forward. System-owned dialogs and original artwork are outside the theme.
+
+**Awaiting verification** - Compare a real phone with Windows for compact layouts, selected controls, dim overlays and uncommon states. Confirm two-way voice, remote names, volume levels and nameplate alignment in real calls.
+
+### What's next
+
+Use Social on a linked phone and PC in the same party. Check Join, exchange speech both ways, verify roster and volume, then Leave and rejoin without dropping party membership. Check nearby switching and compare Auction browse and the combat result on both devices. Continue the achievements and updater checks next.
+
+## Desktop 0.0.210 | Android Alpha 0.1.265 (798)
+
+With Discord linked and the selected character in a party, Social now offers Join Voice below Party in the world and indoors. Joining still requires the normal voice confirmation. The shortcut disappears while in party voice. A nearby caller must confirm switching calls. Party > Voice retains mute, deafen, per-player levels and leave.
+
+On Android the local speaker follows the visible right edge of the nameplate through turns, text width and guild lines. A hidden local name uses the earlier bubble-safe fallback. Desktop avatar drawing is unchanged. Both clients have new patch notes.
+
+### Verification
+
+Android passed 89 tests across 11 suites, including player and assistant membership, normal and mirrored labels, hidden-name fallback geometry, chat and menu order. Verified debug signer continuity with 797. No device or live Discord session was used.
+
+After the normal content sync, Build-Desktop.ps1 -Test -SkipSync -NoRestore passed on the regular Release output. The launcher target passed the offline login and bundle check. All 1,851 checks passed. The 735 captures included the seven-row menu and confirmation with both buttons. Verified the gold speaker below Party, the unchanged last Festival row, absence without membership or link, guest and assistant exclusions, cancellation, stale party and duplicate join guards. The initial source audit flagged the previously unused seventh shortcut. Added the three verified bindings for shortcut6 and its image and title, plus the new scene checks and ui667 prompt requirements. Fixed a WPF button type ambiguity in the new fixture. No existing expectations changed.
+
+UI-AUDIT.html reported zero gate failures, all seven native Image and TextBlock pairs and the two prompt bodies. The wider client retains 33 lookup-only and 2,394 unobserved nodes and 16 generated occurrences in NPC, gear comparison, Discord and Merrick. No missing or generated shortcut nodes. NuGet advisory information was unavailable (NU1900). The local pack preview left production unchanged.
+
+### What remains
+
+**Unfinished** - Discord messages remain deferred. Existing updater, achievement and phone layout follow-ups carry forward.
+
+**Awaiting verification** - Compare both clients with real linked players. On Android turn with a short and long name, guild tag, speech bubble and hidden name. Verify in the overworld, homes, dungeons and shared rooms.
+
+### What's next
+
+Join through Social with one Android and one Windows player. Check that both see each other and can repeat a phrase in each direction using push-to-talk and voice activation. Retest switching from nearby voice and leaving the party. No server install, editor update or publication is needed. Then resume the outstanding achievement and updater checks.
+
+## Desktop 0.0.209 | Android Alpha 0.1.264 (797)
+
+Both clients start muted and deafened, then reconcile Discord's client-wide settings with per-call mute, deafen, push-to-talk and voice activation. PTT release closes the microphone while keeping incoming sound on. Joining a room still requires consent. Verification, blocks, leaving, microphone permission and foreground checks remain in effect. The Discord SDK is unchanged.
+
+Party > Voice distinguishes "Only you in voice", "Waiting for Discord" and confirmed callers. The count excludes you. Names and volume controls require a server-approved identity in the actual Discord call. An unknown caller pauses both directions. A gold speaker shows participation, green waves show activity, red shows your mute and grey shows your deafen. A personal volume mute hides the other speaker and retains the control to restore volume. No voice samples, tokens or identities are logged. A solo meter indicates microphone input only.
+
+### Verification
+
+Android passed 57 tests across six suites. The new debug APK matches build 796's signer and includes the Discord bridge and SDK for all four ABIs. An offline mock exercised the native audio logic across 128 flag combinations and checked unknown arrivals, PTT release, re-verification, override recovery and blocks. The first Gradle attempt could not download a JDK. Using the installed JetBrains JDK 21 resolved it. Deprecation warnings and unstripped native libraries remain.
+
+The regular Launch-Desktop.cmd now starts 0.0.209 from Client/bin/Release/net9.0-windows. After the running client closed, the normal Release build passed Build-Desktop.ps1 -Test -SkipSync -NoRestore using the previously synced Android content. Verified the launcher target, EXE and DLL versions, content packs and offline login startup. The earlier separate build is optional. NuGet advisory data was unavailable (NU1900).
+
+All 1,849 Windows checks passed. UI-AUDIT.html recorded 733 captures and zero gate failures. Reviewed Party entry, waiting, two verified volume rows, one personal mute, deafen, verification, block, avatar speakers and Tavern entry. The Tavern fixture injects a sample speaking icon for illustration. The new voice-waiting contract requires the existing partyVoice collection, native voiceStateBody and talk controls and the shared actions while peer rows are absent. No existing requirement was removed. The audit still reports 33 lookup-only and 2,397 unobserved nodes across the client and 16 generated occurrences in NPC, gear comparison, Discord and Merrick. No missing voice bindings or new generated IDs were found.
+
+### What remains
+
+**Unfinished** - Discord direct messages remain deferred. Earlier updater, achievement and phone layout follow-ups are unchanged. No server patch, editor export or publication is part of this pass.
+
+**Awaiting verification** - Two physical devices, distinct linked accounts, microphone denial and retry, actual audio in both directions, foreground changes, PTT release, mute, deafen, block, reconnect, reversed join order and device routing. Visual parity still needs side-by-side verification.
+
+### What's next
+
+Start with Party Voice on both devices. Wait for each name and volume control. Press PTT again after verification and exchange a different short phrase in each direction. Repeat with activation, then in the same Guild Hall and Tavern floor within 3 m, at 12 m and after a door change. If either roster stalls, compare the two status messages before changing the server. Keep installation on Geoff's server PC. Resume the existing achievement and updater checks after the voice test.
+
+## Desktop 0.0.208 | Android Alpha 0.1.263 (796)
+
+The Windows client now renders every CheckBox with the General switch template. Click the row or focus it and press Space. Chat channel colors and Only actions remain separate. Quest tracking uses the existing square target and screen reader label beside each title. Privacy keeps edits in the draft until Save. Compact spacing keeps the switches and Save visible in the standard preview, with scrolling available in smaller windows. Login retains Windows credential storage and world buffs still wait for the server. Both clients include new patch notes.
+
+Android reserves system bar and camera cutout space outside popup layouts, subtracting any protection already provided by the parent. Character and bag layouts use the overlay dimensions, and quests, crafting and talents can use the host size while opening. Chat adds only the remaining keyboard height. NPC pages and the movable dungeon queue and release panels also respect the insets. The map stays edge to edge.
+
+### Verification
+
+Windows shared UI sync and Build-Desktop.ps1 -SkipSync -Test -NoRestore passed on the normal Release output with 1,843 tests and 732 captures. Chat-filter-only and privacy-draft retain their respective parent IDs and renderer kinds. The contract checks switch counts and the audit checks the track, thumb and checked position on every captured CheckBox. Reviewed login, buffs, chat, tracking and Settings captures. In the first preview the taller Privacy rows pushed Save out of sight. The final preview shows both switches and Save together. No earlier check was removed.
+
+UI-AUDIT.html reported no failures or missing lookups. Verified the seven native creation sites, the three General roles, questTrack0–2, ui305, ui1152Body and ui1072Body. The wider client still has 33 lookup-only and 2,397 unobserved nodes, plus 16 generated occurrences in NPC, gear comparison, Discord and Merrick. The local pack preview left the production baseline unchanged.
+
+Android assembled the debug APK from a temporary project copy because Gradle could not write in the original configuration. Input checks matched all 17 changed Android files. The existing debug certificate matched build 795. A first test run found the fixed-height story popup rising outside short landscape screens and a system toast in DiscordFriends. Oversized cards now fit the available viewport with their controls and that notice uses the in-game message. The final run passed all 76 selected tests in 12 suites, including the patch history, character sheet, overlay lifecycle, story buttons, Discord, quests and chat. The Android build reported deprecations and packaged native libraries without stripping symbols. No physical phone was connected.
+
+### What remains
+
+**Unfinished** — No known blocker for these changes. Unresolved achievement, Discord and updater work from 0.0.206–207 stays separate. This update does not publish content.
+
+**Awaiting verification** — On a Pixel 9 compare the sheet, bag, chat keyboard, NPC windows and nested prompts in the world and in a home or dungeon. Test both gesture and three-button navigation. Physical input, accessibility and Windows scaling still need device checks. Previous two-player checks remain open.
+
+### What's next
+
+Start with the character sheet in a home, then repeat on the map. The name and close button should sit below the camera, with one inset and a reachable bottom row. On Windows, verify switching chat channels, saving Privacy and tracking a quest at the preferred display scale. Next verify the five staged achievement goals and linked rewards. No new server install, editor update or export is required. GameServer 803 remains the baseline for public nameplate checks.
+
+## Desktop 0.0.207 | Settings and scrolling
+
+Reference builds are Android Alpha 0.1.262 (795), Game Editor 0.107.1 and GameServer 803. This patch updates the regular Windows Release build and its in-game patch notes. Android, the editor and the server are unchanged. No new installation on the server, content export or live publish is required.
+
+In Settings → General, click anywhere on a nameplate row or focus it and press Space. The three switches use the Android row colors, border, label and spacing, with a teal thumb at the right for on and a light thumb at the left for off. The two public switches dim during synchronization. The local switch stays available. No preferences are reset.
+
+Scrollable game panels now hide their bars. Scroll with the wheel or trackpad. Native scrolling and focus behavior remain in place, including chat follow, multiline input, independent standings and nested trade lists. Standings use the released width. No settings or controls were added for scrolling.
+
+### Verification
+
+Synced shared UI and ran the normal Release build with -Test. All 1,828 tests passed. The visual tree check found no visible scrollbars in 730 captures across 722 fixture names. A wheel event over a switch moved General, and its last row was reachable. The existing two-list check confirmed independent scrolling in standings. Reviewed the rendered on, off and pending rows against the supplied screenshot, plus login, quests, chat, trade, Privacy, Sounds, guild bank, standings, loot and other representative captures.
+
+UiContract adds nameplate-sync using the existing General subtree so the pending state must retain all three switches and explanation. No baseline was relaxed. UI-AUDIT.html reported zero failures. All five nameplate roles appeared, with the WPF CheckBox retained for keyboard input. Across the wider client 3,260 nodes were observed, 33 were lookup-only and 2,397 were unobserved. The 16 generated occurrences were in NPC, gear comparison, Discord and Merrick. These counts leave coverage gaps outside the tested states. An initial source check rejected a layout element in the switch template and passed after changing the layout. NuGet could not fetch vulnerability data (NU1900). Pack verification passed and the production baseline was unchanged.
+
+### What remains
+
+**Unfinished** — No known implementation issue for this change. The earlier achievement, Discord review and updater items in the 0.0.206 report remain open.
+
+**Awaiting verification** — Physical trackpad and keyboard use at different Windows display scales, direct comparison with a running phone, and the two-client nameplate and character sheet checks from 0.0.206. No live session was used.
+
+### What's next
+
+First, scroll from the switches to the bottom of General and back at your usual display scale. Check independent scrolling inside trade and standings. With 803 running on the separate server, compare title and guild tag visibility on a second client after one refresh. Then verify the five staged achievement goals and linked rewards before moving to content.
+
+## Nameplates and Character | Windows 0.0.206 • Android Alpha 0.1.262 (795) • Game Editor 0.107.1 • GameServer 803
+
+Settings → General → My nameplate has three immediate switches, all initially on. **Show my name** controls your own overhead label on that device for this adventurer. Name visibility to others, the HUD and the sheet are unchanged. **Show my title** and **Show my guild tag** apply to the wearer everywhere on updated clients. These flags do not remove a selected title or guild membership. The name and optional gold [Tag] share line one, with the selected earned title below if present. Empty pieces take no space.
+
+The world and home/instance renderers use authenticated batches of up to 128 character IDs, with a refresh after roughly 15 seconds for other players. The server derives public decorations from guild membership and earned title selection. The client sends no locations or display text. If a sync fails, the game keeps the name and any last confirmed values and offers retry in General. This controls overhead display only. Older clients may still render their existing guild tag field.
+
+Avatar & Gear moves the name to the header and keeps the title picker, class, XP and Appearance studio. The five rows place rings between Head and Neck, Face opposite Legs, and both hands between Feet and Pet. Android retains swipe navigation. Windows retains arrows and the movable window. The stage grows with available height and scrolls on short screens. Editor 0.107.1 previews the sample name, square tiles and cropped scene. No achievement draft changes or content publish are required for this patch. Both in-game histories were updated.
+
+### Installation and verification
+
+On the GameServer PC, extract IRLMMO-Nameplates-Server-803.zip into a fresh patch folder and run the following from that folder with 802 installed.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-Nameplates.ps1 -Apply -RebuildApi
+```
+
+The installer previews without flags. It verifies sources, records backups, registers one new table, builds the API and portal, runs targeted .NET tests and checks readiness after the requested Compose rebuild. The disposable 802 preview and deliberate build-failure rollback passed. The local .NET 9 harness checked request validation, owner-only changes and public response shape with simulated data. No live deployment occurred.
+
+The signed Android debug APK passed 62 targeted tests and matches the 794 signing certificate. The editor and SceneCheck built in Release. Settings and save/reopen preview checks covered 320 × 640, 412 × 892, 800 × 1280 and 640 × 320. The normal Windows Release passed 1,827 checks and the UI audit with 729 captures. NuGet could not retrieve online vulnerability metadata. The local pack preview left the production baseline unchanged.
+
+### What remains
+
+**Unfinished** — No outstanding implementation blocker for the requested displays. Prior achievement content reachability, pin storage and offline recipient limitations, Discord review and updater work remain separate. Five previously deferred goals were staged after the Pass 3 report. This patch does not publish them.
+
+**Awaiting verification** — Check the 803 PostgreSQL migration and two real clients. Compare Android on-device font scaling, facing, overlapping followers, chat and voice with the Windows world, homes, Tavern, guild hall and zoomed dungeon. Confirm a reconnect and a character switch preserve the right preferences. Earlier live achievement, Discord and distribution checks still apply.
+
+### What's next
+
+Geoff installs 803 on the separate server. With a titled guild member and a second player, hide the local name, then toggle title and tag independently. The observer should always see the name and should see only the chosen decorations within one refresh. Verify a ring, Face and both hands open the right item on both clients. The next content check is reachability of the five staged achievement goals and their linked rewards before the planned content work.
+
+## Achievements Pass 3 | Windows 0.0.205 • Android Alpha 0.1.261 (794) • Game Editor 0.107.0 • GameServer 802
+
+The standard catalogue now has 60 definitions. Ten new goals are enabled and five are available in the editor for later activation. Players still use Achievements, the tracker and Character Sheet. Opening a category shows the most advanced unfinished goal first, matching the Next preview. Finished goals follow the unfinished ones. Goals with multiple parts show a percent. A count of 1,000 enemies remains a count.
+
+| Group | New enabled goals |
+|---|---|
+| Dungeons & Raids | Into the Depths, Return to the Depths, Everyone Comes Home |
+| Social & Guilds | Better Together, A Reliable Ally (Stalwart Ally title) |
+| Exploration | Off the Beaten Path |
+| Quests & Stories | Dear Diary, Local Legend (Local Legend title) |
+| Homes & Villages | Making It Home, Good Neighbour |
+
+The server records ten additional counters. Dungeon and area records start with Server 802. Eligible finder clears require a combat contribution in a victory. Two humans must contribute to a shared victory for cooperative credit. Damage, healing, protection and support qualify. Hired allies cannot provide the second human. A downed player or hired ally prevents flawless credit even following revival. The character must be present for every fight from the start. Finder seasonal stages qualify. Standalone editor previews are excluded. Chests count per map and placement, event phases per rewarded occurrence, and journal pages per permanent map and page. Retained historical records for these activities and personal home actions can count. Titles use the existing Character Sheet selector. No new mail or currency payouts.
+
+### Server handoff
+
+Geoff installs 802 over 801 on the separate GameServer PC. Extract the patch, then run `powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-Achievements.ps1 -Apply -RebuildApi`. The installer checks versions, backs up sources, registers WorldActivityMigration, runs the real server builds and focused tests and verifies API readiness. The migration checks the ten definitions and five database triggers. The defaults need no publish. Install 802 before publishing new editor rules. No live deployment or distribution was performed here.
+
+### Verification
+
+Both client patch histories have matching entries. The Android build succeeded after staging the existing debug key in a writable temporary directory. All 48 targeted tests passed and the APK signature matches 793. The normal Desktop Release passed 1,818 tests and 727 captures. NuGet vulnerability data was unavailable (NU1900). The Game Editor Release passed scratch draft save, reopen, export and validation. Game Editor and Android have matching Progress.editor.json. A .NET 9 harness with simulated storage tested the actual rules and activity helpers including repeat clears, late arrivals, solo and co-op participation, downing, titles and scope. The extracted installer passed a source preview and a forced build failure restored the fixture. PostgreSQL and a full .NET 10 server checkout were unavailable on this PC.
+
+### What remains
+
+**Unfinished** — A Change of Scenery and Dungeon Delver await three confirmed reachable dungeon maps. Look Closer needs ten chest placements, Right Place, Right Time needs recurring adventure events, and Trailblazer needs both. The saved map draft has three adventure chests and no configured event sites. Keep these five off until the content is reachable or thresholds are revised. The Pass 2 limitations around stored pins and offline recipient totals, and earlier Discord and updater work, remain open.
+
+**Awaiting verification** — Check the live migration, retained records, concurrent clears, reconnects and title ownership on two clients. Confirm access to all three distinct adventure areas in the current seasonal rotation. The prior mobile large-font and keyboard checks, two-device chat and voice, portal review and distribution checks remain open.
+
+### What's next
+
+After 802 is installed, clear a finder dungeon with only AI and refresh twice. Check that one clear and zero cooperative clears are recorded. Repeat with a second contributing human and verify one cooperative clear on both clients. Check a downing and revival, a returning guest, a reset chest and a second character. The next achievement work is to confirm published map coverage, then enable the staged goals in dependency order and verify the linked titles on Android and Windows.
+
+## Achievements Pass 2 | Windows 0.0.204 • Android Alpha 0.1.260 (793) • Game Editor 0.106.0 • GameServer 801
+
+The standard catalogue grows from 26 to 45 definitions, including the annual template. Four goals depend on other achievements. Five more titles can be earned. Choose **Linked goals** or **With rewards** to narrow the list, or search for a prize. Open Seasoned Adventurer to see how many of its four goals you still need. Select an unfinished goal to inspect or track it. Back restores the parent and its place. The existing Character Sheet handles titles and Mail handles all gold and items.
+
+Battle Tested awards three healing potions, Always Happy to Help awards 100 gold and From Field to Forge awards five Copper Ingots. Earlier progress counts toward achievement completion and new titles. By default these three prizes require an incomplete first evaluation, then completion. Editing the reward does not resend it. A stored decision per scope, owner and achievement records payment or historical exclusion. An account prize goes to the character who earns it.
+
+In Game Editor → Achievements, use Requirements for all, any or a specific number of completed goals. Prerequisites gate eligibility. The Rewards tab offers a title, gold and a single item stack. Gold or an item shows optional subject and multiline message fields with a preview. Blank fields keep the default wording. The first-sync option includes qualifying historical progress on a goal's first evaluation. Review changes before using the existing world publishing workflow. The offline review lists affected definitions and cannot count live recipients.
+
+### Server handoff
+
+Geoff installs Server 801 over 800 on the separate GameServer PC. From the extracted folder run `powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-Achievements.ps1 -Apply -RebuildApi`. The installer checks sources, registers LinkedAwardsMigration, backs up changes, runs the server builds and focused tests, rebuilds the API and portal and verifies build 801. Install before publishing new rules or mail wording. The standard expansion needs no editor publish. Server 800 still supports the earlier achievement book and tracking.
+
+### Verification
+
+Both patch histories have matching new entries. Android passed 47 focused tests and the signed debug APK passed signature and version checks. The Windows Release run passed all 1,817 tests and produced 726 captures. NuGet vulnerability metadata was unavailable (NU1900). The local preview pack passed, with the production baseline unchanged. The editor Release build and scratch draft tests verified the linked quota, invalid relationships, mail validation, preview, save, reopen and JSON export. A local .NET 9 harness used the server rules, synchronization, attachment creation and response filter with simulated storage. It verified historical suppression, later payment, replay protection, title unlock, hidden data and a customized letter from the scratch export. The extracted installer passed preview and restored all files after a deliberately failed fixture build. No live server, client distribution or player data was changed.
+
+### What remains
+
+**Unfinished** — Additional activity counters and their content are for Pass 3. Completed pins remain hidden until the next tracking edit removes them from storage. Offline review lacks live recipient totals. Earlier Discord, game and updater gaps remain listed in the Discord Pass 6 report.
+
+**Awaiting verification** — The full .NET server build, database migration and real mail claim require the GameServer PC. Check simultaneous requests, account and character isolation, title display in chat, tracking replacement, pin cleanup and reconnection, a second device, mobile keyboard and large fonts. Live distribution, two-device Discord calls and portal review remain open.
+
+### What's next
+
+After Geoff installs 801, open Achievements on a fresh character before qualifying for a prize. Track a missing requirement of From Field to Forge on Android. Reopen it on Windows, finish both goals and check for exactly one message containing five Copper Ingots across refreshes. Compare with an established qualifying character and test edited wording on a test release. Then start Pass 3 by auditing new activity counters against server events, adding once-only recording and porting the corresponding goals to Android first and Windows second.
+
+## Achievements Pass 1 | Windows 0.0.203 • Android Alpha 0.1.259 (792) • GameServer 800
+
+Open Achievements to browse categories and see the next goal, or search for a name, requirement or title. The scope switch is shared by Goals and Statistics. Choose Filter to see progress, the final 25%, earned or unearned goals and title rewards. Journal contains the Adventure Journal and a direct route to the Event Journal. Unrevealed achievements stay out of search and category totals.
+
+Select a goal and choose Track. Three slots are available per character across both scopes. A fourth choice lets you replace an existing goal directly. The compact list and the star rows below quests open the exact achievement. Quest slots are unchanged. Completed goals disappear from tracking. Unlock notices also open the matching achievement. Acknowledgement stays independent of payment.
+
+In Character Sheet → Avatar & Gear, choose the line below the name. Pick a title to wear it or select No title. The game shows the source achievement where available. Earned details can equip a title directly. New unlocks leave the current selection alone. Titles use existing chat ownership and selection records. This pass preserves all 26 definitions and reward rules. It does not introduce world nameplates, title backfills, additional prizes or new achievements.
+
+### Server handoff
+
+Geoff installs the supplied Server 800 archive over 799 on the separate GameServer PC. In the extracted directory run `powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-Achievements.ps1 -Apply -RebuildApi`. Omitting both switches previews the changes. The installer checks existing sources, adds the migration and snapshot filter without replacing journal handling, runs the real server builds and focused tests, then deploys the API and admin service when requested. No editor catalogue publication is necessary. Older servers still allow browsing but cannot save tracking or title choices through the new UI.
+
+### Verification
+
+Both histories gained a matching player-facing entry. Reviewed the protected Windows Release output and captures for the identity card, search, filters, pinned shortcut, tracker, category progress, goal details, both equipped and available title states, picker, pre-800 guidance, statistics and journal. Build-Desktop.ps1 -Test passed 1,814 checks after Sync-Content.ps1. In UI-AUDIT.html all 44 nodes under awardBook were observed, including the search control, as was sheetHonor. The audit recorded 723 captures and 3,250 observed nodes. Elsewhere 2,398 nodes remain unobserved, 33 are lookup only and 16 generated occurrences need broader coverage. The achievement captures added no generated IDs. NuGet vulnerability metadata was unavailable during build. The local Windows content preview left the production baseline unchanged.
+
+Android debug APK signature and version were checked. All 46 focused tests passed after resolving a heading ID collision and preserving the first-page swipe layout. A broader run also included the old time-played suite. Four time checks passed and its auth source fingerprint assertion failed. The guarded authentication files are unchanged in Git and the old baseline was left intact. No physical Android run or live server calls.
+
+Server policy and handler tests used .NET 9 with local stand-ins for the database and service, including cross-character rejection, stale revisions, cap and replacement, secret and completed exclusions, title ownership, clearing and journal preservation. Windows PowerShell 5.1 verified the archive against a staged 799 build, the journal-aware lifetime route and the migration runner. An intentional build failure in a disposable fixture verified source rollback. The real .NET 10 project, PostgreSQL and Docker verification remain on Geoff’s server.
+
+### What remains
+
+**Unfinished** — General linked goals, authoring and historical reward controls, new activity counters and expansion content are planned for Passes 2 and 3. Title previews use the catalogue’s existing description suffix. A completed pin is hidden immediately and cleaned from storage on the next tracking edit. The earlier Discord, game and updater limitations remain in the Pass 6 report below.
+
+**Implemented and awaiting verification** — Check a real update from 799, large Android fonts and scroll behavior, mobile keyboard, both device sizes, two characters, cross-device tracking and chat display. Confirm the existing festival titles are available to their owners. Check live distribution separately. Prior two-device voice and Discord review checks remain open.
+
+### What's next
+
+Install 800. Track a partially complete achievement on Android and reopen the same character on Windows. Check the star opens the correct goal, replace one of three tracked goals, finish a goal and confirm the star clears. Wear an earned title, confirm the chat prefix appears once, then remove it on the other client and verify the original sheet on reopening. Check the second character is independent. Then start Pass 2 with shared rule validation, editor configuration, a historical-grant preview and duplicate-safe delivery before introducing any new rewards.
+
+## Discord Pass 6 | Windows 0.0.202 • Android Alpha 0.1.258 (791) • Game Editor 0.105.2
+
+**No new server patch.** Keep Server 799 for all Pass 5 features. These clients reuse the existing party and room voice routes. Voice still requires a linked account, age confirmation, voice authorization and device permissions. Nothing was published to the website or Discord portal.
+
+Open **Party → Voice** or the active voice menu in the Guild Hall or Tavern. Tap a caller’s name to cycle between 50%, muted and full volume. This changes only what you hear in this call. Your device volume, game mutes and distance still apply. A new call starts with fresh levels, including a new room after a door transfer. Use **Mute** to silence your microphone and **Deafen** to pause both directions. When using push to talk, press again after roster verification. Retry on the Android approval screen after a failed attempt. Windows can start account setup from Voice.
+
+A detected Discord block ends your entire local voice call. The other participants may continue talking. Blocking someone through Friends warns you before leaving the call. This conservative behavior avoids relying on one-way playback mute for privacy. It does not provide selective two-way muting while remaining in the call. External changes depend on the SDK reporting them. **Ignore in IRLMMO** continues to affect activity and invitations only. Discord messaging and linked channels remain deferred.
+
+### Review readiness
+
+Use the IRLMMO Discord review guide for the two-device test, feature inventory, recording plan and open portal fields. The minimum test is one linked Windows caller and a different Android caller. Check a third speaker when available. Verify actual sound on both devices, blocked callers before joining and during a call, microphone denial and retry, alternate audio devices, background, room changes, sign-out and forced loss of connectivity. Repeat with push to talk and voice activation. Check that leaving closes the microphone and no stale button can open a new call. Offline results do not establish production approval.
+
+## Discord Pass 5 | Windows 0.0.201 • Android Alpha 0.1.257 (790) • Server 799
+
+Open **Social → Friends**. Up to three active Discord friends or invitations appear beside your game friends. Counts show game friends and the number of Discord shortcuts shown. Tap a name to act on an invite. **Join party** uses your current character. Invites opened outside the game still ask for confirmation.
+
+Open **Discord friends & invites → Find or add a friend**. Filter your list by name or username, or select **Add friend** and enter an exact Discord username. The game keeps this search separate from player lookup. Choose a pending request to cancel it. Removing a friend or blocking someone changes Discord relationships. Removing a Discord friend leaves the separate IRLMMO friends list intact. Guests keep their existing limits.
+
+**Ignore in IRLMMO** hides that friend's activity and party invites here. Select their name in the full Discord list to undo it. Server 799 checks both directions before authorizing party access. The choice follows the link across devices and disappears on unlink. Discord-wide Ignore is unavailable in the bundled SDK. This does not mute game chat.
+
+Linked sharing updates the scene while you travel. Party hosts see the human player count refreshed about every 20 seconds. A full party, a change of leader or a disbanded party can end hosting. Returning players can see a recent valid invite near the top after linking. If needed, select the host and **Recover party invite** before it expires. The public download page stays the same. No automatic admission or Discord messaging.
+
+### Verification with Server 799
+
+Install the separate 799 patch over 798 on the GameServer PC. Back up the database first. The installer adds one column for link-specific preference keys at API startup. Check /server-build for build 799 and discordParties 3. No new redirects, secrets or portal changes are needed for this patch. The previous guest prerequisites still apply.
+
+Use two disposable linked accounts to check the full friend request, cancellation, removal and block flows. Send an invite, join once, change the roster and confirm the count on Discord. Test an expired invite, a denied join and return after installing. Check Ignore across devices after the next session refresh, then undo it and send a fresh invitation. Switch areas during linked sharing and confirm that character names, coordinates and private location details stay hidden. Check stopping, relinking and loss of connectivity.
+
+## Discord Pass 4 | Windows 0.0.200 • Android Alpha 0.1.256 (789) • Server 798
+
+From Social → Friends, select **Link Discord for invites** or **Resume Discord**. When guests are enabled, **Discord friends & invites** offers linking and guest access together. The first confirmation asks whether you are at least 13 and meet Discord’s minimum age in your country. Cancel to keep playing without enabling Discord. The game remembers the confirmation across characters and devices. It does not ask for a birth date or country. A valid saved grant resumes directly. A missing or expired grant may need fresh authorization. Review any additional permissions before accepting. No Discord messaging or linked-channel integration was added.
+
+Settings → General → Discord still shows your account and lets you unlink. Device activity sharing, linked sharing and joining voice remain separate choices. Guests can view relationships, respond to requests and block or unblock. Party invites, linked sharing, account settings in the SDK and voice require a full link. **Stop guest access** pauses guest use. Linking later can transfer guest connections to your approved account. It is a separate action from unlinking.
+
+### Installation and checks
+
+Install the separate 798 patch over 797 on the GameServer PC before testing. The API adds discord_access at startup. Only the confirmation and account mode are stored there. Previously linked users confirm once and keep their link. Older clients cannot complete that first step. Existing OAuth configuration is enough for normal linking. For guest tests only, confirm Discord has enabled provisional accounts and set IRLMMO_DISCORD_BOT_TOKEN privately on irlmmo-api. Do not put it in a client or repository. Without the token there is no guest offer. The patch README explains setup, limitations and live checks.
+
+The server binds access to the signed-in user and rechecks authorization before issuing credentials. A guest uses a derived external game-account identifier, a memory-only bearer and an SDK subject check. The server handles merge and unmerge. Guest opt-in is separate from OAuth cancellation. Test with disposable accounts before rollout, including a failed permission review after an upstream merge. The provider can change the provisional identity on unmerge. Stopping guest access does not erase Discord data. Neither a self-declaration nor offline tests establish Discord approval.
+
+## Discord Pass 3 | Windows 0.0.199 • Android Alpha 0.1.255 (788) • Server 797
+
+Connect Discord Social in Settings → General. In Social → Friends → Discord friends & invites choose a friend. When starting a new offer, Invite new player asks before hosting for 30 minutes. Normal hosting stays at five minutes. Stop linked sharing to end an existing offer before changing modes. The sender needs to stay connected and keep the party open. Confirm a new-player invite only if you want Discord to include download instructions. Discord can omit text with presence-only access. Copy download link copies only https://irlmmo.nexusworlds.com/ for manual sharing. Shared activities include a Download IRLMMO button for other viewers. This does not change Discord’s native Join button.
+
+After installing or updating to this pass, sign in, choose a character and connect the invited Discord account. Select the host from your Discord friends. Recover party invite asks for confirmation, then checks the outstanding invitation on Server 797. Normal SDK Join still works with the original party secret. Both entry points consume the same approval. Nothing is embedded in the website URL. There is no automatic party admission or reserved place. Expiration, changing party, session replacement or API restart can invalidate an offer. Recovery uses the selected host’s current invitation. Unlinked users, blocked or full parties and expired offers cannot bypass the game’s party checks.
+
+The website currently offers Windows 0.0.138. No MSI, Android distribution, portal setting or public policy was changed. Review the proposed terms and privacy pages in the Desktop project under Tools/DownloadPage/PolicyReview. Add approved links after publication. Test with two Discord identities, including one without the game installed. Check invite text with both permissions levels, profile button, manual copying, refusal, restart, a valid recovery, replay and revocation. Do not share raw authorization URLs or session tokens.
+
+## Discord permission review | Server 796, Windows 0.0.198 and Android Alpha 0.1.254 (787)
+
+The reported 795 communications error came from IRLMMO's permission check. The first extra permission was in a group of five. The exact live grant remains unknown. Start with Settings → General → Connect Discord Social and approve the linked Discord identity. Existing links can stay in place. If prompted, open Review permissions. Cancel leaves the stored game link and grant unchanged. Allow and retry starts a fresh Discord approval because the original code was single-use. A normal presence grant skips this extra step. Expect Connected on Windows and Discord Social Experience on both clients once the SDK is ready. Check again after restarting.
+
+The game still asks for openid and sdk.social_layer_presence. Only named additional SDK permissions can be reviewed. The game server rejects other permissions and checks the original identity again. The prompt describes the rights included in the token, which can include reading and sending DMs. This patch implements no messaging UI or automatic voice connection. Verify privacy disclosures before release. Sharing remains optional. Earlier client versions cannot complete a permission review. Run Check-Discord.ps1 from the 796 package for the latest filtered permission event across all users within ten minutes. Do not post raw OAuth data.
+
+## Windows 0.0.197 | Discord approval recovery
+
+Use Launch-Desktop.cmd and Settings → General. Start Connect Discord Social and approve the Discord identity already linked to the game. A verified session shows Connected next to the account name and offers Discord Social Experience. An interrupted approval now leaves its message above the action across Settings refreshes. Retry in browser starts a separate five-minute consent request with the same registered desktop callback. Retry Discord connection instead asks for a fresh session after a connection failure. Keep Discord and the game open while completing consent.
+
+Server 794 and both existing OAuth2 redirects remain the prerequisites. No new server package or mobile client is required. Android remains at Alpha 0.1.253 (786). The Windows patch history includes this recovery change. See PORT-PARITY.md for release verification and remaining live tests.
+
+## Windows 0.0.196 | Discord desktop authorization
+
+The Discord SDK now handles Windows authorization for linking, reconnecting and voice. The game waits for approval, confirms receipt, then verifies the linked identity through the server. The Cancel linking action stops the SDK attempt. A fresh attempt is required after expiry.
+
+Use IRLMMO-Discord-Desktop-Auth-Server-794.zip over 792 or 793 on the GameServer PC. Check [the application's OAuth2 redirects](https://discord.com/developers/applications/1578606018185924701/oauth2/general). Register `http://127.0.0.1/callback` and keep `discord-1578606018185924701:/authorize/callback` for Android Alpha 0.1.253 (786). Desktop 0.0.196 supersedes older Windows instructions for new approvals. No changes to public client settings, existing links or Android installation are required.
+
+Close the previous authorization tab and use Settings → General → Connect Discord Social. Verify that the same account reaches Discord Social Experience, then relaunch. Local tests use the installed SDK argument objects and simulated results. Live approval, denial and persistence are pending. See PORT-PARITY.md for the test record and remaining work.
+
+## Discord friends and parties | Windows 0.0.195 and Android Alpha 0.1.253 (786)
+
+On GameServer 794 with the current Windows client, connect your existing identity in Settings → General → Connect Discord Social. Open Social → Friends → Discord friends & invites. Choose a friend to see requests, invitations or block controls. Ignore invites this session is local to the game. Sharing through the linked account is optional and pauses activity through the local Discord login.
+
+Install IRLMMO-Discord-Parties-Server-793.zip on the GameServer PC after 792 for hosting, direct invites and Ask to Join. Hosting can create a normal party and lasts five minutes. Invitees confirm the character before joining. The game rechecks the leader, party access and space. The displayed headcount reflects the start of hosting.
+
+Both patch histories are current. The protected Release passed 1,757 tests, Android passed 54 selected tests and the editor checked four viewport sizes. The installer and handler were tested offline. Verify invitations using two live accounts after deploying 793. See PORT-PARITY.md for the remaining review work.
+
+## Prior release | Windows 0.0.194 and Android Alpha 0.1.252 (785)
+
+Game Home → Patch notes includes both Discord updates. On GameServer 792 open Settings → General and use Connect Discord Social with the already linked identity. No unlink is needed. Once verified, Discord Social Experience opens the connected games settings. Voice authorization and optional activity through the local Discord login remain separate. The game requests the irlmmo_compass image on both devices. Upload that existing PNG to the application's Rich Presence art assets under that key.
+
+Use the 792 installer on Geoff's GameServer PC after 791. Older servers keep the original link controls. See PORT-PARITY.md for offline verification, the server dependency and outstanding live tests.
+
+Release passed 1,748 Windows checks and 40 targeted Android tests. The settings tab width and linked-only action coverage were corrected during verification. Both Discord releases appear together in the Windows capture and were found in the Android APK. The installer passed fixture checks including rollback. The real .NET 10 build, migration, cross-device approval, activity artwork, voice and revocation still need live verification.
+
+## Previous Discord update | Windows 0.0.193 and Android Alpha 0.1.251 (784)
+
+Windows 0.0.193 introduced the following changes. In Settings → General, Discord checks the game account automatically. Link, cancel, retry or unlink there. The linked name appears when the server provides it. Voice uses that link and its own authorization. Rich Presence is an independent opt-in on each device and uses the account signed into the local Discord app. Switching Windows applications leaves opted-in activity running during play and ends voice. Android clears activity in the background.
+
+To test, sign in to the Discord desktop app, enter the world and enable sharing. Wait for “Sent to Discord”, switch to Discord and check the activity and timer from an account with permission to see them. The message confirms SDK acceptance only. Restart Discord without moving the character and allow two minutes plus response time for renewal. Check that opting out clears the activity.
+
+The regular Windows Release passed 1,745 checks. Android passed 39 selected tests and the editor preview passed at four sizes. The initial consent text clipped and was corrected in the shared layout. Live visibility, account callbacks, voice and production approval remain unverified. No GameServer patch or publication. See PORT-PARITY.md and the Android repository's docs/DiscordReview.md for remaining production requirements and the test plan.
+
 ## Patch notes | Windows 0.0.192 and Android Alpha 0.1.250 (783)
 
-The regular Launch-Desktop.cmd starts the local 0.0.192 Release build. Open Patch notes on Game Home to see the installed version and release history.
+Windows 0.0.192 restored the patch history. Open Patch notes on Game Home to see the installed version and release history.
 
 The Windows history now includes all 145 versions from 0.0.48 through 0.0.192. The Wanted Board entry belongs to 0.0.118. Version 0.0.191 covers the wallet and shop icons. Android has 249 entries for builds 532 through 783. There is no documented Android 541, and 757 and 760 were server or editor changes. Earlier summaries were reconstructed from port reports and build records. Internal update trials are identified in the list.
 

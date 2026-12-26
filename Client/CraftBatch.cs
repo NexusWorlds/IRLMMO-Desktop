@@ -83,7 +83,7 @@ public sealed partial class MainWindow
         }
         static Grid Card(StackPanel body,bool reward){
             var frame=new Border{Child=body,Width=reward?370:390,Padding=reward?new Thickness(18,16,18,16):new Thickness(12),
-                CornerRadius=new CornerRadius(18),BorderThickness=new Thickness(3),Background=Ink(reward?"#2B2725":"#1F1B19"),BorderBrush=Ink("#B05C2B")};
+                CornerRadius=new CornerRadius(18),BorderThickness=new Thickness(3),Background=UiCatalog.Brush(null,"fill",reward?"#2B2725":"#1F1B19"),BorderBrush=Ink("#B05C2B")};
             var layer=new Grid{Background=Ink("#94000000")};
             layer.Children.Add(new Viewbox{Child=frame,StretchDirection=StretchDirection.DownOnly,Margin=new Thickness(12)});
             return layer;

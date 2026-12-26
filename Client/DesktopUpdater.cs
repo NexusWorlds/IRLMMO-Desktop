@@ -23,7 +23,7 @@ public sealed partial class MainWindow
         var meter = new ProgressBar
         {
             Height = 9, Maximum = 1, Margin = new Thickness(0, 7, 0, 0),
-            Background = new SolidColorBrush(Color.FromRgb(34, 55, 79)),
+            Background = WebsiteTheme.Control,
             BorderThickness = new Thickness(0), Foreground = gold
         };
         var detail = SharedUi.Text(catalog.Node(doc, "note36Body")!, "");

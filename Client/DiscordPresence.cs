@@ -18,7 +18,17 @@ internal sealed class DiscordPresence : IDisposable
     private static int sequence;
     private static DiscordPresence? active;
     private readonly Dictionary<string,int> previous=new();
-    private long next,deadline;
+    private long next,deadline,refresh;
+    private bool reconnect;
+    internal static bool Due(long now,long next,long deadline,long refresh,bool unchanged) =>
+        deadline==0 && now>=next && (!unchanged || now>=refresh);
+
+    internal static string Failure(int type,int code) => type switch {
+        9 => "Open the Discord desktop app and sign in. Retrying automatically.",
+        1 => "Discord network unavailable. Retrying automatically.",
+        8 => "Discord denied access. Check the signed-in desktop account.",
+        _ => $"Discord update failed ({type}/{code}). Retrying automatically."
+    };
     private readonly ulong started=(ulong)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     private int generation;
     private nint client;
@@ -32,7 +42,8 @@ internal sealed class DiscordPresence : IDisposable
             p.deadline=0;
             if(Discord_ClientResult_Successful(result)!=0)p.Status="Sent to Discord\n"+p.sent;
             else{
-                p.Status="Discord unavailable. Check that the desktop app is signed in.";
+                p.Status=Failure(Discord_ClientResult_Type(result), Discord_ClientResult_ErrorCode(result));
+                p.reconnect=true;
                 p.next=Environment.TickCount64+1000L*(long)Math.Clamp(Discord_ClientResult_RetryAfter(result)+1,15,86400);p.sent="";
             }
         }finally{Discord_ClientResult_Drop(result);}
@@ -47,7 +58,9 @@ internal sealed class DiscordPresence : IDisposable
         }
         string line=PartyText(count);
         string summary=details+(line.Length>0?" • "+line:"");
-        if(deadline!=0||now<next||sent==summary)return;
+        // The local Discord process can restart without notifying an idle RPC client.
+        if(!Due(now,next,deadline,refresh,sent==summary))return;
+        if(reconnect){Dispose();reconnect=false;}
         if(client==0){Discord_Client_Init(ref client);if(client==0)throw new InvalidOperationException();Discord_Client_SetApplicationId(ref client,AppId);}
         nint activity=0,timestamps=0;
         void SetText(string value,bool state){
@@ -58,9 +71,10 @@ internal sealed class DiscordPresence : IDisposable
         try{
             Discord_Activity_Init(ref activity);Discord_ActivityTimestamps_Init(ref timestamps);
             if(activity==0||timestamps==0)throw new InvalidOperationException();
+            Artwork(ref activity);
             Discord_Activity_SetType(ref activity,0);SetText(details,false);if(line!="")SetText(line,true);
             Discord_ActivityTimestamps_SetStart(ref timestamps,started);Discord_Activity_SetTimestamps(ref activity,ref timestamps);
-            next=now+5000;deadline=now+15000;active=this;generation=++sequence;sent=summary;Status="Updating Discord\n"+sent;
+            next=now+5000;deadline=now+15000;refresh=now+120000;active=this;generation=++sequence;sent=summary;Status="Updating Discord\n"+sent;
             Discord_Client_UpdateRichPresence(ref client,ref activity,completed,0,generation);
         }finally{if(timestamps!=0)Discord_ActivityTimestamps_Drop(ref timestamps);if(activity!=0)Discord_Activity_Drop(ref activity);}
     }

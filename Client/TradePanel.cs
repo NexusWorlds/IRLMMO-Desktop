@@ -73,7 +73,7 @@ public sealed partial class MainWindow
     }
     FrameworkElement BuildTradeBody(double w,double h){
         var stack=new StackPanel{Width=w-20,HorizontalAlignment=HorizontalAlignment.Center};
-        var scroll=new ScrollViewer{Content=stack,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        var scroll=new ScrollViewer{Content=stack,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden};
         var current=trade.Session;string id=trade.Id;long revision=trade.Revision;
         bool editable=!tradeWriting&&!tradeUncertain&&!CombatOwnsInput;
         bool Valid()=>editable&&!tradeWriting&&!tradeUncertain&&trade.Id==id&&trade.Revision==revision&&trade.Open;
@@ -128,7 +128,7 @@ public sealed partial class MainWindow
             void Set(int quantity){if(!Valid())return;trade.Set(item,quantity);RenderTrade();}
             if(max<=0)return;
             if(max==1){Set(1);return;}
-            var input=new TextBox{Text=(trade.Lines.GetValueOrDefault(key)?.quantity??1).ToString(),VerticalContentAlignment=VerticalAlignment.Center,Foreground=Brushes.White,Background=UiCatalog.Brush(null,"","#19242F")};
+            var input=new TextBox{Text=(trade.Lines.GetValueOrDefault(key)?.quantity??1).ToString(),VerticalContentAlignment=VerticalAlignment.Center,Foreground=Brushes.White,Background=WebsiteTheme.Field};
             TradeQuestion("ui1149",()=>{if(int.TryParse(input.Text,out var quantity)&&quantity>=1&&quantity<=max)Set(quantity);else ShowInteractionNotice($"Choose 1–{max}.");},item.Str("name"),$"Choose 1–{max}.",input);
         }
         void Remove(JsonNode item){if(Valid()&&trade.Lines.Remove(item.Str("inventoryItemId"))){trade.Dirty=true;RenderTrade();}}
@@ -181,7 +181,7 @@ public sealed partial class MainWindow
         foreach(var row in inventory.Where(x=>!trade.Lines.ContainsKey(x.Str("inventoryItemId"))))bag.Children.Add(Tile(row,TradeDraft.Eligible(row),"bag"));
         while(bag.Children.Count<8)bag.Children.Add(Tile(null,0,"bag"));
         DropTarget<ItemDrag>(bag,"trade.offer",_=>Valid(),drag=>Remove(drag.Item));
-        stack.Children.Add(new ScrollViewer{Content=bag,Height=146,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        stack.Children.Add(new ScrollViewer{Content=bag,Height=146,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden});
         if(tradeBag==null)stack.Children.Add(ActionButton("Refresh inventory",()=>_=ReadTradeBag()));
         stack.Children.Add(Info("Click or drag to add or remove items. Right-click an offered stack to change its quantity."));
         var actions=new UniformGrid{Columns=2};actions.Children.Add(update);actions.Children.Add(confirm);stack.Children.Add(actions);

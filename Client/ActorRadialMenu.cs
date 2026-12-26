@@ -77,7 +77,7 @@ internal sealed class ActorRadialMenu(UiCatalog catalog)
         }
         return result;
     }
-    Color ColorAt(string name,string fallback)=>(Color)((SolidColorBrush)UiCatalog.Brush(Theme.At("colors"),name,fallback)).Color;
+    Color ColorAt(string name,string fallback)=>WebsiteTheme.Radial(((SolidColorBrush)UiCatalog.Brush(Theme.At("colors"),name,fallback)).Color);
     public void Draw(DrawingContext dc,Point center,double r,IReadOnlyList<MapAction> actions,int pressed,double dpi)
     {
         int count=actions.Count;if(count==0)return;double sweep=360.0/count;

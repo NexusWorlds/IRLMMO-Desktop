@@ -18,7 +18,7 @@ internal sealed partial class WorldMap
         if(!bubbles.TryGetValue(id,out var b))return;
         var now=Environment.TickCount64;
         if(now>=b.End+120){bubbles.Remove(id);return;}
-        PaintSpeech(dc,b.Text,foot,top,now,b.Start,b.End,VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        PaintSpeech(dc,b.Text,foot,top-PlateExtra(id),now,b.Start,b.End,VisualTreeHelper.GetDpi(this).PixelsPerDip);
     }
     // LocalChatSpeechBubbleView and MerrickSpeechPlacement share one drawable.
     internal static void PaintSpeech(DrawingContext dc,string line,Point foot,double top,long now,long start,long end,double dpi,double viewportWidth=0,double viewportHeight=0){

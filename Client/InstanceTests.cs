@@ -271,7 +271,9 @@ public sealed partial class MainWindow
         render("smoke-merrick.png",1440,900);
         ClosePanel("NPC");
         ActivateHudButton("location");render("smoke-tavern-location.png",1440,900);
-        CloseHudMenu();OpenSocial("Party voice");render("smoke-tavern-voice.png",1440,900);ClosePanel("Social");
+        CloseHudMenu();OpenSocial("Party voice");render("smoke-tavern-voice.png",1440,900);
+        if(!VoiceCaption().Contains("Choose your party or nearby players"))throw new InvalidOperationException("Party and Tavern audio must have distinct entry points.");
+        ClosePanel("Social");
         await CheckMercenaries(indoor,render);
         await CheckProject(render,VisualAvatars);
         indoor.Reset();

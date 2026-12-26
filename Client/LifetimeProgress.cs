@@ -27,6 +27,7 @@ internal static class LifetimeProgress
     internal static bool Hidden(JsonNode n)=>!n.Bool("isVisible",true)&&!n.Bool("isCompleted");
     internal static string Category(JsonNode row)=>FieldText(row,"category","General");
     internal static string Caption(JsonNode n)=>n.Bool("isCompleted")?Date(n,"completedAt","Completed ","Completed"):
+        n.Rows("parts").Any()&&n.Long("targetValue")==1000?Math.Clamp(n.Int("progressPermille"),0,1000)/10+"%":
         Number(n.Long("currentValue"))+" / "+Number(Math.Max(1,n.Long("targetValue")));
     internal static JsonNode[] Rows(JsonNode? data,string key)=>data.Rows(key).Where(n=>!string.IsNullOrWhiteSpace(n.Str("key")))
         .OrderBy(n=>n.Int("displayOrder")).ThenBy(n=>n.Str("name"),StringComparer.Ordinal).ToArray();
@@ -44,9 +45,9 @@ public sealed partial class MainWindow
             _=LoadProgress(true,true,page);
         }else OpenPanel("Progress",journal:true,focusPage:page);
     }
-    async Task LoadProgress(bool first=false,bool journal=false,string? pageKey=null){
+    async Task LoadProgress(bool first=false,bool journal=false,string? pageKey=null,string key="",bool titles=false){
         if(!panels.TryGetValue("Progress",out var panel)||worldLifetime==null)return;
-        if(first){accountProgress=false;readingJournal=journal;journalPage=pageKey;}
+        if(first){ResetBook(key,titles);bookJournal=journal;accountProgress=false;readingJournal=journal;journalPage=pageKey;}
         int request=++progressRequest;
         bool Current()=>request==progressRequest&&panels.GetValueOrDefault("Progress")==panel;
         DrawProgress(null,"Loading progress");
@@ -54,7 +55,8 @@ public sealed partial class MainWindow
             var data=preview?new JsonObject():await api!.GetAsync(LifetimeProgress.Path+"?journal=true",worldLifetime.Token);
             if(!Current())return;
             if(!ProgressOwner(data))throw new InvalidOperationException("The selected adventurer has changed.");
-            DrawProgress(data);
+            SyncBook(data);bookError="";
+            if(readingJournal)DrawProgress(data);else DrawBook(data);
         }catch(Exception ex){
             if(Current())DrawProgress(null,ex is HttpRequestException or OperationCanceledException?"Offline progress":"Error progress",ex.Message);
         }
@@ -70,13 +72,14 @@ public sealed partial class MainWindow
         var list=rootNode.Rows("children").Single(n=>n.Str("binding")=="ui.list");
         var templates=list.Rows("children").ToDictionary(n=>n.Str("binding")[3..]);
         var ui=PanelUi("Progress",scene);
-        void Tab(bool account){if(accountProgress==account&&!readingJournal)return;readingJournal=false;journalPage=null;accountProgress=account;DrawProgress(data);}
+        void Tab(bool account){if(bookJournal){bookPage="numbers";bookScope=account?"account":"character";DrawBook(data!);return;}if(accountProgress==account&&!readingJournal)return;readingJournal=false;journalPage=null;accountProgress=account;DrawProgress(data);}
+        ui.Actions["ui.returnBook"]=()=>{bookPage="goals";DrawBook(data!);};
         ui.Actions["ui.close"]=()=>ClosePanel("Progress");
         ui.Actions["ui.characterStats"]=()=>Tab(false);ui.Actions["ui.accountStats"]=()=>Tab(true);
         ui.Actions["ui.adventures"]=()=>{readingJournal=true;DrawProgress(data);};
-        ui.Actions["ui.events"]=()=>DrawProgress(data,"Event Journal");
+        ui.Actions["ui.events"]=()=>{if(bookJournal)readingJournal=false;DrawProgress(data,"Event Journal");};
         ui.Actions["ui.about"]=()=>DrawProgress(data,"About progress");
-        ui.Actions["ui.back"]=()=>DrawProgress(data);
+        ui.Actions["ui.back"]=()=>{if(bookJournal)DrawBook(data!);else DrawProgress(data);};
         ui.Actions["ui.retry"]=ui.Actions["ui.refresh"]=()=>_=LoadProgress();
         if(error!="")ui.Values["ui.message"]=error;
         ui.Values["ui.statisticsNote"]="Character totals belong to one adventurer. Account totals include all your adventurers. Refreshing never counts an event twice.";
@@ -111,7 +114,7 @@ public sealed partial class MainWindow
                 rows.Add(row);
             }
             if(scene=="Adventure Journal"){
-                Add("scope");
+                Add("returnBook");Add("scope");Add("events");
                 var books=data.Rows("adventureJournal")
                     .Where(x=>journalPage==null||x.Str("id").StartsWith(journalPage,StringComparison.Ordinal))
                     .Where(x=>!string.IsNullOrWhiteSpace(x.Str("id"))&&!string.IsNullOrWhiteSpace(x.Str("passage")))
@@ -125,7 +128,7 @@ public sealed partial class MainWindow
                 }
                 Add("refresh");
             }else if(scene=="Event Journal"){
-                Add("back");
+                Add("returnBook");Add("back");
                 var entries=stats.Where(s=>s.Str("key").StartsWith("event.")).GroupBy(s=>s.Str("key")[..s.Str("key").LastIndexOf('.')]).ToArray();
                 if(entries.Length==0)Add("noEvents");
                 foreach(var group in entries){

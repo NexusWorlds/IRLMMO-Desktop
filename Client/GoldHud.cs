@@ -50,7 +50,7 @@ public sealed partial class MainWindow
         walletSnow.Visibility=Visibility.Collapsed;
         row.Children.Add(walletSnow);
         row.Children.Add(goldBalanceText);row.Children.Add(new Image{Source=catalog.Graphic("WorldHud.editor.json","hud_currency_gold"),Width=20,Height=20});
-        var card=new Border{Child=row,CornerRadius=new CornerRadius(13),BorderBrush=new SolidColorBrush(Color.FromRgb(213,164,65)),BorderThickness=new Thickness(1),Background=new SolidColorBrush(Color.FromArgb(232,34,29,20)),Padding=new Thickness(7,4,9,4),IsHitTestVisible=false,ToolTip="Current Gold balance"};
+        var card=new Border{Child=row,CornerRadius=new CornerRadius(13),BorderBrush=new SolidColorBrush(Color.FromRgb(213,164,65)),BorderThickness=new Thickness(1),Background=WebsiteTheme.Fill(Color.FromArgb(232,34,29,20)),Padding=new Thickness(7,4,9,4),IsHitTestVisible=false,ToolTip="Current Gold balance"};
         walletCard=card;
         UiAudit.Mark(card,"WorldHud.editor.json",catalog.Node("WorldHud.editor.json","hud_gold")!,"control");
         hudElements[card]="hud_gold";hud!.Children.Add(card);

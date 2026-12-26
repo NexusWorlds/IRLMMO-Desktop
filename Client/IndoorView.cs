@@ -111,6 +111,7 @@ internal sealed partial class IndoorView : FrameworkElement
         double t=(1200-cm)/900;
         return Math.Clamp((int)Math.Round(100*t*t*(3-2*t),MidpointRounding.AwayFromZero),1,100);
     }
+    internal string VoiceName(string id)=>guests.TryGetValue(id,out var peer)?peer.Name:"";
     internal int Hearing(string id)=>Ready&&guests.TryGetValue(id,out var peer)?Hearing((peer.To-Local.Server).Length):0;
     internal void Reset(){Ready=false;Roster=Services=Furnishings=null;ServerTime=null;ListeningSince=NextRemark=0;Silence();guests.Clear();tracks.Clear();Local.Walking=false;Scene=null;InvalidateVisual();}
     protected override void OnRender(DrawingContext dc){
@@ -146,15 +147,20 @@ internal sealed partial class IndoorView : FrameworkElement
         var space=new FollowerSpace();
         namesBelow.Clear();
         var plates=new List<Rect>();
+        labels.IndoorPlayerLabels.Clear();
         void ReservePlayer(Guest actor){
             var foot=room.Logical(actor.At(now));
             space.Reserve(foot,48,44);
-            var plate=labels.PlayerPlateBounds(actor.Name,foot);
+            if(labels.Plates?.Visible(actor.Id)==false)return;
+            var plate=labels.PlayerPlateBounds(actor.Name,foot,actor.Id);
             if(plates.Any(plate.IntersectsWith)){
                 plate.Y=foot.Y+5;
                 namesBelow.Add(actor.Id);
             }
             plates.Add(plate);space.ReserveLabel(plate);
+            var screen=labels.PlayerPlateBounds(actor.Name,Screen(actor.At(now)),actor.Id);
+            if(namesBelow.Contains(actor.Id))screen.Y=Screen(actor.At(now)).Y+5;
+            labels.IndoorPlayerLabels.Add(screen);
         }
         ReservePlayer(player);
         foreach(var guest in guests.Values)ReservePlayer(guest);

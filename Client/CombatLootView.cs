@@ -18,7 +18,7 @@ internal sealed partial class CombatView
     internal bool CenteredRollTimer=>timerLabel is {Parent:Border box,TextAlignment:TextAlignment.Center} timer&&
         (timer.TranslatePoint(new Point(timer.ActualWidth/2,timer.ActualHeight/2),box)-new Point(box.ActualWidth/2,box.ActualHeight/2)).Length<=1;
     static SolidColorBrush LootColor(string hex)=>new((Color)ColorConverter.ConvertFromString(hex));
-    static ScrollViewer ScrollBody(FrameworkElement content)=>new(){Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+    static ScrollViewer ScrollBody(FrameworkElement content)=>new(){Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden,
         HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,PanningMode=PanningMode.VerticalOnly};
 
     JsonNode RewardLayout(SharedUi ui,JsonNode source){
